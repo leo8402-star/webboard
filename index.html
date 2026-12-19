@@ -885,7 +885,7 @@
         <span class="text-[10px]">▾</span>
       </button>
     </div>
-    <div id="bottom-credit" class="absolute bottom-0.5 left-1/2 -translate-x-1/2 z-[3400] text-[12px] text-zinc-400/90 whitespace-nowrap pointer-events-none" style="text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);">
+   <div id="bottom-credit" class="absolute bottom-0.5 left-1/2 -translate-x-1/2 z-[3400] text-[12px] text-zinc-400/90 whitespace-nowrap pointer-events-none" style="text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);">
   제작 : leeyongseok 메일 : 
   <a href="mailto:climbingleo59@gmail.com" class="pointer-events-auto hover:underline">climbingleo59@gmail.com</a>
 </div>
@@ -2535,6 +2535,12 @@
       const minH = opts.minH || 40;
       const dragTarget = opts.handleEl || el;
       const isOverlay = el.classList.contains('overlay-item');
+      const setIframesPointerDisabled = disabled => {
+        if (!iframeLayer) return;
+        iframeLayer.querySelectorAll('iframe').forEach(frame => {
+          frame.style.pointerEvents = disabled ? 'none' : '';
+        });
+      };
 
       dragTarget.addEventListener('pointerdown', e => {
         if (e.button !== undefined && e.button !== 0) return;
@@ -2557,12 +2563,32 @@
         const startClientY = e.clientY;
         const origLeft = parseFloat(el.style.left) || 0;
         const origTop = parseFloat(el.style.top) || 0;
+        const capturedPointerId = (!editable && e.pointerId !== undefined) ? e.pointerId : null;
         let moved = false;
         let rafId = null;
+        let pendingLeft = null;
+        let pendingTop = null;
+        let finished = false;
 
         if (!editable) {
           e.preventDefault();
         }
+
+        setIframesPointerDisabled(true);
+        if (capturedPointerId !== null && typeof dragTarget.setPointerCapture === 'function') {
+          try { dragTarget.setPointerCapture(capturedPointerId); } catch (_) {}
+        }
+
+        const applyDragFrame = () => {
+          rafId = null;
+          if (pendingLeft === null || pendingTop === null) return;
+          el.style.left = pendingLeft + 'px';
+          el.style.top = pendingTop + 'px';
+          if (isOverlay) {
+            updateOverlayControlPosition(el);
+            updateConnectors(true);
+          }
+        };
 
         const onMove = ev => {
           const dx = ev.clientX - startClientX;
@@ -2582,20 +2608,16 @@
             nextLeft = Math.max(0, Math.min(maxL, nextLeft));
             nextTop = Math.max(0, Math.min(maxT, nextTop));
           }
-          el.style.left = Math.round(nextLeft) + 'px';
-          el.style.top = Math.round(nextTop) + 'px';
-          if (isOverlay) {
-            updateOverlayControlPosition(el);
-            if (!rafId) {
-              rafId = requestAnimationFrame(() => {
-                rafId = null;
-                updateConnectors(true);
-              });
-            }
+          pendingLeft = Math.round(nextLeft);
+          pendingTop = Math.round(nextTop);
+          if (!rafId) {
+            rafId = requestAnimationFrame(applyDragFrame);
           }
         };
 
         const onUp = () => {
+          if (finished) return;
+          finished = true;
           window.removeEventListener('pointermove', onMove);
           window.removeEventListener('pointerup', onUp);
           window.removeEventListener('pointercancel', onUp);
@@ -2603,7 +2625,12 @@
             cancelAnimationFrame(rafId);
             rafId = null;
           }
+          if (capturedPointerId !== null && typeof dragTarget.releasePointerCapture === 'function') {
+            try { dragTarget.releasePointerCapture(capturedPointerId); } catch (_) {}
+          }
+          setIframesPointerDisabled(false);
           if (moved) {
+            applyDragFrame();
             if (isOverlay) {
               updateOverlayControlPosition(el);
               updateConnectors();
@@ -2637,8 +2664,28 @@
           const ratio = (origDataW > 0 && origDataH > 0)
             ? (origDataW / origDataH)
             : (origW / Math.max(1, origH));
+          const capturedPointerId = e.pointerId !== undefined ? e.pointerId : null;
           let resized = false;
           let rafId = null;
+          let pendingW = null;
+          let pendingH = null;
+          let finished = false;
+
+          setIframesPointerDisabled(true);
+          if (capturedPointerId !== null && typeof opts.resizeHandle.setPointerCapture === 'function') {
+            try { opts.resizeHandle.setPointerCapture(capturedPointerId); } catch (_) {}
+          }
+
+          const applyResizeFrame = () => {
+            rafId = null;
+            if (pendingW === null || pendingH === null) return;
+            el.style.width = pendingW + 'px';
+            el.style.height = pendingH + 'px';
+            if (isOverlay) {
+              updateOverlayControlPosition(el);
+              updateConnectors(true);
+            }
+          };
 
           const onMove = ev => {
             const dx = ev.clientX - startClientX;
@@ -2649,21 +2696,17 @@
               nextH = Math.max(minH, nextW / ratio);
               nextW = Math.max(minW, nextH * ratio);
             }
-            el.style.width = Math.round(nextW) + 'px';
-            el.style.height = Math.round(nextH) + 'px';
+            pendingW = Math.round(nextW);
+            pendingH = Math.round(nextH);
             resized = true;
-            if (isOverlay) {
-              updateOverlayControlPosition(el);
-              if (!rafId) {
-                rafId = requestAnimationFrame(() => {
-                  rafId = null;
-                  updateConnectors(true);
-                });
-              }
+            if (!rafId) {
+              rafId = requestAnimationFrame(applyResizeFrame);
             }
           };
 
           const onUp = () => {
+            if (finished) return;
+            finished = true;
             window.removeEventListener('pointermove', onMove);
             window.removeEventListener('pointerup', onUp);
             window.removeEventListener('pointercancel', onUp);
@@ -2671,7 +2714,12 @@
               cancelAnimationFrame(rafId);
               rafId = null;
             }
+            if (capturedPointerId !== null && typeof opts.resizeHandle.releasePointerCapture === 'function') {
+              try { opts.resizeHandle.releasePointerCapture(capturedPointerId); } catch (_) {}
+            }
+            setIframesPointerDisabled(false);
             if (resized) {
+              applyResizeFrame();
               if (isOverlay) {
                 updateOverlayControlPosition(el);
                 updateConnectors();
@@ -3715,8 +3763,8 @@
       }
 
       makeDraggableAndResizable(card, {
-        minW: isYoutube ? 140 : 260,
-        minH: isYoutube ? 80 : 180,
+        minW: isYoutube ? 88 : 260,
+        minH: isYoutube ? 54 : 180,
         handleEl: header,
         resizeHandle
       });
