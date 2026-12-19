@@ -2826,6 +2826,16 @@
           existingRects.push({ left: l, top: t, right: l + w, bottom: t + h });
         }
       });
+      iframeLayer.querySelectorAll('.iframe-card[data-youtube="true"]').forEach(el => {
+        const saved = parseSavedPos(el);
+        const l = saved ? saved.left : (parseFloat(el.style.left) || 0);
+        const t = saved ? saved.top : (parseFloat(el.style.top) || 0);
+        const w = saved ? saved.width : (el.offsetWidth || parseFloat(el.style.width) || 0);
+        const h = saved ? saved.height : (el.offsetHeight || parseFloat(el.style.height) || 0);
+        if (w > 0 && h > 0) {
+          existingRects.push({ left: l, top: t, right: l + w, bottom: t + h });
+        }
+      });
 
       const findBlocker = (x, y) => {
         for (const r of existingRects) {
@@ -3548,10 +3558,14 @@
 
     function createIframeCard(title, src, opts = {}) {
       const id = opts.id || ('if_' + state.nextOverlayId++);
-      const w = opts.width || 560;
-      const h = opts.height || 360;
-      const left = opts.left ?? Math.round((stageContainer.clientWidth - w) / 2);
-      const top = opts.top ?? Math.round((stageContainer.clientHeight - h) / 2);
+      const isYoutube = !opts.blobUrl && (title === 'YouTube' || String(src || '').includes('youtube.com/embed/'));
+      const w = opts.width || (isYoutube ? 160 : 560);
+      const h = opts.height || (isYoutube ? 90 : 360);
+      const stackPos = (isYoutube && (opts.left == null || opts.top == null))
+        ? getNextImageStackPosition(w, h)
+        : null;
+      const left = opts.left ?? (stackPos ? stackPos.x : Math.round((stageContainer.clientWidth - w) / 2));
+      const top = opts.top ?? (stackPos ? stackPos.y : Math.round((stageContainer.clientHeight - h) / 2));
 
       const card = document.createElement('div');
       card.className = 'iframe-card';
@@ -3559,6 +3573,7 @@
       card.dataset.kind = 'iframe';
       card.dataset.title = title;
       card.dataset.src = src;
+      if (isYoutube) card.dataset.youtube = 'true';
       if (opts.blobUrl) card.dataset.blobUrl = opts.blobUrl;
       card.style.left = left + 'px';
       card.style.top = top + 'px';
@@ -3566,16 +3581,46 @@
       card.style.height = h + 'px';
 
       const header = document.createElement('div');
-      header.className = 'h-[34px] px-3 bg-zinc-900 border-b border-zinc-800 flex items-center justify-between gap-2 cursor-move shrink-0';
+      header.className = isYoutube
+        ? 'h-[24px] px-1.5 bg-zinc-900 border-b border-zinc-800 flex items-center justify-between gap-1 cursor-move shrink-0'
+        : 'h-[34px] px-3 bg-zinc-900 border-b border-zinc-800 flex items-center justify-between gap-2 cursor-move shrink-0';
       const titleSpan = document.createElement('span');
-      titleSpan.className = 'text-xs font-bold text-zinc-200 truncate';
+      titleSpan.className = isYoutube
+        ? 'text-[10px] font-bold text-zinc-200 truncate min-w-0'
+        : 'text-xs font-bold text-zinc-200 truncate';
       titleSpan.textContent = title;
       const closeBtn = document.createElement('button');
       closeBtn.type = 'button';
-      closeBtn.className = 'px-1.5 py-0.5 rounded hover:bg-rose-600 text-xs font-bold text-zinc-400 hover:text-white';
+      closeBtn.className = isYoutube
+        ? 'px-1 py-0.5 rounded hover:bg-rose-600 text-[10px] font-bold text-zinc-400 hover:text-white leading-none'
+        : 'px-1.5 py-0.5 rounded hover:bg-rose-600 text-xs font-bold text-zinc-400 hover:text-white';
       closeBtn.textContent = '✕';
       header.appendChild(titleSpan);
-      header.appendChild(closeBtn);
+
+      let toggleCenterBtn = null;
+      if (isYoutube) {
+        const actions = document.createElement('div');
+        actions.className = 'flex items-center gap-1 shrink-0';
+        toggleCenterBtn = document.createElement('button');
+        toggleCenterBtn.type = 'button';
+        toggleCenterBtn.title = '화면 중앙에 크게 열기';
+        toggleCenterBtn.className = 'px-1.5 py-0.5 rounded bg-purple-600 hover:bg-purple-500 text-[10px] font-bold text-white leading-none transition';
+        toggleCenterBtn.textContent = '중앙';
+        toggleCenterBtn.onpointerdown = e => {
+          e.stopPropagation();
+          soloCtrlActive = false;
+        };
+        actions.appendChild(toggleCenterBtn);
+        actions.appendChild(closeBtn);
+        header.appendChild(actions);
+      } else {
+        header.appendChild(closeBtn);
+      }
+
+      closeBtn.onpointerdown = e => {
+        e.stopPropagation();
+        soloCtrlActive = false;
+      };
       closeBtn.onclick = e => {
         e.stopPropagation();
         if (card.dataset.blobUrl) {
@@ -3599,6 +3644,7 @@
 
       const shield = document.createElement('div');
       shield.className = 'iframe-shield';
+      if (isYoutube) shield.style.top = '24px';
       card.appendChild(shield);
 
       const resizeHandle = document.createElement('div');
@@ -3606,15 +3652,78 @@
       resizeHandle.style.opacity = '0.9';
       card.appendChild(resizeHandle);
 
+      if (isYoutube && toggleCenterBtn) {
+        const setYoutubeHeaderCompact = compact => {
+          header.className = compact
+            ? 'h-[24px] px-1.5 bg-zinc-900 border-b border-zinc-800 flex items-center justify-between gap-1 cursor-move shrink-0'
+            : 'h-[34px] px-3 bg-zinc-900 border-b border-zinc-800 flex items-center justify-between gap-2 cursor-move shrink-0';
+          titleSpan.className = compact
+            ? 'text-[10px] font-bold text-zinc-200 truncate min-w-0'
+            : 'text-xs font-bold text-zinc-200 truncate min-w-0';
+          shield.style.top = compact ? '24px' : '34px';
+        };
+
+        toggleCenterBtn.onclick = e => {
+          e.stopPropagation();
+          const saved = parseSavedPos(card);
+          if (!saved) {
+            const curLeft = Math.round(parseFloat(card.style.left) || 0);
+            const curTop = Math.round(parseFloat(card.style.top) || 0);
+            const curW = Math.round(card.offsetWidth || parseFloat(card.style.width) || 160);
+            const curH = Math.round(card.offsetHeight || parseFloat(card.style.height) || 90);
+            card.dataset.savedPos = JSON.stringify({ left: curLeft, top: curTop, width: curW, height: curH });
+
+            const sw = stageContainer.clientWidth || window.innerWidth;
+            const sh = stageContainer.clientHeight || window.innerHeight;
+            const expandedHeaderH = 34;
+            const availW = Math.max(280, Math.min(780, Math.round(sw * 0.7)));
+            const availH = Math.max(200, sh - 120);
+            let videoW = availW;
+            let videoH = Math.round((videoW * 9) / 16);
+            if (videoH + expandedHeaderH > availH) {
+              videoH = Math.max(160, availH - expandedHeaderH);
+              videoW = Math.round((videoH * 16) / 9);
+            }
+            const targetW = Math.round(videoW);
+            const targetH = Math.round(videoH + expandedHeaderH);
+            const targetLeft = Math.round(Math.max(12, (sw - targetW) / 2));
+            const targetTop = Math.round(Math.max(16, (sh - 76 - targetH) / 2));
+
+            card.style.left = targetLeft + 'px';
+            card.style.top = targetTop + 'px';
+            card.style.width = targetW + 'px';
+            card.style.height = targetH + 'px';
+            setYoutubeHeaderCompact(false);
+            toggleCenterBtn.textContent = '복귀';
+            toggleCenterBtn.title = '원래 자리로 복귀';
+            setIframeInteractMode(true);
+          } else {
+            card.style.left = saved.left + 'px';
+            card.style.top = saved.top + 'px';
+            card.style.width = saved.width + 'px';
+            card.style.height = saved.height + 'px';
+            delete card.dataset.savedPos;
+            setYoutubeHeaderCompact(saved.width <= 200 || saved.height <= 120);
+            toggleCenterBtn.textContent = '중앙';
+            toggleCenterBtn.title = '화면 중앙에 크게 열기';
+            setIframeInteractMode(false);
+          }
+        };
+      }
+
       makeDraggableAndResizable(card, {
-        minW: 260,
-        minH: 180,
+        minW: isYoutube ? 140 : 260,
+        minH: isYoutube ? 80 : 180,
         handleEl: header,
         resizeHandle
       });
 
       iframeLayer.appendChild(card);
-      setIframeInteractMode(true);
+      if (isYoutube) {
+        setIframeInteractMode(false);
+      } else {
+        setIframeInteractMode(true);
+      }
       return card;
     }
 
@@ -4066,6 +4175,9 @@
       overlayLayer.classList.toggle('draw-through', tool !== 'select');
       connectorLayer.classList.toggle('draw-through', tool !== 'select');
       if (tool !== 'select') {
+        if (state.iframeInteractMode) {
+          setIframeInteractMode(false);
+        }
         clearConnectorSelection();
         clearPendingConnector();
         clearOverlaySelection();
