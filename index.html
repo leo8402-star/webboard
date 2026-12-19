@@ -1117,7 +1117,7 @@
             <div class="flex items-center justify-between gap-2"><span>레이저 포인터</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">L</kbd></div>
             <div class="flex items-center justify-between gap-2"><span>가림막 카드 추가</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">M</kbd></div>
             <div class="flex items-center justify-between gap-2"><span>화면 어둡게 (+10%)</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">Z</kbd></div>
-            <div class="flex items-center justify-between gap-2"><span>화면 밝게 (-10%)</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">C</kbd></div>
+            <div class="flex items-center justify-between gap-2"><span>화면 밝게 (-10%)</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">X</kbd></div>
             <div class="flex items-center justify-between gap-2"><span>판서·카드 숨기기 / 보이기</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">H</kbd></div>
           </div>
         </section>
@@ -1128,6 +1128,7 @@
             <div class="flex items-center justify-between gap-2"><span>실행 취소 (Undo)</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">Ctrl + Z</kbd></div>
             <div class="flex items-center justify-between gap-2"><span>다시 실행 (Redo)</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">Ctrl + Y</kbd></div>
             <div class="flex items-center justify-between gap-2"><span>선택 개체 · 연결선 삭제</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">Delete / Backspace</kbd></div>
+            <div class="flex items-center justify-between gap-2"><span>모두 지우기 (전체 삭제)</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">C</kbd></div>
             <div class="flex items-center justify-between gap-2"><span>글씨 입력 완료</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">Ctrl + Enter</kbd></div>
             <div class="flex items-center justify-between gap-2"><span>클립보드 이미지 붙여넣기</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">Ctrl + V</kbd></div>
           </div>
@@ -5937,7 +5938,8 @@
       else if (k === '0') selectShapeTool('ellipse');
       else if (k === ' ') { e.preventDefault(); toggleFreeze(); }
       else if (k === 'z') { e.preventDefault(); setDimAmount(state.dimAmount + 10, true); }
-      else if (k === 'c') { e.preventDefault(); setDimAmount(state.dimAmount - 10, true); }
+      else if (k === 'x') { e.preventDefault(); setDimAmount(state.dimAmount - 10, true); }
+      else if (k === 'c') { e.preventDefault(); clearAllDrawings(); }
       else if (k === 'h') toggleHideAnnotations();
       else if (k === 'f') {
         state.focusMode = !state.focusMode;
