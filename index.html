@@ -1534,7 +1534,7 @@
         <span id="size-dot-preview" class="inline-block rounded-full bg-white" style="width: 5px; height: 5px;"></span>
         <span class="text-[10px]">▾</span>
       </button></div></div>
-      <div class="dock-group "><div class="dock-pill"><button id="btn-focus" type="button" class="tool-btn" title="포커스 스포트라이트 (F) - 마우스 휠로 크기 조절">
+      <div class="dock-group "><div class="dock-pill"><button id="btn-focus" type="button" class="tool-btn" title="포커스 스포트라이트 (F) - Alt+마우스 휠로 크기 조절">
         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="butt">
           <circle cx="12" cy="12" r="7.5"></circle>
           <line x1="12" y1="1.5" x2="12" y2="7.5"></line>
@@ -1649,7 +1649,7 @@
   <div id="size-popover" class="dock-popover hidden space-y-1.5 p-3">
     <div class="flex items-center justify-between text-xs font-semibold text-zinc-300 px-0.5 pb-0.5">
       <span class="whitespace-nowrap">선 굵기 · 휠 조절</span>
-      <span id="size-value-label" class="font-mono text-blue-400">펜 보통 14px</span>
+      <span id="size-value-label" class="font-mono text-blue-400">펜 얇게 8px</span>
     </div>
       <button type="button" class="size-step-btn" data-preset-size="4" aria-pressed="false" title="아주 얇게 4px"><span class="size-step-line" style="height:2px"></span><span class="size-step-name">아주 얇게</span><span class="size-step-px">4px</span></button>
       <button type="button" class="size-step-btn" data-preset-size="8" aria-pressed="false" title="얇게 8px"><span class="size-step-line" style="height:4px"></span><span class="size-step-name">얇게</span><span class="size-step-px">8px</span></button>
@@ -2058,7 +2058,7 @@
           <h3 class="text-[11px] font-extrabold text-amber-400 tracking-wide">수업 보조 / 밝기(어둡게)</h3>
           <div class="space-y-1.5 text-zinc-300">
             <div class="flex items-center justify-between gap-2"><span>포커스 스포트라이트</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">F</kbd></div>
-            <div class="flex items-center justify-between gap-2"><span>포커스 원 크기 조절</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">마우스 휠</kbd></div>
+            <div class="flex items-center justify-between gap-2"><span>포커스 원 크기 조절</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">Alt+마우스 휠</kbd></div>
             <div class="flex items-center justify-between gap-2"><span>레이저 포인터</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">L</kbd></div>
             <div class="flex items-center justify-between gap-2"><span>가림막 카드 추가</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">M</kbd></div>
             <div class="flex items-center justify-between gap-2"><span>화면 어둡게 (+10%)</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">Z</kbd></div>
@@ -2216,10 +2216,11 @@
       partialEraserSize: 18,
       color: '#ef4444',
       /* final24: 도구별 선 굵기 5단계(4/8/14/22/32px)를 따로 기억.
-         size/lineSize/highlighterSize는 기존 코드 호환용 미러. */
-      toolWidths: { pen: 14, highlighter: 22, line: 14, arrow: 14, rect: 14, ellipse: 14 },
-      size: 14,
-      lineSize: 14,
+         size/lineSize/highlighterSize는 기존 코드 호환용 미러.
+         final25: 시작 기본값은 형광펜 굵게(22px), 나머지는 얇게(8px). */
+      toolWidths: { pen: 8, highlighter: 22, line: 8, arrow: 8, rect: 8, ellipse: 8 },
+      size: 8,
+      lineSize: 8,
       highlighterSize: 22,
       hideAnnotations: false,
       focusMode: false,
@@ -8927,7 +8928,7 @@
         ctx.lineTo(s.x2, s.y2);
         ctx.stroke();
       } else if (s.tool === 'arrow') {
-        const headLen = Math.max(12, (s.size || 4) * 3.5);
+        const headLen = Math.min(56, Math.max(14, (s.size || 4) * 2.2)); /* final27: 아주 굵게에서도 머리 과대 방지 */
         const angle = Math.atan2(s.y2 - s.y1, s.x2 - s.x1);
         ctx.beginPath();
         ctx.moveTo(s.x1, s.y1);
@@ -8971,7 +8972,8 @@
 
     function hitTestStroke(s, px, py) {
       if (!s || s.tool === 'partial-eraser') return false;
-      const tol = Math.max(12, (s.size || 4) * 1.8);
+      const effWidth = (s.tool === 'highlighter' && !s.exactWidth) ? (s.size || 4) * 3.4 : (s.size || 4);
+      const tol = Math.max(10, effWidth / 2 + 6); /* final27: 가장자리에서 멀리 클릭해도 지워지던 판정 적정화 */
       if (s.points && s.points.length) {
         for (let i = 0; i < s.points.length; i++) {
           const p1 = s.points[i];
@@ -9436,14 +9438,35 @@
         soloCtrlActive = false;
         return;
       }
-      /* 선택 도구에서는 구역 카드 스크롤 등 기존 휠 동작을 그대로 둔다.
+      if (!e.deltaY) return; /* 가로 휠은 막지 않는다 */
+      /* final27: QR 구역 위(헤더 포함)에서는 카드 스크롤이 굵기 조절보다 우선 */
+      const qrZone = e.target.closest('.qrboard-zone');
+      if (qrZone) {
+        const cards = qrZone.querySelector('.qrboard-cards');
+        if (cards && cards.scrollHeight > cards.clientHeight) {
+          e.preventDefault();
+          cards.scrollTop += e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? cards.clientHeight : 1);
+        }
+        return;
+      }
+      /* final27: 포커스 원은 Alt+휠로만 조절 (일반 휠은 굵기 조절과 충돌 방지) */
+      if (e.altKey) {
+        if (!state.focusMode) return;
+        if (e.target.closest('#bottom-dock, .dock-popover, #qrboard-modal, #shortcut-modal')) return;
+        e.preventDefault();
+        const delta = e.deltaY < 0 ? 14 : -14;
+        state.focusRadius = Math.max(40, Math.min(420, state.focusRadius + delta));
+        markDimDirty();
+        markFxDirty();
+        return;
+      }
+      /* 선택 도구에서는 기존 휠 동작을 그대로 둔다.
          그리기 도구일 때만 도구별 크기 조절이 우선한다. */
       const toolWheel = isWidthTool(state.tool) ||
         (state.tool === 'eraser' && state.eraserMode === 'partial');
       if (toolWheel) {
-        /* 독/팝오버/모달과 QR 구역 카드 스크롤 영역에서는 휠을 가로채지 않는다 */
-        if (e.target.closest('#bottom-dock, .dock-popover, #qrboard-modal, #shortcut-modal, .qrboard-cards')) return;
-        if (!e.deltaY) return; /* final23: 가로 휠은 막지 않는다 */
+        /* 독/팝오버/모달에서는 휠을 가로채지 않는다 */
+        if (e.target.closest('#bottom-dock, .dock-popover, #qrboard-modal, #shortcut-modal')) return;
         e.preventDefault();
         /* final23: 획을 긋는 중에는 크기 변경을 받지 않는다.
            부분지우개 미리보기 원(state.partialEraserSize)과 실제 획 크기(currentStroke.size)가 어긋나던 것 방지 */
@@ -9464,14 +9487,6 @@
         }
         return;
       }
-      if (!state.focusMode) return;
-      if (!e.deltaY) return; /* final23: 가로 휠로 포커스 원이 줄지 않게 */
-      if (e.target.closest('#bottom-dock, .dock-popover, .qrboard-cards')) return;
-      e.preventDefault();
-      const delta = e.deltaY < 0 ? 14 : -14;
-      state.focusRadius = Math.max(40, Math.min(420, state.focusRadius + delta));
-      markDimDirty();
-      markFxDirty();
     }, { passive: false });
 
     /* ---------------------------------------------------------
