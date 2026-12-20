@@ -1992,6 +1992,7 @@
           <li><b>카드 삭제:</b> 카드 오른쪽 위 ×를 눌러요.</li>
           <li><b>구역 비우기 / 닫기:</b> 구역을 선택하면 위에 뜨는 선택 바에서 해요. 닫기는 실행취소로 되돌릴 수 있어요.</li>
           <li><b>글씨 크기:</b> 선택 바의 <b>A- / A+</b>로 카드 글씨를 조절해요.</li>
+          <li><b>QR 축소/복원:</b> 구역의 QR을 클릭하면 작아져 카드 영역이 넓어지고, 다시 클릭하면 원래 크기로 돌아와요.</li>
           <li><b>이동·크기:</b> 구역 머리 부분을 끌면 이동하고, 모서리를 끌면 크기가 바뀌어요.</li>
         </ul>
 
@@ -9169,8 +9170,10 @@
       if (!slider || !label || !dot) return;
       const width = currentToolWidth();
       slider.value = width;
+      /* final23: 지우개 모드에서 슬라이더는 부분지우개 크기가 아니라 펜 굵기(state.size)라서 그렇게 표시 */
       const toolName = state.tool === 'line' ? '직선 ' :
-        state.tool === 'highlighter' ? '형광펜 ' : '';
+        state.tool === 'highlighter' ? '형광펜 ' :
+        state.tool === 'eraser' ? '펜 ' : '';
       const stepName = (state.tool === 'line' || state.tool === 'highlighter')
         ? ' (' + WIDTH_STEP_NAMES[width] + ')' : '';
       label.textContent = toolName + width + 'px' + stepName;
@@ -9179,7 +9182,9 @@
       dot.style.height = d + 'px';
       const btn = document.getElementById('btn-size-popover');
       if (btn) btn.title = (toolName || '선 ') + '굵기 ' + width + 'px' +
-        ((state.tool === 'line' || state.tool === 'highlighter') ? ' · 휠로 3/6/12px 조절' : '');
+        ((state.tool === 'line' || state.tool === 'highlighter') ? ' · 휠로 3/6/12px 조절' :
+         (state.tool === 'eraser' && state.eraserMode === 'partial')
+           ? ' · 부분지우개 크기는 휠로 조절 (' + state.partialEraserSize + 'px)' : '');
     }
     function setStrokeSize(sz) {
       const value = Number(sz) || 4;
@@ -9195,6 +9200,7 @@
       const idx = WIDTH_STEPS.indexOf(state[key]);
       const nextIdx = Math.max(0, Math.min(WIDTH_STEPS.length - 1,
         (idx < 0 ? 1 : idx) + direction));
+      if (idx >= 0 && nextIdx === idx) return; /* final23: 경계에서 같은 토스트 반복 방지 */
       state[key] = WIDTH_STEPS[nextIdx];
       syncStrokeSizeUI();
       showToast((state.tool === 'line' ? '직선' : '형광펜') + ' 굵기 ' +
@@ -9220,6 +9226,7 @@
         setTool('eraser');
       }
       updateEraserModeUI(true);
+      syncStrokeSizeUI(); /* final23: 모드 전환 시 굵기 버튼 안내도 함께 갱신 */
     }
 
     /* ---------------------------------------------------------
@@ -9379,13 +9386,21 @@
 
     let wheelStepAccum = 0;
     let wheelStepAt = 0;
+    let wheelStepTool = '';
     function consumeWheelStep(e) {
+      /* final23: Firefox의 줄(deltaMode=1)/페이지(2) 단위 휠도 픽셀 단위로 환산.
+         환산 없이는 한 칸(deltaY=3)이 임계값 40에 닿지 못해 휠 조절이 사실상 안 됐다. */
+      const dy = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1);
+      if (!dy) return 0;
       const now = performance.now();
-      if (now - wheelStepAt > 220 || Math.sign(e.deltaY) !== Math.sign(wheelStepAccum)) {
+      /* final23: 도구를 바꾸면 이전 도구의 휠 누적값이 넘어가지 않게 초기화 */
+      const toolKey = state.tool + '/' + state.eraserMode;
+      if (toolKey !== wheelStepTool) { wheelStepTool = toolKey; wheelStepAccum = 0; }
+      if (now - wheelStepAt > 220 || Math.sign(dy) !== Math.sign(wheelStepAccum)) {
         wheelStepAccum = 0;
       }
       wheelStepAt = now;
-      wheelStepAccum += e.deltaY;
+      wheelStepAccum += dy;
       if (Math.abs(wheelStepAccum) < 40) return 0;
       const direction = wheelStepAccum < 0 ? 1 : -1;
       wheelStepAccum = 0;
@@ -9402,13 +9417,20 @@
         (state.tool === 'eraser' && state.eraserMode === 'partial');
       if (toolWheel) {
         if (e.target.closest('#bottom-dock, .dock-popover, #qrboard-modal, #shortcut-modal')) return;
+        if (!e.deltaY) return; /* final23: 가로 휠은 막지 않는다 */
         e.preventDefault();
+        /* final23: 획을 긋는 중에는 크기 변경을 받지 않는다.
+           부분지우개 미리보기 원(state.partialEraserSize)과 실제 획 크기(currentStroke.size)가 어긋나던 것 방지 */
+        if (state.isDrawing) return;
         const direction = consumeWheelStep(e);
         if (!direction) return;
         if (state.tool === 'eraser') {
-          state.partialEraserSize = Math.max(8, Math.min(96,
+          const nextSize = Math.max(8, Math.min(96,
             state.partialEraserSize + direction * 6));
+          if (nextSize === state.partialEraserSize) return; /* 경계에서 같은 토스트 반복 방지 */
+          state.partialEraserSize = nextSize;
           updateEraserModeUI(false);
+          syncStrokeSizeUI();
           showToast('부분지우개 크기 ' + state.partialEraserSize + 'px', 900);
           markFxDirty();
         } else {
@@ -9417,6 +9439,7 @@
         return;
       }
       if (!state.focusMode) return;
+      if (!e.deltaY) return; /* final23: 가로 휠로 포커스 원이 줄지 않게 */
       if (e.target.closest('#bottom-dock, .dock-popover, .qrboard-cards')) return;
       e.preventDefault();
       const delta = e.deltaY < 0 ? 14 : -14;
