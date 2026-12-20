@@ -1372,6 +1372,21 @@
       .qrboard-guide-head h2 { font-size:17px; }
     }
   </style>
+
+  <style>
+    /* ===== final24: 선 굵기 5단계 선택 UI ===== */
+    #size-popover { width:232px; }
+    .size-step-btn { width:100%; display:flex; align-items:center; gap:10px;
+      padding:7px 10px; border-radius:10px; border:1px solid transparent;
+      background:rgba(255,255,255,.05); color:#e4e4e7; cursor:pointer;
+      font-size:12px; font-weight:700; text-align:left; transition:background .12s,border-color .12s; }
+    .size-step-btn:hover { background:rgba(255,255,255,.12); }
+    .size-step-btn.active { background:rgba(59,130,246,.28); border-color:rgba(96,165,250,.85); color:#fff; }
+    .size-step-btn .size-step-line { flex:0 0 64px; background:#fff; border-radius:999px; }
+    .size-step-btn .size-step-name { flex:1; }
+    .size-step-btn .size-step-px { font-family:ui-monospace,monospace; color:#93c5fd; font-size:11px; }
+    .size-step-btn.active .size-step-px { color:#dbeafe; }
+  </style>
 </head>
 <body data-bg-mode="webcam">
 <!-- Concept 2: 상단 바 없음, 좌상단 제목 + 우상단 플로팅 클러스터 -->
@@ -1469,10 +1484,10 @@
       <div class="dock-group "><div class="dock-pill"><button id="tool-select" type="button" class="tool-btn" title="선택 / 이동 (1)">
         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M18 11V6a2 2 0 0 0-4 0v3"></path><path d="M14 10V4a2 2 0 0 0-4 0v6"></path><path d="M10 10.5V6a2 2 0 0 0-4 0v8"></path><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"></path></svg>
       </button>
-<button id="tool-pen" type="button" class="tool-btn" title="펜 (2)">
+<button id="tool-pen" type="button" class="tool-btn" title="펜 (2 · 휠로 굵기 5단계)">
         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M12 19l7-7 3 3-7 7-3-3z"></path><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"></path><path d="M2 2l7.586 7.586"></path></svg>
       </button>
-<button id="tool-highlighter" type="button" class="tool-btn" title="형광펜 (3)">
+<button id="tool-highlighter" type="button" class="tool-btn" title="형광펜 (3 · 휠로 굵기 5단계)">
         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M9 11l-6 6v3h9l3-3"></path><path d="M22 12l-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"></path></svg>
       </button>
 <button id="tool-pin" type="button" class="tool-btn" title="번호핀 (4)">
@@ -1515,7 +1530,7 @@
         <label class="color-swatch flex items-center justify-center overflow-hidden" style="background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red)" title="사용자 지정 색상">
           <input id="custom-color-input" type="color" value="#ef4444" class="opacity-0 w-full h-full cursor-pointer">
         </label>
-      </div><button id="btn-size-popover" type="button" class="tool-btn bg-zinc-900 border border-zinc-700/80 px-2" title="선 굵기">
+      </div><button id="btn-size-popover" type="button" class="tool-btn bg-zinc-900 border border-zinc-700/80 px-2" title="선 굵기 5단계 (눌러서 선택 · 휠로 조절)">
         <span id="size-dot-preview" class="inline-block rounded-full bg-white" style="width: 5px; height: 5px;"></span>
         <span class="text-[10px]">▾</span>
       </button></div></div>
@@ -1631,17 +1646,16 @@
     </button>
   </div>
 
-  <div id="size-popover" class="dock-popover hidden w-48 space-y-2 p-3">
-    <div class="flex items-center justify-between text-xs font-semibold text-zinc-300">
-      <span>선 굵기</span>
-      <span id="size-value-label" class="font-mono text-blue-400">4px</span>
+  <div id="size-popover" class="dock-popover hidden space-y-1.5 p-3">
+    <div class="flex items-center justify-between text-xs font-semibold text-zinc-300 px-0.5 pb-0.5">
+      <span class="whitespace-nowrap">선 굵기 · 휠 조절</span>
+      <span id="size-value-label" class="font-mono text-blue-400">펜 보통 14px</span>
     </div>
-    <input id="size-slider" type="range" min="2" max="24" value="4" class="w-full accent-blue-500 cursor-pointer">
-    <div class="flex items-center justify-between gap-1 pt-1">
-      <button type="button" data-preset-size="3" class="flex-1 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-[11px] font-semibold">얇게</button>
-      <button type="button" data-preset-size="6" class="flex-1 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-[11px] font-semibold">보통</button>
-      <button type="button" data-preset-size="12" class="flex-1 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-[11px] font-semibold">굵게</button>
-    </div>
+      <button type="button" class="size-step-btn" data-preset-size="4" aria-pressed="false" title="아주 얇게 4px"><span class="size-step-line" style="height:2px"></span><span class="size-step-name">아주 얇게</span><span class="size-step-px">4px</span></button>
+      <button type="button" class="size-step-btn" data-preset-size="8" aria-pressed="false" title="얇게 8px"><span class="size-step-line" style="height:4px"></span><span class="size-step-name">얇게</span><span class="size-step-px">8px</span></button>
+      <button type="button" class="size-step-btn" data-preset-size="14" aria-pressed="false" title="보통 14px"><span class="size-step-line" style="height:7px"></span><span class="size-step-name">보통</span><span class="size-step-px">14px</span></button>
+      <button type="button" class="size-step-btn" data-preset-size="22" aria-pressed="false" title="굵게 22px"><span class="size-step-line" style="height:11px"></span><span class="size-step-name">굵게</span><span class="size-step-px">22px</span></button>
+      <button type="button" class="size-step-btn" data-preset-size="32" aria-pressed="false" title="아주 굵게 32px"><span class="size-step-line" style="height:16px"></span><span class="size-step-name">아주 굵게</span><span class="size-step-px">32px</span></button>
   </div>
 
   <div id="dim-popover" class="dock-popover hidden w-60 space-y-2.5 p-3">
@@ -2030,12 +2044,12 @@
           <h3 class="text-[11px] font-extrabold text-blue-400 tracking-wide">그리기 / 선택 도구</h3>
           <div class="space-y-1.5 text-zinc-300">
             <div class="flex items-center justify-between gap-2"><span>선택 / 이동</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">1</kbd></div>
-            <div class="flex items-center justify-between gap-2"><span>펜</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">2</kbd></div>
-            <div class="flex items-center justify-between gap-2"><span>형광펜 (휠: 굵기 3·6·12px)</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">3 · 휠</kbd></div>
+            <div class="flex items-center justify-between gap-2"><span>펜 (휠: 굵기 5단계 4·8·14·22·32px)</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">2 · 휠</kbd></div>
+            <div class="flex items-center justify-between gap-2"><span>형광펜 (휠: 굵기 5단계 4·8·14·22·32px)</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">3 · 휠</kbd></div>
             <div class="flex items-center justify-between gap-2"><span>번호핀</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">4</kbd></div>
             <div class="flex items-center justify-between gap-2"><span>글씨 입력</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">5</kbd></div>
             <div class="flex items-center justify-between gap-2"><span>지우개 (6 다시: 획/부분 전환 · 부분은 휠로 크기)</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">6 · 휠</kbd></div>
-            <div class="flex items-center justify-between gap-2"><span>직선(휠: 굵기 3·6·12px) / 화살표 / 사각형 / 원</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">7 · 휠 / 8 · 9 · 0</kbd></div>
+            <div class="flex items-center justify-between gap-2"><span>직선 / 화살표 / 사각형 / 원 (휠: 굵기 5단계)</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">7 / 8 / 9 / 0 · 휠</kbd></div>
             <div class="flex items-center justify-between gap-2"><span>영역 오려내기 토글</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">Ctrl 단독</kbd></div>
           </div>
         </section>
@@ -2201,9 +2215,12 @@
       eraserMode: 'stroke',
       partialEraserSize: 18,
       color: '#ef4444',
-      size: 4,
-      lineSize: 6,
-      highlighterSize: 12,
+      /* final24: 도구별 선 굵기 5단계(4/8/14/22/32px)를 따로 기억.
+         size/lineSize/highlighterSize는 기존 코드 호환용 미러. */
+      toolWidths: { pen: 14, highlighter: 22, line: 14, arrow: 14, rect: 14, ellipse: 14 },
+      size: 14,
+      lineSize: 14,
+      highlighterSize: 22,
       hideAnnotations: false,
       focusMode: false,
       focusRadius: 130,
@@ -9152,59 +9169,67 @@
       });
     }
 
-    const WIDTH_STEPS = [3, 6, 12];
-    const WIDTH_STEP_NAMES = { 3: '얇게', 6: '보통', 12: '굵게' };
+    /* final24: 펜·형광펜·직선·화살표·사각형·원 굵기 5단계 통일 */
+    const WIDTH_STEPS = [4, 8, 14, 22, 32];
+    const WIDTH_STEP_NAMES = { 4: '아주 얇게', 8: '얇게', 14: '보통', 22: '굵게', 32: '아주 굵게' };
+    const WIDTH_TOOL_NAMES = { pen: '펜', highlighter: '형광펜', line: '직선', arrow: '화살표', rect: '사각형', ellipse: '원' };
+    function isWidthTool(tool) {
+      return Object.prototype.hasOwnProperty.call(WIDTH_TOOL_NAMES, tool);
+    }
     function nearestWidthStep(sz) {
       return WIDTH_STEPS.reduce((best, step) =>
         Math.abs(step - sz) < Math.abs(best - sz) ? step : best, WIDTH_STEPS[0]);
     }
+    /* 굵기 대상 도구가 아니면(선택/글씨/지우개 등) 펜 굵기를 보여주고 조절한다 */
+    function currentWidthTool() {
+      return isWidthTool(state.tool) ? state.tool : 'pen';
+    }
     function currentToolWidth() {
-      if (state.tool === 'line') return state.lineSize;
-      if (state.tool === 'highlighter') return state.highlighterSize;
-      return state.size;
+      return state.toolWidths[currentWidthTool()];
+    }
+    function syncLegacyWidthMirrors() {
+      state.size = state.toolWidths.pen;
+      state.lineSize = state.toolWidths.line;
+      state.highlighterSize = state.toolWidths.highlighter;
     }
     function syncStrokeSizeUI() {
-      const slider = document.getElementById('size-slider');
       const label = document.getElementById('size-value-label');
       const dot = document.getElementById('size-dot-preview');
-      if (!slider || !label || !dot) return;
-      const width = currentToolWidth();
-      slider.value = width;
-      /* final23: 지우개 모드에서 슬라이더는 부분지우개 크기가 아니라 펜 굵기(state.size)라서 그렇게 표시 */
-      const toolName = state.tool === 'line' ? '직선 ' :
-        state.tool === 'highlighter' ? '형광펜 ' :
-        state.tool === 'eraser' ? '펜 ' : '';
-      const stepName = (state.tool === 'line' || state.tool === 'highlighter')
-        ? ' (' + WIDTH_STEP_NAMES[width] + ')' : '';
-      label.textContent = toolName + width + 'px' + stepName;
-      const d = Math.max(5, Math.min(16, width));
+      if (!label || !dot) return;
+      const tool = currentWidthTool();
+      const width = state.toolWidths[tool];
+      label.textContent = WIDTH_TOOL_NAMES[tool] + ' ' + WIDTH_STEP_NAMES[width] + ' ' + width + 'px';
+      const d = Math.max(5, Math.min(18, 4 + width * 0.45));
       dot.style.width = d + 'px';
       dot.style.height = d + 'px';
+      document.querySelectorAll('#size-popover [data-preset-size]').forEach(btn => {
+        const active = Number(btn.dataset.presetSize) === width;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
       const btn = document.getElementById('btn-size-popover');
-      if (btn) btn.title = (toolName || '선 ') + '굵기 ' + width + 'px' +
-        ((state.tool === 'line' || state.tool === 'highlighter') ? ' · 휠로 3/6/12px 조절' :
-         (state.tool === 'eraser' && state.eraserMode === 'partial')
-           ? ' · 부분지우개 크기는 휠로 조절 (' + state.partialEraserSize + 'px)' : '');
+      if (btn) btn.title = WIDTH_TOOL_NAMES[tool] + ' 굵기 ' + WIDTH_STEP_NAMES[width] + ' ' + width + 'px · 휠 또는 눌러서 5단계 조절' +
+        ((state.tool === 'eraser' && state.eraserMode === 'partial')
+          ? ' · 부분지우개 크기는 휠로 조절 (' + state.partialEraserSize + 'px)' : '');
     }
     function setStrokeSize(sz) {
-      const value = Number(sz) || 4;
-      /* 직선·형광펜은 슬라이더/프리셋도 3·6·12px 단계로 맞추고,
-         펜 등 나머지 도구의 기존 굵기(state.size)는 따로 보존한다. */
-      if (state.tool === 'line') state.lineSize = nearestWidthStep(value);
-      else if (state.tool === 'highlighter') state.highlighterSize = nearestWidthStep(value);
-      else state.size = Math.max(2, Math.min(24, value));
+      const tool = currentWidthTool();
+      state.toolWidths[tool] = nearestWidthStep(Number(sz) || 14);
+      syncLegacyWidthMirrors();
       syncStrokeSizeUI();
     }
     function stepToolWidth(direction) {
-      const key = state.tool === 'line' ? 'lineSize' : 'highlighterSize';
-      const idx = WIDTH_STEPS.indexOf(state[key]);
+      if (!isWidthTool(state.tool)) return;
+      const tool = state.tool;
+      const idx = WIDTH_STEPS.indexOf(state.toolWidths[tool]);
       const nextIdx = Math.max(0, Math.min(WIDTH_STEPS.length - 1,
-        (idx < 0 ? 1 : idx) + direction));
-      if (idx >= 0 && nextIdx === idx) return; /* final23: 경계에서 같은 토스트 반복 방지 */
-      state[key] = WIDTH_STEPS[nextIdx];
+        (idx < 0 ? 2 : idx) + direction));
+      if (idx >= 0 && nextIdx === idx) return; /* 경계에서 같은 토스트 반복 방지 */
+      state.toolWidths[tool] = WIDTH_STEPS[nextIdx];
+      syncLegacyWidthMirrors();
       syncStrokeSizeUI();
-      showToast((state.tool === 'line' ? '직선' : '형광펜') + ' 굵기 ' +
-        WIDTH_STEP_NAMES[state[key]] + ' ' + state[key] + 'px', 1100);
+      showToast(WIDTH_TOOL_NAMES[tool] + ' 굵기 ' +
+        WIDTH_STEP_NAMES[state.toolWidths[tool]] + ' ' + state.toolWidths[tool] + 'px', 1100);
     }
     function updateEraserModeUI(showFeedback = false) {
       const label = document.getElementById('eraser-mode-label');
@@ -9262,8 +9287,8 @@
 
       if (state.tool === 'pen' || state.tool === 'highlighter') {
         state.currentStroke = state.tool === 'highlighter'
-          ? { tool: state.tool, color: state.color, size: state.highlighterSize, exactWidth: true, points: [pt] }
-          : { tool: state.tool, color: state.color, size: state.size, points: [pt] };
+          ? { tool: state.tool, color: state.color, size: state.toolWidths.highlighter, exactWidth: true, points: [pt] }
+          : { tool: state.tool, color: state.color, size: state.toolWidths.pen, points: [pt] };
         markFxDirty();
       } else if (state.tool === 'eraser') {
         if (state.eraserMode === 'stroke') {
@@ -9274,7 +9299,7 @@
         }
       } else if (['line', 'arrow', 'rect', 'ellipse'].includes(state.tool)) {
         state.shapeStart = pt;
-        state.currentStroke = { tool: state.tool, color: state.color, size: state.tool === 'line' ? state.lineSize : state.size, x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y };
+        state.currentStroke = { tool: state.tool, color: state.color, size: state.toolWidths[state.tool], x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y };
         markFxDirty();
       } else if (state.tool === 'crop') {
         state.cropRect = { x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y };
@@ -9413,10 +9438,11 @@
       }
       /* 선택 도구에서는 구역 카드 스크롤 등 기존 휠 동작을 그대로 둔다.
          그리기 도구일 때만 도구별 크기 조절이 우선한다. */
-      const toolWheel = state.tool === 'line' || state.tool === 'highlighter' ||
+      const toolWheel = isWidthTool(state.tool) ||
         (state.tool === 'eraser' && state.eraserMode === 'partial');
       if (toolWheel) {
-        if (e.target.closest('#bottom-dock, .dock-popover, #qrboard-modal, #shortcut-modal')) return;
+        /* 독/팝오버/모달과 QR 구역 카드 스크롤 영역에서는 휠을 가로채지 않는다 */
+        if (e.target.closest('#bottom-dock, .dock-popover, #qrboard-modal, #shortcut-modal, .qrboard-cards')) return;
         if (!e.deltaY) return; /* final23: 가로 휠은 막지 않는다 */
         e.preventDefault();
         /* final23: 획을 긋는 중에는 크기 변경을 받지 않는다.
@@ -11327,7 +11353,6 @@
         closeAllPopovers();
         if (!wasOpen) positionPopoverAbove(pop, e.currentTarget);
       });
-      document.getElementById('size-slider').addEventListener('input', e => setStrokeSize(e.target.value));
       document.querySelectorAll('#size-popover [data-preset-size]').forEach(btn => {
         btn.addEventListener('click', () => setStrokeSize(btn.dataset.presetSize));
       });
@@ -11655,7 +11680,8 @@
       bindUIEvents();
       resizeCanvases();
       setTool('select');
-      setStrokeSize(4);
+      syncLegacyWidthMirrors();
+      syncStrokeSizeUI();
       setColor(state.color, false);
       pushHistory();
       startWebcam();
