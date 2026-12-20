@@ -1280,7 +1280,13 @@
     .qrboard-status { margin-top:6px; font-size:12.5px; font-weight:800; color:#0284c7; min-height:16px; }
     .qrboard-status.warn { color:#b45309; }
     .qrboard-qr { flex:0 0 auto; width:132px; height:132px; background:#fff; border:1px solid #e5e7eb;
-      border-radius:12px; image-rendering:pixelated; }
+      border-radius:12px; image-rendering:pixelated; cursor:zoom-out; transition:width .18s ease, height .18s ease; }
+    /* final22: QR 클릭 축소 — 머리 높이가 줄어 카드 영역이 넓어진다 */
+    .qrboard-zone.qr-compact .qrboard-head { padding:9px 12px 8px; align-items:center; }
+    .qrboard-zone.qr-compact .qrboard-qr { width:56px; height:56px; border-radius:9px; cursor:zoom-in; }
+    .qrboard-zone.qr-compact .qrboard-name { font-size:20px; }
+    .qrboard-zone.qr-compact .qrboard-sub { display:none; }
+    .qrboard-zone.qr-compact .qrboard-status { margin-top:2px; min-height:0; }
     .qrboard-cards { flex:1; min-height:0; overflow-y:auto; padding:12px 14px 14px;
       display:flex; flex-direction:column; gap:12px; }
     .qrboard-empty { text-align:center; color:#94a3b8; font-size:17px; font-weight:700; padding:22px 6px; }
@@ -2024,11 +2030,11 @@
           <div class="space-y-1.5 text-zinc-300">
             <div class="flex items-center justify-between gap-2"><span>선택 / 이동</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">1</kbd></div>
             <div class="flex items-center justify-between gap-2"><span>펜</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">2</kbd></div>
-            <div class="flex items-center justify-between gap-2"><span>형광펜</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">3</kbd></div>
+            <div class="flex items-center justify-between gap-2"><span>형광펜 (휠: 굵기 3·6·12px)</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">3 · 휠</kbd></div>
             <div class="flex items-center justify-between gap-2"><span>번호핀</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">4</kbd></div>
             <div class="flex items-center justify-between gap-2"><span>글씨 입력</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">5</kbd></div>
-            <div class="flex items-center justify-between gap-2"><span>지우개</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">6</kbd></div>
-            <div class="flex items-center justify-between gap-2"><span>직선 / 화살표 / 사각형 / 원</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">7 · 8 · 9 · 0</kbd></div>
+            <div class="flex items-center justify-between gap-2"><span>지우개 (6 다시: 획/부분 전환 · 부분은 휠로 크기)</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">6 · 휠</kbd></div>
+            <div class="flex items-center justify-between gap-2"><span>직선(휠: 굵기 3·6·12px) / 화살표 / 사각형 / 원</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">7 · 휠 / 8 · 9 · 0</kbd></div>
             <div class="flex items-center justify-between gap-2"><span>영역 오려내기 토글</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">Ctrl 단독</kbd></div>
           </div>
         </section>
@@ -2065,7 +2071,7 @@
             <div class="flex items-center justify-between gap-2"><span>여정 지도 편집 · 삭제 · 색상 · 글씨크기</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">더블클릭 / Delete / 색상 스와치 / A- · A+</kbd></div>
             <div class="flex items-center justify-between gap-2"><span>QR 생성기</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">보조 메뉴 QR 버튼</kbd></div>
             <div class="flex items-center justify-between gap-2"><span>QR 구역 게시판 구역 추가 · 설정</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">보조 메뉴 QR게시판 버튼 / 우클릭 설정 · 사용법</kbd></div>
-            <div class="flex items-center justify-between gap-2"><span>QR 게시판 카드 글씨크기 · 구역 이름 편집</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">구역 선택 후 A- · A+ / 이름 더블클릭</kbd></div>
+            <div class="flex items-center justify-between gap-2"><span>QR 게시판 카드 글씨크기 · 구역 이름 편집 · QR 축소/복원</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">A- · A+ / 이름 더블클릭 / QR 클릭</kbd></div>
             <div class="flex items-center justify-between gap-2"><span>판서·카드 숨기기 / 보이기</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">H</kbd></div>
           </div>
         </section>
@@ -2192,8 +2198,11 @@
       tool: 'select',
       lastShapeTool: 'line',
       eraserMode: 'stroke',
+      partialEraserSize: 18,
       color: '#ef4444',
       size: 4,
+      lineSize: 6,
+      highlighterSize: 12,
       hideAnnotations: false,
       focusMode: false,
       focusRadius: 130,
@@ -8103,7 +8112,6 @@
       if (!data || !canvas) return;
       try {
         qrbDrawQr(canvas, qrbStudentUrl(data));
-        canvas.title = qrbStudentUrl(data);
       } catch (_) {
         qrbSetStatus(wrap, 'QR을 만들 수 없어요. 설정을 확인하세요.', true);
       }
@@ -8177,13 +8185,14 @@
       const id = opts.id || ('ov_' + state.nextOverlayId++);
       const data = opts.data ? JSON.parse(JSON.stringify(opts.data)) : {
         zoneId: qrbUid('zone'), name: 'QR 메시지 존 ' + (count + 1),
-        fontSize: 20, cards: [] };
+        fontSize: 20, cards: [], qrCompact: false };
       if (!data.zoneId) data.zoneId = qrbUid('zone');
       if (!Array.isArray(data.cards)) data.cards = [];
       if (!data.fontSize) data.fontSize = 20;
+      data.qrCompact = !!data.qrCompact;
 
       const wrap = document.createElement('div');
-      wrap.className = 'overlay-item qrboard-zone';
+      wrap.className = 'overlay-item qrboard-zone' + (data.qrCompact ? ' qr-compact' : '');
       wrap.dataset.overlayId = id;
       wrap.dataset.kind = 'qrboard';
       wrap.style.left = left + 'px';
@@ -8242,6 +8251,29 @@
       wrap.appendChild(resizeHandle);
 
       const nameEl = head.querySelector('.qrboard-name');
+      const qrCanvas = head.querySelector('.qrboard-qr');
+      const syncQrCompactUI = () => {
+        wrap.classList.toggle('qr-compact', !!data.qrCompact);
+        qrCanvas.title = data.qrCompact
+          ? 'QR 크게 보기 (클릭)' : 'QR 작게 보기 (클릭)';
+        qrCanvas.setAttribute('aria-label', data.qrCompact
+          ? '학생 제출 QR 코드, 클릭하면 크게 보기' : '학생 제출 QR 코드, 클릭하면 작게 보기');
+      };
+      syncQrCompactUI();
+      /* 헤더 드래그와 충돌하지 않게 QR 클릭은 드래그로 넘기지 않는다 */
+      qrCanvas.addEventListener('pointerdown', e => {
+        e.stopPropagation();
+        soloCtrlActive = false;
+        selectOverlayElement(wrap);
+      });
+      qrCanvas.addEventListener('click', e => {
+        e.stopPropagation();
+        data.qrCompact = !data.qrCompact;
+        syncQrCompactUI();
+        pushHistory();
+        showToast(data.qrCompact ? 'QR을 작게 했어요. 다시 누르면 커져요.'
+          : 'QR을 원래 크기로 돌렸어요.', 1300);
+      });
       const startNameEdit = () => {
         nameEl.contentEditable = 'true';
         nameEl.focus();
@@ -8323,7 +8355,7 @@
       ctx.beginPath();
       fishRoundRectPath(ctx, 0, 0, W, H, 18);
       ctx.clip();
-      const qrSize = 132, qrX = W - qrSize - 14, qrY = 12;
+      const qrSize = data.qrCompact ? 56 : 132, qrX = W - qrSize - 14, qrY = data.qrCompact ? 9 : 12;
       const qrCanvas = wrap.querySelector('.qrboard-qr');
       if (qrCanvas && qrCanvas.width) {
         try { ctx.drawImage(qrCanvas, qrX, qrY, qrSize, qrSize); } catch (_) {}
@@ -8333,15 +8365,18 @@
       const nameLines = wrapTextLines(ctx, data.name || '', Math.max(80, qrX - 28)).slice(0, 2);
       ctx.font = '900 23px Inter, sans-serif';
       nameLines.forEach((line, i) => ctx.fillText(line, 14, 12 + i * 29));
-      ctx.font = '700 15px Inter, sans-serif';
-      ctx.fillStyle = '#64748b';
-      wrapTextLines(ctx, 'QR 스캔: 이 자리에 메시지/이미지 남기기',
-        Math.max(80, qrX - 28)).slice(0, 2)
-        .forEach((line, i) => ctx.fillText(line, 14, 16 + nameLines.length * 29 + i * 20));
+      if (!data.qrCompact) {
+        ctx.font = '700 15px Inter, sans-serif';
+        ctx.fillStyle = '#64748b';
+        wrapTextLines(ctx, 'QR 스캔: 이 자리에 메시지/이미지 남기기',
+          Math.max(80, qrX - 28)).slice(0, 2)
+          .forEach((line, i) => ctx.fillText(line, 14, 16 + nameLines.length * 29 + i * 20));
+      }
+      const headerH = data.qrCompact ? 76 : 156;
       ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(0, 156); ctx.lineTo(W, 156); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, headerH); ctx.lineTo(W, headerH); ctx.stroke();
       const fs = Math.max(11, Math.min(32, data.fontSize || 20));
-      let y = 168;
+      let y = headerH + 12;
       if (!data.cards.length) {
         ctx.font = '700 17px Inter, sans-serif';
         ctx.fillStyle = '#94a3b8'; ctx.textAlign = 'center';
@@ -8842,7 +8877,7 @@
       } else if (s.tool === 'highlighter') {
         ctx.globalAlpha = 0.36;
         ctx.strokeStyle = s.color;
-        ctx.lineWidth = (s.size || 4) * 3.4;
+        ctx.lineWidth = s.exactWidth ? (s.size || 12) : (s.size || 4) * 3.4;
       } else {
         ctx.strokeStyle = s.color;
         ctx.fillStyle = s.color;
@@ -9065,6 +9100,7 @@
       }
 
       stageContainer.style.cursor = tool === 'select' ? 'default' : (tool === 'text' ? 'text' : 'crosshair');
+      syncStrokeSizeUI();
       markFxDirty();
     }
 
@@ -9115,14 +9151,75 @@
       });
     }
 
-    function setStrokeSize(sz) {
-      state.size = Math.max(2, Math.min(24, Number(sz) || 4));
-      document.getElementById('size-slider').value = state.size;
-      document.getElementById('size-value-label').textContent = state.size + 'px';
+    const WIDTH_STEPS = [3, 6, 12];
+    const WIDTH_STEP_NAMES = { 3: '얇게', 6: '보통', 12: '굵게' };
+    function nearestWidthStep(sz) {
+      return WIDTH_STEPS.reduce((best, step) =>
+        Math.abs(step - sz) < Math.abs(best - sz) ? step : best, WIDTH_STEPS[0]);
+    }
+    function currentToolWidth() {
+      if (state.tool === 'line') return state.lineSize;
+      if (state.tool === 'highlighter') return state.highlighterSize;
+      return state.size;
+    }
+    function syncStrokeSizeUI() {
+      const slider = document.getElementById('size-slider');
+      const label = document.getElementById('size-value-label');
       const dot = document.getElementById('size-dot-preview');
-      const d = Math.max(5, Math.min(16, state.size));
+      if (!slider || !label || !dot) return;
+      const width = currentToolWidth();
+      slider.value = width;
+      const toolName = state.tool === 'line' ? '직선 ' :
+        state.tool === 'highlighter' ? '형광펜 ' : '';
+      const stepName = (state.tool === 'line' || state.tool === 'highlighter')
+        ? ' (' + WIDTH_STEP_NAMES[width] + ')' : '';
+      label.textContent = toolName + width + 'px' + stepName;
+      const d = Math.max(5, Math.min(16, width));
       dot.style.width = d + 'px';
       dot.style.height = d + 'px';
+      const btn = document.getElementById('btn-size-popover');
+      if (btn) btn.title = (toolName || '선 ') + '굵기 ' + width + 'px' +
+        ((state.tool === 'line' || state.tool === 'highlighter') ? ' · 휠로 3/6/12px 조절' : '');
+    }
+    function setStrokeSize(sz) {
+      const value = Number(sz) || 4;
+      /* 직선·형광펜은 슬라이더/프리셋도 3·6·12px 단계로 맞추고,
+         펜 등 나머지 도구의 기존 굵기(state.size)는 따로 보존한다. */
+      if (state.tool === 'line') state.lineSize = nearestWidthStep(value);
+      else if (state.tool === 'highlighter') state.highlighterSize = nearestWidthStep(value);
+      else state.size = Math.max(2, Math.min(24, value));
+      syncStrokeSizeUI();
+    }
+    function stepToolWidth(direction) {
+      const key = state.tool === 'line' ? 'lineSize' : 'highlighterSize';
+      const idx = WIDTH_STEPS.indexOf(state[key]);
+      const nextIdx = Math.max(0, Math.min(WIDTH_STEPS.length - 1,
+        (idx < 0 ? 1 : idx) + direction));
+      state[key] = WIDTH_STEPS[nextIdx];
+      syncStrokeSizeUI();
+      showToast((state.tool === 'line' ? '직선' : '형광펜') + ' 굵기 ' +
+        WIDTH_STEP_NAMES[state[key]] + ' ' + state[key] + 'px', 1100);
+    }
+    function updateEraserModeUI(showFeedback = false) {
+      const label = document.getElementById('eraser-mode-label');
+      const name = state.eraserMode === 'stroke' ? '획지우개' : '부분지우개';
+      if (label) label.textContent = name;
+      const btn = document.getElementById('tool-eraser');
+      if (btn) btn.title = '지우개: ' + name + ' (6 다시 눌러 전환' +
+        (state.eraserMode === 'partial' ? ' · 휠로 크기 ' + state.partialEraserSize + 'px' : '') + ')';
+      if (showFeedback) {
+        showToast(name + (state.eraserMode === 'partial'
+          ? ' · 휠로 크기 조절 (' + state.partialEraserSize + 'px)' : ''), 1300);
+      }
+      markFxDirty();
+    }
+    function activateOrToggleEraser() {
+      if (state.tool === 'eraser') {
+        state.eraserMode = state.eraserMode === 'stroke' ? 'partial' : 'stroke';
+      } else {
+        setTool('eraser');
+      }
+      updateEraserModeUI(true);
     }
 
     /* ---------------------------------------------------------
@@ -9157,18 +9254,20 @@
       erasedDuringDrag = false;
 
       if (state.tool === 'pen' || state.tool === 'highlighter') {
-        state.currentStroke = { tool: state.tool, color: state.color, size: state.size, points: [pt] };
+        state.currentStroke = state.tool === 'highlighter'
+          ? { tool: state.tool, color: state.color, size: state.highlighterSize, exactWidth: true, points: [pt] }
+          : { tool: state.tool, color: state.color, size: state.size, points: [pt] };
         markFxDirty();
       } else if (state.tool === 'eraser') {
         if (state.eraserMode === 'stroke') {
           if (eraseStrokeAt(pt.x, pt.y)) erasedDuringDrag = true;
         } else {
-          state.currentStroke = { tool: 'partial-eraser', size: Math.max(18, state.size * 4), points: [pt] };
+          state.currentStroke = { tool: 'partial-eraser', size: state.partialEraserSize, points: [pt] };
           drawSingleStroke(drawCtx, state.currentStroke);
         }
       } else if (['line', 'arrow', 'rect', 'ellipse'].includes(state.tool)) {
         state.shapeStart = pt;
-        state.currentStroke = { tool: state.tool, color: state.color, size: state.size, x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y };
+        state.currentStroke = { tool: state.tool, color: state.color, size: state.tool === 'line' ? state.lineSize : state.size, x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y };
         markFxDirty();
       } else if (state.tool === 'crop') {
         state.cropRect = { x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y };
@@ -9278,12 +9377,47 @@
       }
     });
 
+    let wheelStepAccum = 0;
+    let wheelStepAt = 0;
+    function consumeWheelStep(e) {
+      const now = performance.now();
+      if (now - wheelStepAt > 220 || Math.sign(e.deltaY) !== Math.sign(wheelStepAccum)) {
+        wheelStepAccum = 0;
+      }
+      wheelStepAt = now;
+      wheelStepAccum += e.deltaY;
+      if (Math.abs(wheelStepAccum) < 40) return 0;
+      const direction = wheelStepAccum < 0 ? 1 : -1;
+      wheelStepAccum = 0;
+      return direction;
+    }
     stageContainer.addEventListener('wheel', e => {
       if (e.ctrlKey || e.metaKey) {
         soloCtrlActive = false;
         return;
       }
+      /* 선택 도구에서는 구역 카드 스크롤 등 기존 휠 동작을 그대로 둔다.
+         그리기 도구일 때만 도구별 크기 조절이 우선한다. */
+      const toolWheel = state.tool === 'line' || state.tool === 'highlighter' ||
+        (state.tool === 'eraser' && state.eraserMode === 'partial');
+      if (toolWheel) {
+        if (e.target.closest('#bottom-dock, .dock-popover, #qrboard-modal, #shortcut-modal')) return;
+        e.preventDefault();
+        const direction = consumeWheelStep(e);
+        if (!direction) return;
+        if (state.tool === 'eraser') {
+          state.partialEraserSize = Math.max(8, Math.min(96,
+            state.partialEraserSize + direction * 6));
+          updateEraserModeUI(false);
+          showToast('부분지우개 크기 ' + state.partialEraserSize + 'px', 900);
+          markFxDirty();
+        } else {
+          stepToolWidth(direction);
+        }
+        return;
+      }
       if (!state.focusMode) return;
+      if (e.target.closest('#bottom-dock, .dock-popover, .qrboard-cards')) return;
       e.preventDefault();
       const delta = e.deltaY < 0 ? 14 : -14;
       state.focusRadius = Math.max(40, Math.min(420, state.focusRadius + delta));
@@ -9693,7 +9827,7 @@
       }
 
       if (state.tool === 'eraser' && state.eraserMode === 'partial' && state.pointerX > -500 && state.pointerY > -500) {
-        const r = Math.max(9, state.size * 2);
+        const r = Math.max(4, state.partialEraserSize / 2);
         fxCtx.save();
         fxCtx.strokeStyle = '#ffffff';
         fxCtx.lineWidth = 1.5;
@@ -10957,7 +11091,7 @@
       else if (k === '3') setTool('highlighter');
       else if (k === '4') setTool('pin');
       else if (k === '5') setTool('text');
-      else if (k === '6') setTool('eraser');
+      else if (k === '6') { if (!e.repeat) activateOrToggleEraser(); }
       else if (k === '7') selectShapeTool('line');
       else if (k === '8') selectShapeTool('arrow');
       else if (k === '9') selectShapeTool('rect');
@@ -11139,15 +11273,8 @@
       document.getElementById('tool-pin').addEventListener('click', () => setTool('pin'));
       document.getElementById('tool-text').addEventListener('click', () => setTool('text'));
 
-      document.getElementById('tool-eraser').addEventListener('click', () => {
-        if (state.tool === 'eraser') {
-          state.eraserMode = state.eraserMode === 'stroke' ? 'partial' : 'stroke';
-          document.getElementById('eraser-mode-label').textContent = state.eraserMode === 'stroke' ? '획지우개' : '부분지우개';
-          markFxDirty();
-        } else {
-          setTool('eraser');
-        }
-      });
+      document.getElementById('tool-eraser').addEventListener('click', activateOrToggleEraser);
+      updateEraserModeUI(false);
 
       document.getElementById('tool-shape-btn').addEventListener('click', e => {
         e.stopPropagation();
