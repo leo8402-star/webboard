@@ -1551,11 +1551,11 @@
       <button id="btn-mic-toggle" type="button" title="녹화 시 마이크 소리 포함 켜기/끄기" class="h-8 w-8 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 flex items-center justify-center text-zinc-300 transition">
         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>
       </button>
-      <button id="btn-record" type="button" title="수업 화면 녹화 시작 / 중지 (F1 · 일시정지 F2 · MP4 저장, 미지원 브라우저는 WebM으로 저장)" class="h-8 px-2.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-xs font-bold text-zinc-100 flex items-center gap-1.5 transition">
+      <button id="btn-record" type="button" title="수업 화면 녹화 시작 / 중지 (Home · 일시정지 End · MP4 저장, 미지원 브라우저는 WebM으로 저장)" class="h-8 px-2.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-xs font-bold text-zinc-100 flex items-center gap-1.5 transition">
           <span id="rec-dot" class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
           <span id="rec-label">녹화</span>
         </button>
-      <button id="btn-record-pause" type="button" title="녹화 일시정지 / 재개 (F2)" class="hidden h-8 px-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-xs font-bold text-white transition">일시정지</button>
+      <button id="btn-record-pause" type="button" title="녹화 일시정지 / 재개 (End)" class="hidden h-8 px-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-xs font-bold text-white transition">일시정지</button>
       <button id="btn-shortcut-help" type="button" title="단축키 안내 (?)" class="h-8 w-8 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 flex items-center justify-center text-xs font-extrabold text-zinc-200 transition">
         ?
       </button>
@@ -2239,8 +2239,8 @@
             <div class="flex items-center justify-between gap-2"><span>QR 구역 게시판 구역 추가 · 설정</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">보조 메뉴 QR게시판 버튼 / 우클릭 설정 · 사용법</kbd></div>
             <div class="flex items-center justify-between gap-2"><span>이미지/영상 개체 추가 · 영상 재생/일시정지</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">보조 메뉴 이미지/영상 추가 / 영상 클릭·하단 바</kbd></div>
             <div class="flex items-center justify-between gap-2"><span>QR 게시판 카드 글씨크기 · 구역 이름 편집 · QR 축소/복원</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">A- · A+ / 이름 더블클릭 / QR 클릭</kbd></div>
-            <div class="flex items-center justify-between gap-2"><span>녹화 시작 / 종료 (불빛만 주황색, 알림 없음)</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">F1</kbd></div>
-            <div class="flex items-center justify-between gap-2"><span>녹화 일시정지 / 재개 (녹화 중에만, 아닐 때 F2는 글씨 편집)</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">F2</kbd></div>
+            <div class="flex items-center justify-between gap-2"><span>녹화 시작 / 종료 (불빛만 주황색, 알림 없음 · 글씨 입력 중에는 커서 이동)</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">Home</kbd></div>
+            <div class="flex items-center justify-between gap-2"><span>녹화 일시정지 / 재개 (녹화 중에만 · 글씨 입력 중에는 커서 이동)</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">End</kbd></div>
             <div class="flex items-center justify-between gap-2"><span>판서·카드 숨기기 / 보이기</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">H</kbd></div>
           </div>
         </section>
@@ -2543,15 +2543,21 @@
     }
 
 
-    /* final36: F1 녹화 시작/종료, F2 녹화 일시정지/재개.
-       F1은 브라우저 도움말 기본 동작을 막고 어디서든 토글한다 (입력 방해 없음).
-       F2는 녹화 중에만 일시정지가 우선하고, 녹화가 아니면 기존 차트 글씨 편집(F2)을 그대로 둔다.
-       그래서 차트 F2 편집 핸들러보다 먼저 등록해 캡처 단계에서 가로챈다.
+    /* final37: Home 녹화 시작/종료, End 녹화 일시정지/재개 (F1/F2 교체).
+       Home/End 기존 핸들러는 없고, 충돌은 브라우저 기본 동작뿐이다:
+       텍스트 커서 이동, 페이지/모달 스크롤, 슬라이더 최소·최대 이동.
+       텍스트 입력·편집 중(isTypingContext)과 슬라이더 포커스에서는
+       커서·값 이동이 우선하고 녹화 단축키는 동작하지 않는다.
+       그 외 상황(모달 열림 포함)에서는 녹화 단축키가 우선하며
+       스크롤 기본 동작을 막는다. End는 녹화 중에만 동작한다.
        토스트/알림 없이 불빛 색만 바뀐다. 길게 눌러 반복돼도 한 번만 동작한다. */
     window.addEventListener('keydown', e => {
-      if (e.key !== 'F1' && e.key !== 'F2') return;
+      if (e.key !== 'Home' && e.key !== 'End') return;
       if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
-      if (e.key === 'F1') {
+      if (isTypingContext()) return;
+      const ae = document.activeElement;
+      if (ae && ae.tagName === 'INPUT' && (ae.getAttribute('type') || '').toLowerCase() === 'range') return;
+      if (e.key === 'Home') {
         e.preventDefault();
         e.stopImmediatePropagation();
         if (!e.repeat) toggleRecording();
@@ -3018,6 +3024,31 @@
           return makeAnnPage(rawStrokes.map(sanitizeStoredStroke).filter(Boolean), [], -1, null, texts, connectors);
         });
       if (pages.length === 0) return false;
+      /* final38(감사 병합): 현재 페이지뿐 아니라 모든 페이지의 텍스트·연결선 id까지 카운터를
+         전진시켜, 복원 후 새 공통 개체가 다른 페이지 텍스트와 id가 겹치지 않게 한다.
+         손상 저장본의 중복 id는 뒤쪽을 새 id로 재발급한다. */
+      pages.forEach(pg => {
+        (pg.texts || []).forEach(t => {
+          const m = /^ov_(\d+)$/.exec(t.id || '');
+          if (m) state.nextOverlayId = Math.max(state.nextOverlayId, parseInt(m[1], 10) + 1);
+        });
+        (pg.connectors || []).forEach(c => {
+          const m = /^conn_(\d+)$/.exec(c.id || '');
+          if (m) state.nextConnectorId = Math.max(state.nextConnectorId, parseInt(m[1], 10) + 1);
+        });
+      });
+      const seenTextIds = new Set();
+      const seenConnIds = new Set();
+      pages.forEach(pg => {
+        (pg.texts || []).forEach(t => {
+          if (seenTextIds.has(t.id)) t.id = 'ov_' + (state.nextOverlayId++);
+          seenTextIds.add(t.id);
+        });
+        (pg.connectors || []).forEach(c => {
+          if (seenConnIds.has(c.id)) c.id = 'conn_' + (state.nextConnectorId++);
+          seenConnIds.add(c.id);
+        });
+      });
       ctx.annPages = pages;
       ctx.annPageIdx = Math.max(0, Math.min(Number(stored.idx) || 0, pages.length - 1));
       ctx.strokes = cloneStrokes(pages[ctx.annPageIdx].strokes);
@@ -3820,8 +3851,10 @@
 
     function removeConnectorsForOverlay(overlayId) {
       if (!overlayId) return false;
-      if (state.pendingConnectorFromId === overlayId) {
+      let pendingCleared = false;
+      if (state.pendingConnectorFromId === overlayId || state.tabConnectCandidateId === overlayId) {
         clearPendingConnector();
+        pendingCleared = true;
       }
       const prevLen = state.connectors.length;
       state.connectors = state.connectors.filter(c => c.fromId !== overlayId && c.toId !== overlayId);
@@ -3829,7 +3862,8 @@
       if (state.selectedConnectorId && !state.connectors.some(c => c.id === state.selectedConnectorId)) {
         clearConnectorSelection();
       }
-      if (removed) updateConnectors();
+      /* final38(감사 병합): 연결 대기/후보가 지워졌으면 미리보기 선도 함께 지운다 */
+      if (removed || pendingCleared) updateConnectors();
       return removed;
     }
 
@@ -3903,6 +3937,13 @@
 
     function confirmTabConnect(targetId) {
       if (!state.pendingConnectorFromId || !targetId) return false;
+      /* final38(감사 병합): 실행취소·삭제로 출발/후보가 사라졌으면 유령 연결선을 만들지 않는다 */
+      const fromEl = overlayLayer.querySelector(`.overlay-item[data-overlay-id="${state.pendingConnectorFromId}"]`);
+      const toEl = overlayLayer.querySelector(`.overlay-item[data-overlay-id="${targetId}"]`);
+      if (!fromEl || !toEl || !isVisibleOverlayEl(fromEl) || !isVisibleOverlayEl(toEl)) {
+        cancelTabConnect();
+        return true;
+      }
       if (targetId === state.pendingConnectorFromId) {
         cancelTabConnect();
         return true;
@@ -6066,6 +6107,14 @@
           e.stopPropagation();
           /* 한글 조합 중 Enter는 음절 확정용이므로 편집 종료로 처리하지 않는다 */
           if (e.isComposing || e.keyCode === 229) return;
+          /* final38(감사 병합): 편집 중 Tab은 편집을 확정하고 연결 모드로 (텍스트 상자와 동일) */
+          if (e.key === 'Tab' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+            e.preventDefault();
+            textEl.blur();
+            selectOverlayElement(wrap);
+            startOrCycleTabConnect(e.shiftKey);
+            return;
+          }
           if ((e.key === 'Escape' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) || (e.key === 'Enter' && !e.shiftKey)) {
             e.preventDefault();
             textEl.blur();
@@ -6445,6 +6494,8 @@
     /* 선택된 문어 노드 글씨 편집: Enter / F2 (더블클릭이 어려운 환경 보조 경로) */
     window.addEventListener('keydown', e => {
       if (e.key !== 'F2' && e.key !== 'Enter') return;
+      /* final38(감사 병합): Tab 연결 중 Enter는 차트 글씨 편집이 아니라 연결 확정 */
+      if (e.key === 'Enter' && state.pendingConnectorFromId && state.tabConnectCandidateId) return;
       if (e.isComposing || e.keyCode === 229) return;
       if (isTypingContext() || isAnyBlockingModalOpen()) return;
       const ae = document.activeElement;
@@ -6664,6 +6715,14 @@
       textEl.addEventListener('keydown', e => {
         e.stopPropagation();
         if (e.isComposing || e.keyCode === 229) return;
+        /* final38(감사 병합): 편집 중 Tab은 편집을 확정하고 연결 모드로 (텍스트 상자와 동일) */
+        if (e.key === 'Tab' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          e.preventDefault();
+          textEl.blur();
+          selectOverlayElement(wrap);
+          startOrCycleTabConnect(e.shiftKey);
+          return;
+        }
         if ((e.key === 'Escape' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) || (e.key === 'Enter' && (e.ctrlKey || e.metaKey || !multiline))) {
           e.preventDefault();
           textEl.blur();
@@ -7149,6 +7208,8 @@
     /* 선택된 피쉬본 글씨 편집: Enter / F2 */
     window.addEventListener('keydown', e => {
       if (e.key !== 'F2' && e.key !== 'Enter') return;
+      /* final38(감사 병합): Tab 연결 중 Enter는 차트 글씨 편집이 아니라 연결 확정 */
+      if (e.key === 'Enter' && state.pendingConnectorFromId && state.tabConnectCandidateId) return;
       if (e.isComposing || e.keyCode === 229) return;
       if (isTypingContext() || isAnyBlockingModalOpen()) return;
       const ae = document.activeElement;
@@ -7342,6 +7403,14 @@
       textEl.addEventListener('keydown', e => {
         e.stopPropagation();
         if (e.isComposing || e.keyCode === 229) return;
+        /* final38(감사 병합): 편집 중 Tab은 편집을 확정하고 연결 모드로 (텍스트 상자와 동일) */
+        if (e.key === 'Tab' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          e.preventDefault();
+          textEl.blur();
+          selectOverlayElement(wrap);
+          startOrCycleTabConnect(e.shiftKey);
+          return;
+        }
         if ((e.key === 'Escape' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) || (e.key === 'Enter' && (e.ctrlKey || e.metaKey || !multiline))) {
           e.preventDefault();
           textEl.blur();
@@ -7700,6 +7769,8 @@
     /* 선택된 타임라인 글씨 편집: Enter / F2 */
     window.addEventListener('keydown', e => {
       if (e.key !== 'F2' && e.key !== 'Enter') return;
+      /* final38(감사 병합): Tab 연결 중 Enter는 차트 글씨 편집이 아니라 연결 확정 */
+      if (e.key === 'Enter' && state.pendingConnectorFromId && state.tabConnectCandidateId) return;
       if (e.isComposing || e.keyCode === 229) return;
       if (isTypingContext() || isAnyBlockingModalOpen()) return;
       const ae = document.activeElement;
@@ -8054,6 +8125,14 @@
       textEl.addEventListener('keydown', e => {
         e.stopPropagation();
         if (e.isComposing || e.keyCode === 229) return;
+        /* final38(감사 병합): 편집 중 Tab은 편집을 확정하고 연결 모드로 (텍스트 상자와 동일) */
+        if (e.key === 'Tab' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          e.preventDefault();
+          textEl.blur();
+          selectOverlayElement(wrap);
+          startOrCycleTabConnect(e.shiftKey);
+          return;
+        }
         if ((e.key === 'Escape' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) {
           e.preventDefault();
           textEl.blur();
@@ -9016,6 +9095,8 @@
     /* 선택된 시각화 차트 글씨 편집: Enter / F2 */
     window.addEventListener('keydown', e => {
       if (e.key !== 'F2' && e.key !== 'Enter') return;
+      /* final38(감사 병합): Tab 연결 중 Enter는 차트 글씨 편집이 아니라 연결 확정 */
+      if (e.key === 'Enter' && state.pendingConnectorFromId && state.tabConnectCandidateId) return;
       if (e.isComposing || e.keyCode === 229) return;
       if (isTypingContext() || isAnyBlockingModalOpen()) return;
       const ae = document.activeElement;
@@ -13129,7 +13210,8 @@
         } else if (item.kind === 'curtain') {
           el = addCurtainCard(opts); /* 선택·동기화·히스토리 포함 */
         } else if (item.kind === 'text') {
-          el = createTextOverlay(pos.left, pos.top, Object.assign({}, opts, { skipFocus: true }));
+          /* final38(감사 병합): 다른 판서 페이지에 붙여넣으면 그 페이지 소속으로 (원본 페이지 소속이면 사라짐) */
+          el = createTextOverlay(pos.left, pos.top, Object.assign({}, opts, { skipFocus: true, annPageId: currentAnnPageId() }));
           if (el) { selectOverlayElement(el); pushHistory(); }
         } else if (item.kind === 'pin') {
           el = createPinOverlay(pos.left + 18, pos.top + 18, opts); /* 히스토리 포함 */
