@@ -183,6 +183,12 @@
       outline-offset: 2px;
     }
 
+    .overlay-item.tab-connect-candidate {
+      outline: 3px dashed #facc15 !important;
+      outline-offset: 5px;
+      box-shadow: 0 0 0 5px rgba(250, 204, 21, 0.25), 0 18px 40px rgba(0, 0, 0, 0.55) !important;
+    }
+
     .overlay-item.connector-pending {
       outline: 2.5px solid #38bdf8 !important;
       outline-offset: 3px;
@@ -1613,7 +1619,7 @@
     <!-- final31: 판서 전용 페이지 넘김. 배경·개체는 그대로 두고 획만 페이지별로 보관한다. -->
     <button id="btn-ann-prev" class="ann-page-ui" type="button" title="이전 판서 페이지" aria-label="이전 판서 페이지">&lt;</button>
     <button id="btn-ann-next" class="ann-page-ui" type="button" title="다음 판서 페이지 (마지막에서는 새 페이지)" aria-label="다음 판서 페이지">&gt;</button>
-    <div id="ann-page-bar" class="ann-page-ui" title="판서만 페이지별로 저장됩니다. 배경과 개체(차트·이미지·영상·QR존)는 모든 판서 페이지에 공통으로 유지됩니다.">
+    <div id="ann-page-bar" class="ann-page-ui" title="획과 텍스트 상자·연결선은 페이지별로 저장됩니다. 배경과 다른 개체(차트·이미지·영상·QR존)는 모든 판서 페이지에 공통으로 유지됩니다.">
       <span class="ann-page-label">판서</span>
       <span id="ann-page-text">1 / 1</span>
       <button id="btn-ann-delete" type="button" title="현재 판서 페이지 삭제">삭제</button>
@@ -2007,7 +2013,7 @@
     <div class="w-full max-w-sm rounded-2xl bg-zinc-900 border border-zinc-700 p-5 shadow-2xl space-y-4">
       <div class="space-y-1">
         <h2 class="text-sm font-extrabold text-zinc-100">모두 지우기 확인</h2>
-        <p id="clear-confirm-text" class="text-xs text-zinc-300 leading-relaxed">현재 판서 페이지의 판서와 연결선, 공통 개체(카드·이미지·가림막·자료 창)를 모두 지울까요? 다른 판서 페이지는 유지됩니다.</p>
+        <p id="clear-confirm-text" class="text-xs text-zinc-300 leading-relaxed">현재 판서 페이지의 획·텍스트·연결선과 공통 개체(카드·이미지·가림막·자료 창)를 모두 지울까요? 다른 판서 페이지는 유지됩니다.</p>
       </div>
       <div class="flex justify-end gap-2">
         <button id="btn-clear-cancel" type="button" class="px-3.5 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-zinc-300">취소 (Esc)</button>
@@ -2238,7 +2244,8 @@
             <div class="flex items-center justify-between gap-2"><span>실행 취소 (Undo)</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">Ctrl + Z</kbd></div>
             <div class="flex items-center justify-between gap-2"><span>다시 실행 (Redo)</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">Ctrl + Y</kbd></div>
             <div class="flex items-center justify-between gap-2"><span>선택 개체 · 연결선 삭제</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">Delete / Backspace</kbd></div>
-            <div class="flex items-center justify-between gap-2"><span>판서 페이지 넘기기 (배경·개체는 공통 유지, 마지막에서 &gt;는 새 페이지)</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">화면 양쪽 &lt; &gt;</kbd></div>
+            <div class="flex items-center justify-between gap-2"><span>판서 페이지 넘기기 (획·텍스트·연결선은 페이지별, 배경·다른 개체는 공통 유지, 마지막에서 &gt;는 새 페이지)</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">화면 양쪽 &lt; &gt;</kbd></div>
+            <div class="flex items-center justify-between gap-2"><span>개체 연결 (선택 후 Tab, Tab으로 대상 순환, Enter/클릭 확정, Esc 취소)</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">Tab → Enter</kbd></div>
             <div class="flex items-center justify-between gap-2"><span>현재 판서 페이지 삭제</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">판서 페이지 표시의 삭제</kbd></div>
             <div class="flex items-center justify-between gap-2"><span>모두 지우기 (현재 판서 페이지 + 공통 개체, 다른 판서 페이지 유지)</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">C</kbd></div>
             <div class="flex items-center justify-between gap-2"><span>글씨 입력 완료</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">Ctrl + Enter</kbd></div>
@@ -2392,6 +2399,7 @@
       strokes: [],
       connectors: [],
       pendingConnectorFromId: null,
+      tabConnectCandidateId: null,
       selectedConnectorId: null,
       nextConnectorId: 1,
       history: [],
@@ -2549,25 +2557,65 @@
     }
 
     /* ---------------------------------------------------------
-       final31: 판서 페이지 (배경·개체와 분리해 획만 페이지별로 보관)
+       final31/34: 판서 페이지 (배경과 분리해 획·텍스트·연결선을 페이지별로 보관)
        - 메인 작업공간과 각 PDF/슬라이드가 자기 판서 페이지 묶음을 가진다.
-         그래서 배경을 바꾸는 기존 동작(슬라이드별 판서, Esc 복귀)은 그대로이고,
-         같은 배경 안에서는 < > 로 판서만 넘길 수 있다.
-       - 개체·연결선은 공통이다. 페이지 전환 때 대상 페이지 히스토리의
-         개체 부분만 현재 공통 상태로 맞춰, 실행취소가 다른 페이지의
-         개체 상태를 되살리지 않게 한다.
+       - 텍스트 상자와 텍스트가 낀 연결선은 페이지 소속이고, 차트·이미지·
+         영상·QR존 등 다른 개체와 그들끼리의 연결선은 공통이다.
+       - 페이지 전환 때 대상 페이지 히스토리의 공통 개체 부분만 현재
+         상태로 맞춰, 실행취소가 다른 페이지의 공통 상태를 되살리지 않게 한다.
        --------------------------------------------------------- */
     const ANN_PAGE_LS_KEY = 'dample-ann-pages-v1';
     let annSaveTimer = null;
     let annSaveWarned = false;
 
-    function makeAnnPage(strokes, history, historyIndex, id) {
+    function cloneAnnTexts(arr) {
+      return cloneOverlays((arr || []).filter(item => item && item.kind === 'text' && String(item.text || '').trim()));
+    }
+
+    function makeAnnPage(strokes, history, historyIndex, id, texts, connectors) {
       return {
         id: id || ('ann_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8)),
         strokes: cloneStrokes(strokes || []),
+        texts: cloneAnnTexts(texts || []),
+        connectors: cloneConnectors(connectors || []),
         history: Array.isArray(history) ? history : [],
         historyIndex: Number.isInteger(historyIndex) ? historyIndex : -1
       };
+    }
+
+    function currentAnnPageId(ctx) {
+      const c = ctx || activeAnnContext();
+      const page = c && c.annPages && c.annPages[c.annPageIdx];
+      return page ? page.id : '';
+    }
+
+    function isCurrentAnnTextEl(el) {
+      if (!el || el.dataset.kind !== 'text') return false;
+      return !el.dataset.annPageId || el.dataset.annPageId === currentAnnPageId();
+    }
+
+    function isVisibleOverlayEl(el) {
+      return !!el && (el.dataset.kind !== 'text' || isCurrentAnnTextEl(el));
+    }
+
+    function currentAnnTextItems() {
+      return cloneAnnTexts(serializeOverlays().filter(item => item.kind === 'text'));
+    }
+
+    function splitConnectorsByTextIds(connectors, textIds) {
+      const page = [];
+      const common = [];
+      (connectors || []).forEach(conn => {
+        if (conn && (textIds.has(conn.fromId) || textIds.has(conn.toId))) page.push({ ...conn });
+        else if (conn) common.push({ ...conn });
+      });
+      return { page, common };
+    }
+
+    function finishActiveTextEditingForAnnPage() {
+      const ae = document.activeElement;
+      const wrap = ae && ae.closest ? ae.closest('.overlay-item[data-kind="text"]') : null;
+      if (wrap && typeof wrap._finishTextEditing === 'function') wrap._finishTextEditing();
     }
 
     function ensureAnnPages(ctx) {
@@ -2576,7 +2624,7 @@
         ctx.annPages = [makeAnnPage(ctx.strokes || [], ctx.history || [], ctx.historyIndex)];
         ctx.annPageIdx = 0;
       }
-      ctx.annPages = ctx.annPages.map(pg => makeAnnPage(pg && pg.strokes, pg && pg.history, pg && pg.historyIndex, pg && pg.id));
+      ctx.annPages = ctx.annPages.map(pg => makeAnnPage(pg && pg.strokes, pg && pg.history, pg && pg.historyIndex, pg && pg.id, pg && pg.texts, pg && pg.connectors));
       if (!Number.isInteger(ctx.annPageIdx)) ctx.annPageIdx = 0;
       ctx.annPageIdx = Math.max(0, Math.min(ctx.annPageIdx, ctx.annPages.length - 1));
       return ctx;
@@ -2601,23 +2649,43 @@
       const ctx = activeAnnContext();
       if (!ctx) return null;
       const prevPage = ctx.annPages[ctx.annPageIdx];
-      ctx.annPages[ctx.annPageIdx] = makeAnnPage(state.strokes, state.history, state.historyIndex, prevPage && prevPage.id);
+      const texts = currentAnnTextItems();
+      const textIds = new Set(texts.map(item => item.id));
+      /* 편집 중 빈 상자 등 현재 DOM의 텍스트 id도 페이지 연결선 판정에 포함 */
+      overlayLayer.querySelectorAll('.overlay-item[data-kind="text"]').forEach(el => {
+        if (isCurrentAnnTextEl(el)) textIds.add(el.dataset.overlayId);
+      });
+      const split = splitConnectorsByTextIds(state.connectors, textIds);
+      ctx.annPages[ctx.annPageIdx] = makeAnnPage(
+        state.strokes, state.history, state.historyIndex, prevPage && prevPage.id, texts, split.page);
       ctx.strokes = cloneStrokes(state.strokes);
       ctx.history = state.history;
       ctx.historyIndex = state.historyIndex;
       return ctx;
     }
 
+    function mergeCommonIntoAnnSnapshot(snap, common) {
+      if (!snap || !common) return snap;
+      const snapTexts = cloneAnnTexts(snap.overlays || []);
+      const snapTextIds = new Set(snapTexts.map(item => item.id));
+      const snapSplit = splitConnectorsByTextIds(snap.connectors || [], snapTextIds);
+      const commonTexts = (common.overlays || []).filter(item => item.kind === 'text');
+      const commonTextIds = new Set(commonTexts.map(item => item.id));
+      const commonSplit = splitConnectorsByTextIds(common.connectors || [], commonTextIds);
+      snap.overlays = [
+        ...cloneOverlays((common.overlays || []).filter(item => item.kind !== 'text')),
+        ...snapTexts
+      ];
+      snap.persistentOverlays = cloneOverlays(common.persistentOverlays);
+      snap.connectors = [...commonSplit.common, ...snapSplit.page];
+      snap.pinCounter = common.pinCounter;
+      return snap;
+    }
+
     function patchAnnHistoryCommon(page) {
       if (!page || !Array.isArray(page.history) || page.history.length === 0) return;
       const common = createHistorySnapshot();
-      page.history.forEach(snap => {
-        if (!snap) return;
-        snap.overlays = cloneOverlays(common.overlays);
-        snap.persistentOverlays = cloneOverlays(common.persistentOverlays);
-        snap.connectors = cloneConnectors(common.connectors);
-        snap.pinCounter = common.pinCounter;
-      });
+      page.history.forEach(snap => mergeCommonIntoAnnSnapshot(snap, common));
     }
 
     function activeAnnPageKey() {
@@ -2630,10 +2698,11 @@
     function annCommonKey(snap) {
       if (!snap) return '';
       try {
+        const textIds = new Set((snap.overlays || []).filter(o => o.kind === 'text').map(o => o.id));
         const copy = {
-          overlays: JSON.parse(JSON.stringify(snap.overlays || [])),
+          overlays: JSON.parse(JSON.stringify((snap.overlays || []).filter(o => o.kind !== 'text'))),
           persistentOverlays: JSON.parse(JSON.stringify(snap.persistentOverlays || [])),
-          connectors: snap.connectors || [],
+          connectors: splitConnectorsByTextIds(snap.connectors || [], textIds).common,
           pinCounter: snap.pinCounter || 1
         };
         [...copy.overlays, ...copy.persistentOverlays].forEach(o => { delete o.zIndex; });
@@ -2655,32 +2724,67 @@
 
     function applyAnnPage(ctx, idx) {
       ensureAnnPages(ctx);
-      ctx.annPageIdx = Math.max(0, Math.min(idx, ctx.annPages.length - 1));
-      const page = ctx.annPages[ctx.annPageIdx];
-      /* 진입 시 현재 히스토리 지점의 공통 개체만 실제 상태로 맞춘다.
-         과거 지점은 건드리지 않아 모두 지우기 실행취소가 살아난다. */
-      if (Array.isArray(page.history) && page.history.length > 0) {
-        const curSnap = page.history[Math.max(0, Math.min(page.historyIndex, page.history.length - 1))];
-        if (curSnap) {
-          const common = createHistorySnapshot();
-          curSnap.overlays = cloneOverlays(common.overlays);
-          curSnap.persistentOverlays = cloneOverlays(common.persistentOverlays);
-          curSnap.connectors = cloneConnectors(common.connectors);
-          curSnap.pinCounter = common.pinCounter;
-          if (typeof state._annCommonRev === 'number') curSnap._commonRev = state._annCommonRev;
+      const targetIdx = Math.max(0, Math.min(idx, ctx.annPages.length - 1));
+      const page = ctx.annPages[targetIdx];
+
+      /* final34 마이그레이션: 페이지 데이터에 텍스트가 아직 없고 DOM에 공통으로
+         떠 있던 텍스트(final31~33 상태)가 있으면 현재 페이지 소속으로 흡수한다. */
+      const domTextEls = Array.from(overlayLayer.querySelectorAll('.overlay-item[data-kind="text"]'));
+      const domTextIds = new Set(domTextEls.map(el => el.dataset.overlayId));
+      if ((!page.texts || page.texts.length === 0) && domTextEls.length > 0 &&
+          targetIdx === ctx.annPageIdx) {
+        page.texts = currentAnnTextItems();
+        if (!page.connectors || page.connectors.length === 0) {
+          page.connectors = splitConnectorsByTextIds(state.connectors, domTextIds).page;
         }
       }
+      const commonConnectors = splitConnectorsByTextIds(state.connectors, domTextIds).common;
+
+      ctx.annPageIdx = targetIdx;
+
+      if (state.tabConnectCandidateId) clearPendingConnector();
+      /* 선택/연결 대기가 사라질 텍스트를 가리키면 정리 */
+      if (state.selectedOverlayId && domTextIds.has(state.selectedOverlayId)) clearOverlaySelection();
+      if (state.pendingConnectorFromId && domTextIds.has(state.pendingConnectorFromId)) clearPendingConnector();
+      clearConnectorSelection();
+
+      domTextEls.forEach(el => el.remove());
+      (page.texts || []).forEach(item => {
+        createTextOverlay(item.left, item.top, { ...item, skipFocus: true, annPageId: page.id });
+      });
+      const targetTextIds = new Set((page.texts || []).map(item => item.id));
+      const visibleIds = new Set(
+        Array.from(overlayLayer.querySelectorAll('.overlay-item')).map(el => el.dataset.overlayId));
+      state.connectors = [
+        ...commonConnectors.filter(conn => visibleIds.has(conn.fromId) && visibleIds.has(conn.toId)),
+        ...cloneConnectors(page.connectors || []).filter(conn =>
+          (targetTextIds.has(conn.fromId) || targetTextIds.has(conn.toId)) &&
+          visibleIds.has(conn.fromId) && visibleIds.has(conn.toId))
+      ];
+      /* 복원된 id와 새 개체 id가 겹치지 않게 카운터 전진 */
+      targetTextIds.forEach(id => {
+        const m = /^ov_(\d+)$/.exec(id || '');
+        if (m) state.nextOverlayId = Math.max(state.nextOverlayId, parseInt(m[1], 10) + 1);
+      });
+      state.connectors.forEach(conn => {
+        const m = /^conn_(\d+)$/.exec(conn.id || '');
+        if (m) state.nextConnectorId = Math.max(state.nextConnectorId, parseInt(m[1], 10) + 1);
+      });
+
       state.strokes = cloneStrokes(page.strokes);
       state.currentStroke = null;
       state.shapeStart = null;
       state.cropRect = null;
       state.isDrawing = false;
       if (Array.isArray(page.history) && page.history.length > 0) {
+        const curSnap = page.history[Math.max(0, Math.min(page.historyIndex, page.history.length - 1))];
+        if (curSnap) {
+          mergeCommonIntoAnnSnapshot(curSnap, createHistorySnapshot());
+          if (typeof state._annCommonRev === 'number') curSnap._commonRev = state._annCommonRev;
+        }
         state.history = page.history;
         state.historyIndex = Math.max(0, Math.min(page.historyIndex, page.history.length - 1));
-        /* 현재 획과 히스토리 현재 지점이 어긋나 있으면 현재 획 기준으로 맞춘다 */
         if (JSON.stringify(state.history[state.historyIndex].strokes || []) !== JSON.stringify(state.strokes)) {
-          /* 공통 개체 부분은 건드리지 않고 획만 맞춘다 (다른 페이지의 개체 변경 흡수 방지) */
           state.history[state.historyIndex].strokes = cloneStrokes(state.strokes);
         }
       } else {
@@ -2694,6 +2798,7 @@
       ctx.history = state.history;
       ctx.historyIndex = state.historyIndex;
       redrawStrokes();
+      updateConnectors();
       markFxDirty();
       updateAnnPageUI();
     }
@@ -2702,6 +2807,7 @@
       if (document.body.classList.contains('menus-hidden')) return;
       if (state.isDrawing || pointerHeld) return;
       if (typeof isAnyBlockingModalOpen === 'function' && isAnyBlockingModalOpen()) return;
+      finishActiveTextEditingForAnnPage();
       const ctx = syncCurrentAnnPage();
       if (!ctx) return;
       let target = ctx.annPageIdx + delta;
@@ -2713,7 +2819,7 @@
       }
       if (target >= ctx.annPages.length) {
         /* final32: 빈 마지막 페이지에서 >를 연타해도 빈 페이지가 쌓이지 않게 */
-        if (!ctx.annPages[ctx.annPageIdx].strokes.length) {
+        if (!ctx.annPages[ctx.annPageIdx].strokes.length && !(ctx.annPages[ctx.annPageIdx].texts || []).length) {
           showToast('빈 판서 페이지입니다. 먼저 판서해 주세요.', 1400);
           updateAnnPageUI();
           return;
@@ -2733,10 +2839,11 @@
       if (document.body.classList.contains('menus-hidden')) return;
       /* final32: 표시 길게 누르기는 손가락이 닿은 채 실행되므로 pointerHeld로 막지 않는다 */
       if (state.isDrawing || (pointerHeld && !opts.fromBar)) return;
+      finishActiveTextEditingForAnnPage();
       const ctx = syncCurrentAnnPage();
       if (!ctx) return;
       const label = `${ctx.annPageIdx + 1} / ${ctx.annPages.length}`;
-      if (!window.confirm(`현재 판서 페이지(${label})를 삭제할까요? 배경과 공통 개체는 유지됩니다.`)) return;
+      if (!window.confirm(`현재 판서 페이지(${label})의 획·텍스트·연결선을 삭제할까요? 배경과 공통 개체는 유지됩니다.`)) return;
       if (ctx.annPages.length <= 1) {
         ctx.annPages = [makeAnnPage([], [], -1)];
         applyAnnPage(ctx, 0);
@@ -2763,7 +2870,11 @@
       ensureAnnPages(ctx);
       return {
         idx: ctx.annPageIdx,
-        pages: ctx.annPages.map(pg => annStrokesForStorage(pg.strokes))
+        pages: ctx.annPages.map(pg => ({
+          strokes: annStrokesForStorage(pg.strokes),
+          texts: cloneAnnTexts(pg.texts || []),
+          connectors: cloneConnectors(pg.connectors || [])
+        }))
       };
     }
 
@@ -2772,7 +2883,7 @@
         if (state.currentSlideIdx === -1) syncCurrentAnnPage();
         else syncCurrentAnnPage();
         const data = {
-          v: 1,
+          v: 2,
           main: annContextStorageData(state.mainWorkspace),
           slides: {}
         };
@@ -2799,7 +2910,7 @@
         const raw = localStorage.getItem(ANN_PAGE_LS_KEY);
         if (!raw) return null;
         const data = JSON.parse(raw);
-        return data && data.v === 1 ? data : null;
+        return data && (data.v === 1 || data.v === 2) ? data : null;
       } catch (_) {
         return null;
       }
@@ -2831,11 +2942,54 @@
       return copy;
     }
 
+    function sanitizeStoredText(item) {
+      if (!item || typeof item !== 'object') return null;
+      const text = String(item.text || '').slice(0, 5000);
+      if (!text.trim()) return null;
+      const num = (v, d) => (typeof v === 'number' && Number.isFinite(v)) ? v : d;
+      const id = typeof item.id === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(item.id)
+        ? item.id : ('ov_' + state.nextOverlayId++);
+      return {
+        id,
+        kind: 'text',
+        left: Math.max(-2000, Math.min(10000, num(item.left, 80))),
+        top: Math.max(-2000, Math.min(10000, num(item.top, 80))),
+        zIndex: Math.max(1, Math.min(100000, num(item.zIndex, 1010))),
+        color: typeof item.color === 'string' ? item.color.slice(0, 32) : '#ffffff',
+        fontSize: Math.max(14, Math.min(96, num(item.fontSize, 38))),
+        bgBox: item.bgBox !== false,
+        text
+      };
+    }
+
+    function sanitizeStoredConnector(conn, textIds) {
+      if (!conn || typeof conn !== 'object') return null;
+      const okId = v => typeof v === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(v);
+      if (!okId(conn.fromId) || !okId(conn.toId)) return null;
+      if (!textIds.has(conn.fromId) && !textIds.has(conn.toId)) return null;
+      return {
+        id: okId(conn.id) ? conn.id : ('conn_' + state.nextConnectorId++),
+        fromId: conn.fromId,
+        toId: conn.toId,
+        color: typeof conn.color === 'string' ? conn.color.slice(0, 32) : '#38bdf8',
+        neon: !!conn.neon
+      };
+    }
+
     function applyStoredAnnData(ctx, stored) {
       if (!ctx || !stored || !Array.isArray(stored.pages) || stored.pages.length === 0) return false;
+      /* v1: pages가 획 배열의 배열 / v2: {strokes,texts,connectors} 객체 배열 */
       const pages = stored.pages
-        .filter(pg => Array.isArray(pg))
-        .map(pg => makeAnnPage(pg.map(sanitizeStoredStroke).filter(Boolean), [], -1));
+        .filter(pg => Array.isArray(pg) || (pg && typeof pg === 'object'))
+        .map(pg => {
+          const rawStrokes = Array.isArray(pg) ? pg : (Array.isArray(pg.strokes) ? pg.strokes : []);
+          const texts = (Array.isArray(pg) ? [] : (Array.isArray(pg.texts) ? pg.texts : []))
+            .map(sanitizeStoredText).filter(Boolean);
+          const textIds = new Set(texts.map(item => item.id));
+          const connectors = (Array.isArray(pg) ? [] : (Array.isArray(pg.connectors) ? pg.connectors : []))
+            .map(conn => sanitizeStoredConnector(conn, textIds)).filter(Boolean);
+          return makeAnnPage(rawStrokes.map(sanitizeStoredStroke).filter(Boolean), [], -1, null, texts, connectors);
+        });
       if (pages.length === 0) return false;
       ctx.annPages = pages;
       ctx.annPageIdx = Math.max(0, Math.min(Number(stored.idx) || 0, pages.length - 1));
@@ -2850,6 +3004,7 @@
       if (!data) { ensureAnnPages(state.mainWorkspace); return; }
       if (applyStoredAnnData(state.mainWorkspace, data.main)) {
         state.strokes = cloneStrokes(state.mainWorkspace.strokes);
+        applyAnnPage(state.mainWorkspace, state.mainWorkspace.annPageIdx);
       } else {
         ensureAnnPages(state.mainWorkspace);
       }
@@ -3573,7 +3728,7 @@
     }
 
     function selectOverlayElement(el) {
-      if (!el) return;
+      if (!el || !isVisibleOverlayEl(el)) return;
       clearConnectorSelection();
       overlayLayer.querySelectorAll('.overlay-item.selected').forEach(item => {
         if (item !== el) item.classList.remove('selected');
@@ -3595,6 +3750,10 @@
 
     function clearPendingConnector() {
       state.pendingConnectorFromId = null;
+      state.tabConnectCandidateId = null;
+      overlayLayer.querySelectorAll('.overlay-item.tab-connect-candidate').forEach(el => {
+        el.classList.remove('tab-connect-candidate');
+      });
       syncConnectorPendingUI();
     }
 
@@ -3684,6 +3843,114 @@
       pushHistory();
       showToast('개체가 곡선으로 연결되었습니다.', 1400);
     }
+
+    /* final34: Tab 연결 — 개체 선택 후 Tab으로 연결 모드, Tab 순환, Enter/클릭 확정, Esc 취소.
+       타이핑·모달·팝오버·그리는 중에는 시작하지 않아 기존 Tab 포커스 이동과 충돌하지 않는다. */
+    function tabConnectCandidates(fromId) {
+      return Array.from(overlayLayer.querySelectorAll('.overlay-item'))
+        .filter(el => isVisibleOverlayEl(el) && el.dataset.overlayId !== fromId);
+    }
+
+    function syncTabConnectUI() {
+      overlayLayer.querySelectorAll('.overlay-item.tab-connect-candidate').forEach(el => {
+        el.classList.toggle('tab-connect-candidate', el.dataset.overlayId === state.tabConnectCandidateId);
+      });
+      const cand = state.tabConnectCandidateId
+        ? overlayLayer.querySelector(`.overlay-item[data-overlay-id="${state.tabConnectCandidateId}"]`)
+        : null;
+      if (cand) cand.classList.add('tab-connect-candidate');
+      syncConnectorPendingUI();
+      updateConnectors();
+    }
+
+    function cancelTabConnect() {
+      const fromId = state.pendingConnectorFromId;
+      clearPendingConnector();
+      updateConnectors();
+      if (fromId) {
+        const fromEl = overlayLayer.querySelector(`.overlay-item[data-overlay-id="${fromId}"]`);
+        if (fromEl && isVisibleOverlayEl(fromEl)) selectOverlayElement(fromEl);
+      }
+      showToast('연결을 취소했습니다.', 1200);
+    }
+
+    function confirmTabConnect(targetId) {
+      if (!state.pendingConnectorFromId || !targetId) return false;
+      if (targetId === state.pendingConnectorFromId) {
+        cancelTabConnect();
+        return true;
+      }
+      state.tabConnectCandidateId = null;
+      overlayLayer.querySelectorAll('.overlay-item.tab-connect-candidate').forEach(el => {
+        el.classList.remove('tab-connect-candidate');
+      });
+      toggleConnectorCheck(targetId);
+      return true;
+    }
+
+    function startOrCycleTabConnect(reverse = false) {
+      if (isTypingContext() || isAnyBlockingModalOpen() || state.isDrawing || pointerHeld) return false;
+      if (Array.from(document.querySelectorAll('.dock-popover')).some(p => !p.classList.contains('hidden'))) return false;
+      const active = !!(state.pendingConnectorFromId && state.tabConnectCandidateId);
+      let fromId = active ? state.pendingConnectorFromId
+        : (state.pendingConnectorFromId || state.selectedOverlayId);
+      if (!fromId) return false;
+      const fromEl = overlayLayer.querySelector(`.overlay-item[data-overlay-id="${fromId}"]`);
+      if (!fromEl || !isVisibleOverlayEl(fromEl)) return false;
+      const candidates = tabConnectCandidates(fromId);
+      if (candidates.length === 0) {
+        showToast('연결할 다른 개체가 없습니다.', 1400);
+        return true;
+      }
+      clearConnectorSelection();
+      state.pendingConnectorFromId = fromId;
+      if (active) {
+        const idx = candidates.findIndex(el => el.dataset.overlayId === state.tabConnectCandidateId);
+        const next = idx === -1 ? 0
+          : (idx + (reverse ? -1 : 1) + candidates.length) % candidates.length;
+        state.tabConnectCandidateId = candidates[next].dataset.overlayId;
+      } else {
+        const visible = Array.from(overlayLayer.querySelectorAll('.overlay-item'))
+          .filter(el => isVisibleOverlayEl(el));
+        const fromIdx = visible.findIndex(el => el.dataset.overlayId === fromId);
+        const ordered = reverse
+          ? [...candidates].reverse()
+          : [...candidates.slice(Math.max(0, fromIdx)), ...candidates.slice(0, Math.max(0, fromIdx))];
+        state.tabConnectCandidateId = (ordered[0] || candidates[0]).dataset.overlayId;
+        selectOverlayElement(fromEl);
+        showToast('연결 대상을 Tab으로 고르고 Enter 또는 클릭으로 확정하세요. Esc는 취소입니다.', 2600);
+      }
+      syncTabConnectUI();
+      return true;
+    }
+
+    let suppressTabConnectClickUntil = 0;
+    window.addEventListener('pointerdown', e => {
+      if (!state.pendingConnectorFromId || !state.tabConnectCandidateId) return;
+      const target = e.target && e.target.closest ? e.target.closest('.overlay-item') : null;
+      if (target && isVisibleOverlayEl(target)) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        suppressTabConnectClickUntil = Date.now() + 500;
+        confirmTabConnect(target.dataset.overlayId);
+      } else if (e.target && stageContainer.contains(e.target) &&
+          !(e.target.closest && e.target.closest('#bottom-dock, .concept-top-cluster, .ann-page-ui, .dock-popover'))) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        suppressTabConnectClickUntil = Date.now() + 500;
+        cancelTabConnect();
+      }
+    }, true);
+    window.addEventListener('click', e => {
+      if (Date.now() < suppressTabConnectClickUntil &&
+          e.target && e.target.closest && e.target.closest('.overlay-item')) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+      }
+    }, true);
 
     function getConnectorCurve(fromEl, toEl) {
       const fx = (parseFloat(fromEl.style.left) || 0) + (fromEl.offsetWidth || 0) / 2;
@@ -3869,7 +4136,7 @@
       state.connectors.forEach(conn => {
         const fromEl = overlayLayer.querySelector(`.overlay-item[data-overlay-id="${conn.fromId}"]`);
         const toEl = overlayLayer.querySelector(`.overlay-item[data-overlay-id="${conn.toId}"]`);
-        if (!fromEl || !toEl) return;
+        if (!fromEl || !toEl || !isVisibleOverlayEl(fromEl) || !isVisibleOverlayEl(toEl)) return;
 
         const curve = getConnectorCurve(fromEl, toEl);
         const connColor = conn.color || '#38bdf8';
@@ -3943,6 +4210,22 @@
         connectorLayer.appendChild(hit);
       });
 
+      if (state.pendingConnectorFromId && state.tabConnectCandidateId && !state.hideAnnotations) {
+        const fromEl = overlayLayer.querySelector(`.overlay-item[data-overlay-id="${state.pendingConnectorFromId}"]`);
+        const toEl = overlayLayer.querySelector(`.overlay-item[data-overlay-id="${state.tabConnectCandidateId}"]`);
+        if (fromEl && toEl && isVisibleOverlayEl(fromEl) && isVisibleOverlayEl(toEl)) {
+          const preview = document.createElementNS(svgNS, 'path');
+          preview.setAttribute('d', getConnectorCurve(fromEl, toEl).d);
+          preview.setAttribute('fill', 'none');
+          preview.setAttribute('stroke', '#facc15');
+          preview.setAttribute('stroke-width', '3.5');
+          preview.setAttribute('stroke-dasharray', '9 7');
+          preview.setAttribute('stroke-linecap', 'round');
+          preview.setAttribute('class', 'tab-connect-preview');
+          connectorLayer.appendChild(preview);
+        }
+      }
+
       if (selectedConn && selectedCurve && !state.hideAnnotations) {
         if (skipControlsRebuild && connectorControls.dataset.connId === selectedConn.id && !connectorControls.classList.contains('hidden')) {
           positionConnectorControlsBar(selectedCurve);
@@ -3967,7 +4250,7 @@
       state.connectors.forEach(conn => {
         const fromEl = overlayLayer.querySelector(`.overlay-item[data-overlay-id="${conn.fromId}"]`);
         const toEl = overlayLayer.querySelector(`.overlay-item[data-overlay-id="${conn.toId}"]`);
-        if (!fromEl || !toEl) return;
+        if (!fromEl || !toEl || !isVisibleOverlayEl(fromEl) || !isVisibleOverlayEl(toEl)) return;
         const c = getConnectorCurve(fromEl, toEl);
         const connColor = conn.color || '#38bdf8';
         const isNeon = !!conn.neon;
@@ -4998,6 +5281,7 @@
       wrap.className = 'overlay-item px-2.5 py-1.5 cursor-move min-w-[70px] max-w-[82vw]';
       wrap.dataset.overlayId = id;
       wrap.dataset.kind = 'text';
+      wrap.dataset.annPageId = opts.annPageId || currentAnnPageId();
       wrap.dataset.color = color;
       wrap.dataset.fontSize = String(fontSize);
       wrap.dataset.bgBox = bgBox ? 'true' : 'false';
@@ -9335,6 +9619,7 @@
     function serializeOverlays() {
       const list = [];
       overlayLayer.querySelectorAll('.overlay-item').forEach(el => {
+        if (!isVisibleOverlayEl(el)) return;
         const kind = el.dataset.kind;
         const base = {
           id: el.dataset.overlayId,
@@ -9373,6 +9658,7 @@
             color: el.dataset.color || '#ef4444',
             fontSize: parseInt(el.dataset.fontSize, 10) || 38,
             bgBox: el.dataset.bgBox === 'true',
+            annPageId: el.dataset.annPageId || currentAnnPageId(),
             text: ed ? getEditablePlainText(ed) : ''
           });
         } else if (kind === 'pin') {
@@ -9534,19 +9820,45 @@
       markFxDirty();
     }
 
+    function applyAnnPageHistorySnapshot(snap) {
+      /* 공통 개체는 건드리지 않고 현재 페이지의 획·텍스트·연결선만 복원 */
+      const domTextEls = Array.from(overlayLayer.querySelectorAll('.overlay-item[data-kind="text"]'));
+      const domTextIds = new Set(domTextEls.map(el => el.dataset.overlayId));
+      const commonConnectors = splitConnectorsByTextIds(state.connectors, domTextIds).common;
+      const snapTexts = cloneAnnTexts(snap.overlays || []);
+      const snapTextIds = new Set(snapTexts.map(item => item.id));
+      const pageConnectors = splitConnectorsByTextIds(snap.connectors || [], snapTextIds).page;
+      if (state.selectedOverlayId && domTextIds.has(state.selectedOverlayId)) clearOverlaySelection();
+      if (state.pendingConnectorFromId && domTextIds.has(state.pendingConnectorFromId)) clearPendingConnector();
+      clearConnectorSelection();
+      domTextEls.forEach(el => el.remove());
+      snapTexts.forEach(item => {
+        createTextOverlay(item.left, item.top, { ...item, skipFocus: true, annPageId: currentAnnPageId() });
+      });
+      const visibleIds = new Set(
+        Array.from(overlayLayer.querySelectorAll('.overlay-item')).map(el => el.dataset.overlayId));
+      state.connectors = [
+        ...commonConnectors.filter(conn => visibleIds.has(conn.fromId) && visibleIds.has(conn.toId)),
+        ...pageConnectors.filter(conn => visibleIds.has(conn.fromId) && visibleIds.has(conn.toId))
+      ];
+      state.strokes = cloneStrokes(snap.strokes);
+      state.currentStroke = null;
+      state.shapeStart = null;
+      state.cropRect = null;
+      redrawStrokes();
+      updateConnectors();
+      markFxDirty();
+    }
+
     function applyAnnHistoryStep(snap) {
       if (!snap) return;
       const rev = typeof snap._commonRev === 'number' ? snap._commonRev : state._annCommonRev;
       const strokeOnly = typeof rev === 'number' && rev !== state._annCommonRev &&
         state._annLastCommonPage !== activeAnnPageKey();
       if (strokeOnly) {
-        const common = createHistorySnapshot();
-        snap.overlays = cloneOverlays(common.overlays);
-        snap.persistentOverlays = cloneOverlays(common.persistentOverlays);
-        snap.connectors = cloneConnectors(common.connectors);
-        snap.pinCounter = common.pinCounter;
+        mergeCommonIntoAnnSnapshot(snap, createHistorySnapshot());
         snap._commonRev = state._annCommonRev;
-        applyHistorySnapshot(snap, true);
+        applyAnnPageHistorySnapshot(snap);
       } else {
         applyHistorySnapshot(snap, false);
         if (typeof rev === 'number') state._annCommonRev = rev;
@@ -9574,8 +9886,8 @@
       const text = document.getElementById('clear-confirm-text');
       if (text && ctx) {
         text.textContent = ctx.annPages.length > 1
-          ? `현재 판서 페이지(${ctx.annPageIdx + 1} / ${ctx.annPages.length})의 판서와 연결선, 공통 개체를 모두 지울까요? 다른 판서 페이지는 유지됩니다.`
-          : '현재 판서 페이지의 판서와 연결선, 공통 개체(카드·이미지·가림막·자료 창)를 모두 지울까요?';
+          ? `현재 판서 페이지(${ctx.annPageIdx + 1} / ${ctx.annPages.length})의 획·텍스트·연결선과 공통 개체를 모두 지울까요? 다른 판서 페이지는 유지됩니다.`
+          : '현재 판서 페이지의 획·텍스트·연결선과 공통 개체(카드·이미지·가림막·자료 창)를 모두 지울까요?';
       }
       document.getElementById('clear-confirm-modal').classList.remove('hidden');
     }
@@ -9602,7 +9914,10 @@
       state.shapeStart = null;
       state.cropRect = null;
       state.persistentOverlays = [];
-      overlayLayer.innerHTML = '';
+      /* 다른 판서 페이지 텍스트(숨김 상태로 남아 있을 수 있음)는 유지 */
+      Array.from(overlayLayer.children).forEach(el => {
+        if (!(el.dataset && el.dataset.kind === 'text' && !isCurrentAnnTextEl(el))) el.remove();
+      });
       iframeLayer.querySelectorAll('.iframe-card').forEach(card => {
         if (card.dataset.blobUrl) {
           try { URL.revokeObjectURL(card.dataset.blobUrl); } catch (_) {}
@@ -10737,7 +11052,7 @@
         const sx = w / Math.max(1, bgCanvas.width);
         const sy = h / Math.max(1, bgCanvas.height);
 
-        const allOverlays = Array.from(overlayLayer.querySelectorAll('.overlay-item')).sort(
+        const allOverlays = Array.from(overlayLayer.querySelectorAll('.overlay-item')).filter(el => isVisibleOverlayEl(el)).sort(
           (a, b) => (parseInt(a.style.zIndex, 10) || 0) - (parseInt(b.style.zIndex, 10) || 0)
         );
         const bgOverlays = allOverlays.filter(el => el.dataset.kind === 'image' || el.dataset.kind === 'curtain');
@@ -11931,6 +12246,25 @@
           ((['range', 'radio'].includes(aeType) && (e.key === ' ' || e.key.startsWith('Arrow'))) ||
            (aeType === 'checkbox' && e.key === ' '))) return;
 
+      /* final34: 텍스트 상자를 눌러 편집 포커스가 잡힌 상태에서도 Tab 한 번으로
+         편집을 확정하고 연결 모드로 들어간다. 글 내용은 그대로 보존되고,
+         연결은 Enter/클릭 확정 전까지 생기지 않는다. 다른 입력 칸의 Tab은 기존대로. */
+      if (e.key === 'Tab' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.isComposing && e.keyCode !== 229) {
+        const aeWrap = ae && ae.closest ? ae.closest('.overlay-item[data-kind="text"]') : null;
+        if (aeWrap && ae.classList && ae.classList.contains('text-box-editor') &&
+            !isAnyBlockingModalOpen() && !state.isDrawing && !pointerHeld) {
+          e.preventDefault();
+          const wrapId = aeWrap.dataset.overlayId;
+          if (typeof aeWrap._finishTextEditing === 'function') aeWrap._finishTextEditing();
+          const wrapEl = overlayLayer.querySelector(`.overlay-item[data-overlay-id="${wrapId}"]`);
+          if (wrapEl) {
+            selectOverlayElement(wrapEl);
+            startOrCycleTabConnect(e.shiftKey);
+          }
+          return;
+        }
+      }
+
       if (isTypingContext()) {
         /* final29: 입력 칸/셀렉트에 포커스가 있어도 Esc가 죽지 않게, 첫 Esc는 칸에서 빠져나온다 */
         if (e.key === 'Escape' && ae && typeof ae.blur === 'function') { e.preventDefault(); ae.blur(); }
@@ -11942,6 +12276,19 @@
       if ((pointerHeld || state.isDrawing) &&
           (e.key === 'Escape' || e.key.startsWith('Arrow') || e.key === 'PageUp' || e.key === 'PageDown')) {
         e.preventDefault();
+        return;
+      }
+
+      if (e.key === 'Tab' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (startOrCycleTabConnect(e.shiftKey)) {
+          e.preventDefault();
+          return;
+        }
+      }
+      if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey &&
+          state.pendingConnectorFromId && state.tabConnectCandidateId) {
+        e.preventDefault();
+        confirmTabConnect(state.tabConnectCandidateId);
         return;
       }
 
@@ -11985,6 +12332,11 @@
         const openPopovers = Array.from(document.querySelectorAll('.dock-popover')).filter(p => !p.classList.contains('hidden'));
         if (openPopovers.length > 0) {
           closeAllPopovers();
+          return;
+        }
+        // (2-1) final34: Tab 연결 중이면 연결만 취소하고 개체 선택은 유지
+        if (state.pendingConnectorFromId && state.tabConnectCandidateId) {
+          cancelTabConnect();
           return;
         }
         // (3) 선택된 개체 / 연결 대기 / 선택된 연결선이 있으면 해제만 하고 종료
