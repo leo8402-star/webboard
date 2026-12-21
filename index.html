@@ -1507,6 +1507,17 @@
       #ann-page-bar { right:8px; bottom:70px; }
     }
   </style>
+
+  <style>
+    /* ===== final33: 메뉴 클릭 보장 (차트 팝업 등) =====
+       팝오버가 판서 페이지 버튼(3150)·독(3400)·헤더(3500)·위젯(3550)보다
+       확실히 위에 있고, 터치/펜 탭이 지연·제스처로 먹히지 않게 한다. */
+    .dock-popover { z-index:4200; pointer-events:auto; }
+    .dock-popover button, #bottom-dock button, .concept-top-cluster button,
+    .overlay-card-controls button { touch-action:manipulation; }
+    body:not(.menus-hidden) #bottom-dock,
+    body:not(.menus-hidden) .concept-top-cluster { pointer-events:auto; }
+  </style>
 </head>
 <body data-bg-mode="webcam">
 <!-- Concept 2: 상단 바 없음, 좌상단 제목 + 우상단 플로팅 클러스터 -->
@@ -12317,10 +12328,16 @@
       document.querySelectorAll('#chart-popover [data-chart]').forEach(btn => {
         btn.addEventListener('click', () => {
           closeAllPopovers();
-          if (btn.dataset.chart === 'octopus') createOctopusOverlay();
-          else if (btn.dataset.chart === 'fishbone') createFishboneOverlay();
-          else if (btn.dataset.chart === 'timeline') createTimelineOverlay();
-          else if (VC_KINDS.includes(btn.dataset.chart)) createVisualChartOverlay(btn.dataset.chart);
+          /* final33: 차트 생성이 실패하면 조용히 끝나지 않고 안내한다 */
+          try {
+            if (btn.dataset.chart === 'octopus') createOctopusOverlay();
+            else if (btn.dataset.chart === 'fishbone') createFishboneOverlay();
+            else if (btn.dataset.chart === 'timeline') createTimelineOverlay();
+            else if (VC_KINDS.includes(btn.dataset.chart)) createVisualChartOverlay(btn.dataset.chart);
+          } catch (err) {
+            console.error('[chart]', err);
+            showToast('차트를 만들지 못했어요. 새로고침 후 다시 시도해 주세요.', 2600);
+          }
         });
       });
 
@@ -12413,6 +12430,16 @@
         p.addEventListener('click', e => e.stopPropagation());
       });
       document.addEventListener('click', () => closeAllPopovers());
+      /* final33: 창 크기가 바뀌면 열린 팝오버를 화면 안으로 다시 맞춘다 */
+      window.addEventListener('resize', () => {
+        document.querySelectorAll('.dock-popover:not(.hidden)').forEach(p => {
+          const pw = p.offsetWidth, ph = p.offsetHeight;
+          const left = Math.max(8, Math.min(window.innerWidth - pw - 8, parseFloat(p.style.left) || 8));
+          const top = Math.max(8, Math.min(window.innerHeight - ph - 8, parseFloat(p.style.top) || 8));
+          p.style.left = left + 'px';
+          p.style.top = top + 'px';
+        });
+      });
 
       // 유튜브 모달
       document.getElementById('btn-yt-cancel').addEventListener('click', () => {
@@ -12601,19 +12628,22 @@
       if (window.pdfjsLib && pdfjsLib.GlobalWorkerOptions) {
         pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
       }
-      restoreMainAnnPagesFromStorage();
-      bindUIEvents();
-      bindAnnPageUI();
-      resizeCanvases();
-      setTool('select');
-      syncLegacyWidthMirrors();
-      syncStrokeSizeUI();
-      setColor(state.color, false);
-      pushHistory();
-      syncCurrentAnnPage();
-      updateAnnPageUI();
-      startWebcam();
-      animateLoop();
+      /* final33: 저장 데이터 복원 등 한 단계가 실패해도 메뉴 바인딩이 죽지 않게
+         각 단계를 격리한다. 메뉴부터 먼저 연결한다. */
+      const step = fn => { try { fn(); } catch (err) { console.error('[init]', err); } };
+      step(bindUIEvents);
+      step(bindAnnPageUI);
+      step(restoreMainAnnPagesFromStorage);
+      step(resizeCanvases);
+      step(() => setTool('select'));
+      step(syncLegacyWidthMirrors);
+      step(syncStrokeSizeUI);
+      step(() => setColor(state.color, false));
+      step(pushHistory);
+      step(syncCurrentAnnPage);
+      step(updateAnnPageUI);
+      step(startWebcam);
+      step(animateLoop);
     }
 
     window.addEventListener('resize', resizeCanvases);
