@@ -2421,6 +2421,7 @@
       micEnabled: true,
       isRecording: false,
       isRecordPaused: false,
+      recStarting: false, // final39: 마이크 권한 대기 중 시작 연타 경합 방지
       mediaRecorder: null,
       recordedChunks: [],
       recCanvas: null,
@@ -11448,7 +11449,12 @@
         stopRecording();
         return;
       }
+      /* final39: 마이크 권한을 기다리는 동안 Home/버튼을 연타하면
+         레코더가 여러 개 생겨 고아 녹화·0바이트 파일이 됐다. 시작 중에는 무시한다. */
+      if (state.recStarting) return;
+      state.recStarting = true;
       if (!window.MediaRecorder) {
+        state.recStarting = false;
         showToast('현재 브라우저에서 녹화를 지원하지 않습니다.');
         return;
       }
@@ -11471,7 +11477,12 @@
         }
 
         state.recStream = new MediaStream(tracks);
-        state.recordedChunks = [];
+        /* final39: 종료 직후 바로 다시 시작해도 이전 녹화의 청크·형식이
+           새 녹화 상태로 덮이지 않도록 이 녹화 전용으로 캡처한다. */
+        const recChunks = [];
+        const recStream = state.recStream;
+        const recAudioStream = state.recAudioStream;
+        state.recordedChunks = recChunks;
         const mimeCandidates = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
         const supportedType = typeof MediaRecorder.isTypeSupported === 'function'
           ? mimeCandidates.find(type => MediaRecorder.isTypeSupported(type))
@@ -11480,21 +11491,32 @@
           ? new MediaRecorder(state.recStream, { mimeType: supportedType })
           : new MediaRecorder(state.recStream);
 
-        state.mediaRecorder.ondataavailable = e => {
-          if (e.data && e.data.size > 0) state.recordedChunks.push(e.data);
+        const recorder = state.mediaRecorder;
+        recorder.ondataavailable = e => {
+          if (e.data && e.data.size > 0) recChunks.push(e.data);
         };
-        state.mediaRecorder.onstop = () => {
-          const mimeType = (state.mediaRecorder && state.mediaRecorder.mimeType) || supportedType || 'video/webm';
+        recorder.onstop = () => {
+          const mimeType = recorder.mimeType || supportedType || 'video/webm';
           const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
-          const blob = new Blob(state.recordedChunks, { type: mimeType });
+          const blob = new Blob(recChunks, { type: mimeType });
           const url = URL.createObjectURL(blob);
           const a = document.createElement('a');
-          a.download = `lesson_record_${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.${ext}`;
+          /* final39: 파일명 시각을 UTC가 아닌 현지 시각으로 (한국 시간과 9시간 차이 방지) */
+          const now = new Date();
+          const pad = n => String(n).padStart(2, '0');
+          a.download = `lesson_record_${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}-${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}.${ext}`;
           a.href = url;
           a.click();
           setTimeout(() => URL.revokeObjectURL(url), 5000);
+          /* final39: 트랙은 마지막 데이터가 확정된 뒤에 멈춘다 */
+          [recAudioStream, recStream].forEach(stream => {
+            if (stream) stream.getTracks().forEach(t => { try { t.stop(); } catch (_) {} });
+          });
+          if (state.recStream === recStream) state.recStream = null;
+          if (state.recAudioStream === recAudioStream) state.recAudioStream = null;
+          if (state.mediaRecorder === recorder) state.mediaRecorder = null;
         };
-        state.mediaRecorder.onerror = () => {
+        recorder.onerror = () => {
           document.getElementById('rec-dot').classList.remove('rec-dot-recording', 'rec-dot-paused');
           stopRecording();
           showToast('녹화 중 오류가 발생했습니다.');
@@ -11503,8 +11525,11 @@
         state.mediaRecorder.start(500);
         state.isRecording = true;
         state.isRecordPaused = false;
+        state.recStarting = false;
         document.getElementById('rec-dot').classList.remove('rec-dot-paused');
         document.getElementById('rec-dot').classList.add('rec-dot-recording');
+        /* 사용자 지시(final35): 녹화 중에도 메뉴는 그대로 두고 불빛 색만 바꾼다.
+           일시정지 버튼을 새로 나타내지 않으며, 일시정지는 End 키로만 한다. */
       } catch (_) {
         if (state.recAudioStream) {
           state.recAudioStream.getTracks().forEach(t => {
@@ -11521,6 +11546,7 @@
         state.mediaRecorder = null;
         state.recCanvas = null;
         state.recCtx = null;
+        state.recStarting = false;
         showToast('녹화를 시작할 수 없습니다.');
       }
     }
@@ -11552,19 +11578,24 @@
       state.isRecording = false;
       state.isRecordPaused = false;
       if (state.mediaRecorder && state.mediaRecorder.state !== 'inactive') {
+        /* final39: 트랙 정지는 onstop에서 (마지막 청크 확정 후). 여기서 바로
+           멈추면 종료 직후 재시작 시 이전 파일이 비거나 잘릴 수 있었다. */
         state.mediaRecorder.stop();
-      }
-      if (state.recAudioStream) {
-        state.recAudioStream.getTracks().forEach(t => t.stop());
-        state.recAudioStream = null;
-      }
-      if (state.recStream) {
-        state.recStream.getTracks().forEach(t => t.stop());
-        state.recStream = null;
+      } else {
+        if (state.recAudioStream) {
+          state.recAudioStream.getTracks().forEach(t => t.stop());
+          state.recAudioStream = null;
+        }
+        if (state.recStream) {
+          state.recStream.getTracks().forEach(t => t.stop());
+          state.recStream = null;
+        }
       }
       document.getElementById('rec-label').textContent = '녹화';
       document.getElementById('rec-dot').classList.remove('rec-dot-recording', 'rec-dot-paused');
-      document.getElementById('btn-record-pause').classList.add('hidden');
+      const pauseBtn = document.getElementById('btn-record-pause');
+      pauseBtn.classList.add('hidden');
+      pauseBtn.textContent = '일시정지';
     }
 
     /* ---------------------------------------------------------
@@ -13104,7 +13135,15 @@
     }
 
     window.addEventListener('resize', resizeCanvases);
-    window.addEventListener('beforeunload', cleanupResources);
+    /* final39: 녹화 중 새로고침/탭 닫기는 경고 없이 녹화가 사라졌다.
+       beforeunload에서는 경고만 띄우고(취소하면 녹화 계속), 실제 정리는 pagehide에서 한다.
+       기존에는 beforeunload에서 cleanup이 녹화·웹캠을 먼저 꺼버렸다. */
+    window.addEventListener('beforeunload', e => {
+      if (state.isRecording || state.recStarting) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    });
     window.addEventListener('pagehide', cleanupResources);
 
     document.addEventListener('DOMContentLoaded', initApp);
