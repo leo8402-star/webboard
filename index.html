@@ -281,6 +281,87 @@
       opacity: 1;
     }
 
+
+    /* final30: 영상 개체 (이미지 개체와 같은 메커니즘, 하단 재생 바) */
+    .overlay-video {
+      width: 100%;
+      height: 100%;
+      object-fit: fill;
+      border-radius: 0.7rem;
+      display: block;
+      background: #000;
+    }
+    .overlay-video-bar {
+      position: absolute;
+      left: 6px;
+      right: 6px;
+      bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      background: rgba(9, 9, 11, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 0.55rem;
+      padding: 4px 6px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.15s ease;
+      z-index: 16;
+    }
+    .overlay-item:hover > .overlay-video-bar,
+    .overlay-item.selected > .overlay-video-bar,
+    .overlay-item:focus-within > .overlay-video-bar,
+    .overlay-video-bar.paused {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .overlay-video-bar button {
+      min-width: 26px;
+      height: 24px;
+      padding: 0 5px;
+      border-radius: 0.4rem;
+      border: 1px solid #52525b;
+      background: #27272a;
+      color: #ffffff;
+      font-size: 10px;
+      font-weight: 700;
+      white-space: nowrap;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .overlay-video-bar button:hover { background: #3f3f46; }
+    .overlay-video-bar button.active {
+      background: #1d4ed8;
+      border-color: #60a5fa;
+    }
+    .overlay-video-bar .video-progress {
+      flex: 1;
+      min-width: 14px;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.28);
+      border-radius: 9999px;
+      cursor: pointer;
+      position: relative;
+    }
+    .overlay-video-bar .video-progress-fill {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 0;
+      background: #38bdf8;
+      border-radius: 9999px;
+      pointer-events: none;
+    }
+    .overlay-video-bar .video-time {
+      font-size: 10px;
+      color: #e4e4e7;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .overlay-item.video-compact .overlay-video-bar .video-time { display: none; }
+
     .mini-swatch {
       width: 16px;
       height: 16px;
@@ -1387,6 +1468,45 @@
     .size-step-btn .size-step-px { font-family:ui-monospace,monospace; color:#93c5fd; font-size:11px; }
     .size-step-btn.active .size-step-px { color:#dbeafe; }
   </style>
+
+  <style>
+    /* ===== final31: 판서 페이지 넘김 (배경과 분리) ===== */
+    .ann-page-ui { transition: opacity 160ms ease, transform 160ms ease; }
+    body.menus-hidden .ann-page-ui { opacity:0; pointer-events:none !important; }
+    body.menus-hidden #btn-ann-prev { transform: translate(-18px,-50%); }
+    body.menus-hidden #btn-ann-next { transform: translate(18px,-50%); }
+    body.menus-hidden #ann-page-bar { transform: translateY(18px); }
+    #btn-ann-prev, #btn-ann-next {
+      position:absolute; top:58%; transform:translateY(-50%); z-index:3150;
+      width:42px; height:72px; border-radius:14px; border:1px solid rgba(255,255,255,.28);
+      background:rgba(24,24,27,.55); color:#fff; font-size:30px; line-height:1;
+      display:flex; align-items:center; justify-content:center; cursor:pointer;
+      box-shadow:0 8px 24px rgba(0,0,0,.28); backdrop-filter:blur(6px); touch-action:manipulation;
+    }
+    #btn-ann-prev { left:10px; }
+    #btn-ann-next { right:10px; }
+    #btn-ann-prev:hover, #btn-ann-next:hover { background:rgba(37,99,235,.78); }
+    #btn-ann-prev:disabled { opacity:.32; cursor:default; }
+    #btn-ann-prev:disabled:hover { background:rgba(24,24,27,.55); }
+    #ann-page-bar {
+      position:absolute; right:12px; bottom:76px; z-index:3150;
+      display:flex; align-items:center; gap:7px; padding:6px 8px 6px 11px;
+      border-radius:999px; border:1px solid rgba(255,255,255,.24);
+      background:rgba(24,24,27,.68); color:#fff; box-shadow:0 8px 24px rgba(0,0,0,.28);
+      backdrop-filter:blur(6px); font-size:13px; font-weight:800; user-select:none;
+    }
+    #ann-page-bar .ann-page-label { color:#bfdbfe; font-size:12px; }
+    #btn-ann-delete {
+      border:0; border-radius:999px; padding:4px 8px; cursor:pointer;
+      background:rgba(255,255,255,.14); color:#fecdd3; font-size:12px; font-weight:800;
+    }
+    #btn-ann-delete:hover { background:#e11d48; color:#fff; }
+    @media (max-width:900px) {
+      #btn-ann-prev, #btn-ann-next { width:36px; height:62px; font-size:26px; }
+      #btn-ann-prev { left:6px; } #btn-ann-next { right:6px; }
+      #ann-page-bar { right:8px; bottom:70px; }
+    }
+  </style>
 </head>
 <body data-bg-mode="webcam">
 <!-- Concept 2: 상단 바 없음, 좌상단 제목 + 우상단 플로팅 클러스터 -->
@@ -1477,6 +1597,15 @@
       <button id="btn-custom-bg-prev" type="button" class="cbg-nav-btn" title="이전 배경 이미지 (←)">&lt;</button>
       <span id="custom-bg-page-text">1 / 1</span>
       <button id="btn-custom-bg-next" type="button" class="cbg-nav-btn" title="다음 배경 이미지 (→)">&gt;</button>
+    </div>
+
+    <!-- final31: 판서 전용 페이지 넘김. 배경·개체는 그대로 두고 획만 페이지별로 보관한다. -->
+    <button id="btn-ann-prev" class="ann-page-ui" type="button" title="이전 판서 페이지" aria-label="이전 판서 페이지">&lt;</button>
+    <button id="btn-ann-next" class="ann-page-ui" type="button" title="다음 판서 페이지 (마지막에서는 새 페이지)" aria-label="다음 판서 페이지">&gt;</button>
+    <div id="ann-page-bar" class="ann-page-ui" title="판서만 페이지별로 저장됩니다. 배경과 개체(차트·이미지·영상·QR존)는 모든 판서 페이지에 공통으로 유지됩니다.">
+      <span class="ann-page-label">판서</span>
+      <span id="ann-page-text">1 / 1</span>
+      <button id="btn-ann-delete" type="button" title="현재 판서 페이지 삭제">삭제</button>
     </div>
 
 <!-- Concept 2: 그룹형 플로팅 하단 독 -->
@@ -1573,9 +1702,9 @@
         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2.5"/><rect x="6" y="6" width="5" height="5" rx="1"/><path d="M15 6h3M15 9h.01M18 9h.01M6 15h5M6 18h.01M9 18h.01M14 14h4v4h-4z"/></svg>
         <span class="text-[11px]">QR게시판</span>
       </button>
-<button id="btn-add-image" type="button" class="h-8 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white flex items-center gap-1.5 transition shadow-sm">
+<button id="btn-add-image" type="button" title="이미지/영상 개체 추가 (mp4 등 영상 파일 포함)" class="h-8 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white flex items-center gap-1.5 transition shadow-sm">
         <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><path d="M21 15l-5-5L5 21"></path></svg>
-        <span class="hidden sm:inline">이미지 추가</span>
+        <span class="hidden sm:inline">이미지/영상 추가</span>
       </button>
 <button id="btn-resource-menu" type="button" class="h-8 px-3 rounded-lg bg-purple-600 hover:bg-purple-500 text-xs font-bold text-white flex items-center gap-1.5 transition shadow-sm">
         <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"></circle><path d="M2 12h20"></path><path d="M12 3a14 14 0 0 1 0 18"></path><path d="M12 3a14 14 0 0 0 0 18"></path></svg>
@@ -1621,7 +1750,7 @@
   </main>
 
   <!-- 숨겨진 파일 입력들 -->
-  <input id="input-overlay-image" type="file" accept="image/*" multiple="" class="hidden">
+  <input id="input-overlay-image" type="file" accept="image/*,video/mp4,video/webm,video/ogg,video/quicktime,.mp4,.webm,.mov,.m4v,.ogv" multiple="" class="hidden">
   <input id="input-bg-slides" type="file" accept="image/*,.pdf" multiple="" class="hidden">
   <input id="input-local-video" type="file" accept="video/*" class="hidden">
   <input id="input-html-file" type="file" accept=".html,.htm" class="hidden">
@@ -1867,7 +1996,7 @@
     <div class="w-full max-w-sm rounded-2xl bg-zinc-900 border border-zinc-700 p-5 shadow-2xl space-y-4">
       <div class="space-y-1">
         <h2 class="text-sm font-extrabold text-zinc-100">모두 지우기 확인</h2>
-        <p class="text-xs text-zinc-300 leading-relaxed">판서와 연결선, 추가된 카드(이미지·가림막·자료 창)를 모두 지울까요?</p>
+        <p id="clear-confirm-text" class="text-xs text-zinc-300 leading-relaxed">현재 판서 페이지의 판서와 연결선, 공통 개체(카드·이미지·가림막·자료 창)를 모두 지울까요? 다른 판서 페이지는 유지됩니다.</p>
       </div>
       <div class="flex justify-end gap-2">
         <button id="btn-clear-cancel" type="button" class="px-3.5 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-zinc-300">취소 (Esc)</button>
@@ -2086,6 +2215,7 @@
             <div class="flex items-center justify-between gap-2"><span>여정 지도 편집 · 삭제 · 색상 · 글씨크기</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">더블클릭 / Delete / 색상 스와치 / A- · A+</kbd></div>
             <div class="flex items-center justify-between gap-2"><span>QR 생성기</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">보조 메뉴 QR 버튼</kbd></div>
             <div class="flex items-center justify-between gap-2"><span>QR 구역 게시판 구역 추가 · 설정</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">보조 메뉴 QR게시판 버튼 / 우클릭 설정 · 사용법</kbd></div>
+            <div class="flex items-center justify-between gap-2"><span>이미지/영상 개체 추가 · 영상 재생/일시정지</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">보조 메뉴 이미지/영상 추가 / 영상 클릭·하단 바</kbd></div>
             <div class="flex items-center justify-between gap-2"><span>QR 게시판 카드 글씨크기 · 구역 이름 편집 · QR 축소/복원</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">A- · A+ / 이름 더블클릭 / QR 클릭</kbd></div>
             <div class="flex items-center justify-between gap-2"><span>판서·카드 숨기기 / 보이기</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">H</kbd></div>
           </div>
@@ -2097,9 +2227,11 @@
             <div class="flex items-center justify-between gap-2"><span>실행 취소 (Undo)</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">Ctrl + Z</kbd></div>
             <div class="flex items-center justify-between gap-2"><span>다시 실행 (Redo)</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">Ctrl + Y</kbd></div>
             <div class="flex items-center justify-between gap-2"><span>선택 개체 · 연결선 삭제</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">Delete / Backspace</kbd></div>
-            <div class="flex items-center justify-between gap-2"><span>모두 지우기 (전체 삭제)</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">C</kbd></div>
+            <div class="flex items-center justify-between gap-2"><span>판서 페이지 넘기기 (배경·개체는 공통 유지, 마지막에서 &gt;는 새 페이지)</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">화면 양쪽 &lt; &gt;</kbd></div>
+            <div class="flex items-center justify-between gap-2"><span>현재 판서 페이지 삭제</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">판서 페이지 표시의 삭제</kbd></div>
+            <div class="flex items-center justify-between gap-2"><span>모두 지우기 (현재 판서 페이지 + 공통 개체, 다른 판서 페이지 유지)</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">C</kbd></div>
             <div class="flex items-center justify-between gap-2"><span>글씨 입력 완료</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">Ctrl + Enter</kbd></div>
-            <div class="flex items-center justify-between gap-2"><span>클립보드 이미지 붙여넣기</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">Ctrl + V</kbd></div>
+            <div class="flex items-center justify-between gap-2"><span>클립보드 이미지/영상 붙여넣기</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">Ctrl + V</kbd></div>
             <div class="flex items-center justify-between gap-2"><span>선택 개체 복사 / 붙여넣기</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">Ctrl + C / Ctrl + V</kbd></div>
             <div class="flex items-center justify-between gap-2"><span>선택 개체 바로 복제</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">Ctrl + D</kbd></div>
           </div>
@@ -2129,13 +2261,13 @@
     <div id="drop-zone-left" class="drop-zone">
       <div class="drop-zone-badge">
         <svg class="w-7 h-7 text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><path d="M21 15l-5-5L5 21"></path></svg>
-        <span>왼쪽에 놓기 · 화면 이미지로 추가</span>
+        <span>왼쪽에 놓기 · 화면 이미지/영상으로 추가</span>
       </div>
     </div>
     <div id="drop-zone-right" class="drop-zone">
       <div class="drop-zone-badge">
         <svg class="w-7 h-7 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>
-        <span>오른쪽에 놓기 · 배경으로 추가</span>
+        <span>오른쪽에 놓기 · 배경으로 추가 (영상은 동영상 배경)</span>
       </div>
     </div>
   </div>
@@ -2241,7 +2373,8 @@
       slides: [],
       currentSlideIdx: -1,
       escSlideReturnIdx: -1, // final28: Esc로 웹캠에 갔다가 돌아올 PDF/슬라이드 페이지
-      mainWorkspace: { strokes: [], overlays: [], connectors: [], history: [], historyIndex: -1, pinCounter: 1 },
+      escReturnBg: null, // final29: Esc로 웹캠에 갔다가 돌아올 화면공유/동영상 배경
+      mainWorkspace: { strokes: [], overlays: [], connectors: [], history: [], historyIndex: -1, pinCounter: 1, annPages: null, annPageIdx: 0 },
       persistentOverlays: [],
 
       // 판서 & 연결선 & 히스토리
@@ -2306,6 +2439,9 @@
     };
 
     let soloCtrlActive = false;
+    let pointerHeld = false; // final29: 획/개체 드래그 중 방향키·Esc 차단용
+    const activePointerIds = new Set(); // final32: 멀티터치에서 한 손가락을 떼도 다른 손가락 눌림 유지
+    let drawingPointerId = null; // final32: 획을 긋는 포인터만 획을 끝낼 수 있다
     let toastTimer = null;
 
     function showToast(msg, duration = 2200) {
@@ -2400,6 +2536,358 @@
     function cloneConnectors(arr) {
       return (arr || []).map(c => ({ ...c }));
     }
+
+    /* ---------------------------------------------------------
+       final31: 판서 페이지 (배경·개체와 분리해 획만 페이지별로 보관)
+       - 메인 작업공간과 각 PDF/슬라이드가 자기 판서 페이지 묶음을 가진다.
+         그래서 배경을 바꾸는 기존 동작(슬라이드별 판서, Esc 복귀)은 그대로이고,
+         같은 배경 안에서는 < > 로 판서만 넘길 수 있다.
+       - 개체·연결선은 공통이다. 페이지 전환 때 대상 페이지 히스토리의
+         개체 부분만 현재 공통 상태로 맞춰, 실행취소가 다른 페이지의
+         개체 상태를 되살리지 않게 한다.
+       --------------------------------------------------------- */
+    const ANN_PAGE_LS_KEY = 'dample-ann-pages-v1';
+    let annSaveTimer = null;
+    let annSaveWarned = false;
+
+    function makeAnnPage(strokes, history, historyIndex, id) {
+      return {
+        id: id || ('ann_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8)),
+        strokes: cloneStrokes(strokes || []),
+        history: Array.isArray(history) ? history : [],
+        historyIndex: Number.isInteger(historyIndex) ? historyIndex : -1
+      };
+    }
+
+    function ensureAnnPages(ctx) {
+      if (!ctx) return null;
+      if (!Array.isArray(ctx.annPages) || ctx.annPages.length === 0) {
+        ctx.annPages = [makeAnnPage(ctx.strokes || [], ctx.history || [], ctx.historyIndex)];
+        ctx.annPageIdx = 0;
+      }
+      ctx.annPages = ctx.annPages.map(pg => makeAnnPage(pg && pg.strokes, pg && pg.history, pg && pg.historyIndex, pg && pg.id));
+      if (!Number.isInteger(ctx.annPageIdx)) ctx.annPageIdx = 0;
+      ctx.annPageIdx = Math.max(0, Math.min(ctx.annPageIdx, ctx.annPages.length - 1));
+      return ctx;
+    }
+
+    function activeAnnContext() {
+      const ctx = state.currentSlideIdx !== -1 && state.slides[state.currentSlideIdx]
+        ? state.slides[state.currentSlideIdx]
+        : state.mainWorkspace;
+      return ensureAnnPages(ctx);
+    }
+
+    function updateAnnPageUI() {
+      const ctx = activeAnnContext();
+      const text = document.getElementById('ann-page-text');
+      const prev = document.getElementById('btn-ann-prev');
+      if (text && ctx) text.textContent = `${ctx.annPageIdx + 1} / ${ctx.annPages.length}`;
+      if (prev && ctx) prev.disabled = ctx.annPageIdx <= 0;
+    }
+
+    function syncCurrentAnnPage() {
+      const ctx = activeAnnContext();
+      if (!ctx) return null;
+      const prevPage = ctx.annPages[ctx.annPageIdx];
+      ctx.annPages[ctx.annPageIdx] = makeAnnPage(state.strokes, state.history, state.historyIndex, prevPage && prevPage.id);
+      ctx.strokes = cloneStrokes(state.strokes);
+      ctx.history = state.history;
+      ctx.historyIndex = state.historyIndex;
+      return ctx;
+    }
+
+    function patchAnnHistoryCommon(page) {
+      if (!page || !Array.isArray(page.history) || page.history.length === 0) return;
+      const common = createHistorySnapshot();
+      page.history.forEach(snap => {
+        if (!snap) return;
+        snap.overlays = cloneOverlays(common.overlays);
+        snap.persistentOverlays = cloneOverlays(common.persistentOverlays);
+        snap.connectors = cloneConnectors(common.connectors);
+        snap.pinCounter = common.pinCounter;
+      });
+    }
+
+    function activeAnnPageKey() {
+      const ctx = activeAnnContext();
+      const page = ctx && ctx.annPages[ctx.annPageIdx];
+      const scope = state.currentSlideIdx !== -1 ? 'slide' + state.currentSlideIdx : 'main';
+      return scope + ':' + (page ? page.id : 'none');
+    }
+
+    function annCommonKey(snap) {
+      if (!snap) return '';
+      try {
+        const copy = {
+          overlays: JSON.parse(JSON.stringify(snap.overlays || [])),
+          persistentOverlays: JSON.parse(JSON.stringify(snap.persistentOverlays || [])),
+          connectors: snap.connectors || [],
+          pinCounter: snap.pinCounter || 1
+        };
+        [...copy.overlays, ...copy.persistentOverlays].forEach(o => { delete o.zIndex; });
+        return JSON.stringify(copy);
+      } catch (_) { return ''; }
+    }
+
+    function tagAnnHistorySnapshot(snap, prevSnap) {
+      if (!snap) return snap;
+      if (typeof state._annCommonRev !== 'number') state._annCommonRev = 0;
+      if (prevSnap && annCommonKey(prevSnap) !== annCommonKey(snap)) {
+        state._annCommonRev++;
+        state._annLastCommonPage = activeAnnPageKey();
+      }
+      snap._commonRev = state._annCommonRev;
+      snap._annPageKey = activeAnnPageKey();
+      return snap;
+    }
+
+    function applyAnnPage(ctx, idx) {
+      ensureAnnPages(ctx);
+      ctx.annPageIdx = Math.max(0, Math.min(idx, ctx.annPages.length - 1));
+      const page = ctx.annPages[ctx.annPageIdx];
+      /* 진입 시 현재 히스토리 지점의 공통 개체만 실제 상태로 맞춘다.
+         과거 지점은 건드리지 않아 모두 지우기 실행취소가 살아난다. */
+      if (Array.isArray(page.history) && page.history.length > 0) {
+        const curSnap = page.history[Math.max(0, Math.min(page.historyIndex, page.history.length - 1))];
+        if (curSnap) {
+          const common = createHistorySnapshot();
+          curSnap.overlays = cloneOverlays(common.overlays);
+          curSnap.persistentOverlays = cloneOverlays(common.persistentOverlays);
+          curSnap.connectors = cloneConnectors(common.connectors);
+          curSnap.pinCounter = common.pinCounter;
+          if (typeof state._annCommonRev === 'number') curSnap._commonRev = state._annCommonRev;
+        }
+      }
+      state.strokes = cloneStrokes(page.strokes);
+      state.currentStroke = null;
+      state.shapeStart = null;
+      state.cropRect = null;
+      state.isDrawing = false;
+      if (Array.isArray(page.history) && page.history.length > 0) {
+        state.history = page.history;
+        state.historyIndex = Math.max(0, Math.min(page.historyIndex, page.history.length - 1));
+        /* 현재 획과 히스토리 현재 지점이 어긋나 있으면 현재 획 기준으로 맞춘다 */
+        if (JSON.stringify(state.history[state.historyIndex].strokes || []) !== JSON.stringify(state.strokes)) {
+          /* 공통 개체 부분은 건드리지 않고 획만 맞춘다 (다른 페이지의 개체 변경 흡수 방지) */
+          state.history[state.historyIndex].strokes = cloneStrokes(state.strokes);
+        }
+      } else {
+        state.history = [];
+        state.historyIndex = -1;
+        pushHistory();
+        page.history = state.history;
+        page.historyIndex = state.historyIndex;
+      }
+      ctx.strokes = cloneStrokes(state.strokes);
+      ctx.history = state.history;
+      ctx.historyIndex = state.historyIndex;
+      redrawStrokes();
+      markFxDirty();
+      updateAnnPageUI();
+    }
+
+    function goAnnPage(delta) {
+      if (document.body.classList.contains('menus-hidden')) return;
+      if (state.isDrawing || pointerHeld) return;
+      if (typeof isAnyBlockingModalOpen === 'function' && isAnyBlockingModalOpen()) return;
+      const ctx = syncCurrentAnnPage();
+      if (!ctx) return;
+      let target = ctx.annPageIdx + delta;
+      let created = false;
+      if (target < 0) {
+        showToast('첫 판서 페이지입니다.', 1200);
+        updateAnnPageUI();
+        return;
+      }
+      if (target >= ctx.annPages.length) {
+        /* final32: 빈 마지막 페이지에서 >를 연타해도 빈 페이지가 쌓이지 않게 */
+        if (!ctx.annPages[ctx.annPageIdx].strokes.length) {
+          showToast('빈 판서 페이지입니다. 먼저 판서해 주세요.', 1400);
+          updateAnnPageUI();
+          return;
+        }
+        ctx.annPages.push(makeAnnPage([], [], -1));
+        target = ctx.annPages.length - 1;
+        created = true;
+      }
+      applyAnnPage(ctx, target);
+      scheduleAnnPagesSave();
+      showToast(created
+        ? `새 판서 페이지 ${target + 1} / ${ctx.annPages.length}`
+        : `판서 페이지 ${target + 1} / ${ctx.annPages.length}`, 1200);
+    }
+
+    function deleteCurrentAnnPage(opts = {}) {
+      if (document.body.classList.contains('menus-hidden')) return;
+      /* final32: 표시 길게 누르기는 손가락이 닿은 채 실행되므로 pointerHeld로 막지 않는다 */
+      if (state.isDrawing || (pointerHeld && !opts.fromBar)) return;
+      const ctx = syncCurrentAnnPage();
+      if (!ctx) return;
+      const label = `${ctx.annPageIdx + 1} / ${ctx.annPages.length}`;
+      if (!window.confirm(`현재 판서 페이지(${label})를 삭제할까요? 배경과 공통 개체는 유지됩니다.`)) return;
+      if (ctx.annPages.length <= 1) {
+        ctx.annPages = [makeAnnPage([], [], -1)];
+        applyAnnPage(ctx, 0);
+      } else {
+        const removedIdx = ctx.annPageIdx;
+        ctx.annPages.splice(removedIdx, 1);
+        applyAnnPage(ctx, Math.min(removedIdx, ctx.annPages.length - 1));
+      }
+      scheduleAnnPagesSave();
+      showToast('판서 페이지를 삭제했습니다.', 1400);
+    }
+
+    function annStrokesForStorage(strokes) {
+      const round = v => Math.round((Number(v) || 0) * 10) / 10;
+      return (strokes || []).map(s => {
+        const copy = { ...s };
+        ['x1', 'y1', 'x2', 'y2'].forEach(k => { if (typeof copy[k] === 'number') copy[k] = round(copy[k]); });
+        if (Array.isArray(copy.points)) copy.points = copy.points.map(p => ({ x: round(p.x), y: round(p.y) }));
+        return copy;
+      });
+    }
+
+    function annContextStorageData(ctx) {
+      ensureAnnPages(ctx);
+      return {
+        idx: ctx.annPageIdx,
+        pages: ctx.annPages.map(pg => annStrokesForStorage(pg.strokes))
+      };
+    }
+
+    function saveAnnPagesToStorage() {
+      try {
+        if (state.currentSlideIdx === -1) syncCurrentAnnPage();
+        else syncCurrentAnnPage();
+        const data = {
+          v: 1,
+          main: annContextStorageData(state.mainWorkspace),
+          slides: {}
+        };
+        (state.slides || []).forEach(slide => {
+          if (slide && slide.name) data.slides[slide.name] = annContextStorageData(slide);
+        });
+        localStorage.setItem(ANN_PAGE_LS_KEY, JSON.stringify(data));
+        annSaveWarned = false;
+      } catch (_) {
+        if (!annSaveWarned) {
+          annSaveWarned = true;
+          showToast('판서 페이지 자동 저장 공간이 부족합니다. 현재 화면의 판서는 유지되지만 새로고침 후 복원되지 않을 수 있습니다.', 3200);
+        }
+      }
+    }
+
+    function scheduleAnnPagesSave() {
+      clearTimeout(annSaveTimer);
+      annSaveTimer = setTimeout(saveAnnPagesToStorage, 350);
+    }
+
+    function readAnnPagesStorage() {
+      try {
+        const raw = localStorage.getItem(ANN_PAGE_LS_KEY);
+        if (!raw) return null;
+        const data = JSON.parse(raw);
+        return data && data.v === 1 ? data : null;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    /* final32: 손상된 저장 데이터(획 형식 오류)가 시작 자체를 막지 않게 걸러낸다 */
+    function sanitizeStoredStroke(s) {
+      if (!s || typeof s !== 'object') return null;
+      const tools = ['pen', 'highlighter', 'partial-eraser', 'line', 'arrow', 'rect', 'ellipse'];
+      if (!tools.includes(s.tool)) return null;
+      const num = v => (typeof v === 'number' && Number.isFinite(v)) ? v : null;
+      const copy = { ...s };
+      copy.color = typeof s.color === 'string' ? s.color : '#ffffff';
+      copy.size = Math.max(1, Math.min(200, num(s.size) || 8));
+      copy.exactWidth = !!s.exactWidth;
+      if (s.tool === 'pen' || s.tool === 'highlighter' || s.tool === 'partial-eraser') {
+        if (!Array.isArray(s.points)) return null;
+        copy.points = s.points
+          .filter(pt => pt && num(pt.x) !== null && num(pt.y) !== null)
+          .map(pt => ({ x: pt.x, y: pt.y }));
+        if (!copy.points.length) return null;
+      } else {
+        for (const k of ['x1', 'y1', 'x2', 'y2']) {
+          if (num(s[k]) === null) return null;
+          copy[k] = s[k];
+        }
+        delete copy.points;
+      }
+      return copy;
+    }
+
+    function applyStoredAnnData(ctx, stored) {
+      if (!ctx || !stored || !Array.isArray(stored.pages) || stored.pages.length === 0) return false;
+      const pages = stored.pages
+        .filter(pg => Array.isArray(pg))
+        .map(pg => makeAnnPage(pg.map(sanitizeStoredStroke).filter(Boolean), [], -1));
+      if (pages.length === 0) return false;
+      ctx.annPages = pages;
+      ctx.annPageIdx = Math.max(0, Math.min(Number(stored.idx) || 0, pages.length - 1));
+      ctx.strokes = cloneStrokes(pages[ctx.annPageIdx].strokes);
+      ctx.history = [];
+      ctx.historyIndex = -1;
+      return true;
+    }
+
+    function restoreMainAnnPagesFromStorage() {
+      const data = readAnnPagesStorage();
+      if (!data) { ensureAnnPages(state.mainWorkspace); return; }
+      if (applyStoredAnnData(state.mainWorkspace, data.main)) {
+        state.strokes = cloneStrokes(state.mainWorkspace.strokes);
+      } else {
+        ensureAnnPages(state.mainWorkspace);
+      }
+    }
+
+    function restoreSlideAnnPagesFromStorage(slide) {
+      const data = readAnnPagesStorage();
+      if (data && slide && slide.name && applyStoredAnnData(slide, data.slides && data.slides[slide.name])) return;
+      ensureAnnPages(slide);
+    }
+
+    function bindAnnPageUI() {
+      const prev = document.getElementById('btn-ann-prev');
+      const next = document.getElementById('btn-ann-next');
+      const del = document.getElementById('btn-ann-delete');
+      [prev, next, document.getElementById('ann-page-bar')].forEach(el => {
+        if (!el) return;
+        el.addEventListener('pointerdown', e => { soloCtrlActive = false; e.stopPropagation(); });
+        el.addEventListener('click', e => e.stopPropagation());
+      });
+      /* final32: 클릭 후 포커스가 남아 Enter/Space로 페이지가 또 넘어가지 않게 */
+      if (prev) prev.addEventListener('click', e => { goAnnPage(-1); e.currentTarget.blur(); });
+      if (next) next.addEventListener('click', e => { goAnnPage(1); e.currentTarget.blur(); });
+      if (del) del.addEventListener('click', e => { e.currentTarget.blur(); deleteCurrentAnnPage(); });
+      const bar = document.getElementById('ann-page-bar');
+      if (bar) {
+        let pressTimer = null;
+        let suppressCtxUntil = 0;
+        /* final32: 길게 누르기와 contextmenu가 겹쳐 삭제 확인창이 두 번 뜨지 않게 */
+        bar.addEventListener('contextmenu', e => {
+          e.preventDefault();
+          clearTimeout(pressTimer);
+          if (Date.now() < suppressCtxUntil) return;
+          deleteCurrentAnnPage({ fromBar: true });
+        });
+        bar.addEventListener('pointerdown', e => {
+          if (e.target && e.target.id === 'btn-ann-delete') return;
+          clearTimeout(pressTimer);
+          pressTimer = setTimeout(() => {
+            suppressCtxUntil = Date.now() + 1500;
+            deleteCurrentAnnPage({ fromBar: true });
+          }, 700);
+        });
+        ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev =>
+          bar.addEventListener(ev, () => clearTimeout(pressTimer)));
+      }
+      updateAnnPageUI();
+    }
+
 
     /* ---------------------------------------------------------
        B. 캔버스 리사이즈 및 좌표 변환
@@ -2607,7 +3095,7 @@
 
     function setBgMode(mode) {
       /* final28: Esc 토글이 아닌 수동 배경 변경은 PDF 복귀 지점을 취소한다 */
-      if (!state._escBgToggle) state.escSlideReturnIdx = -1;
+      if (!state._escBgToggle) { state.escSlideReturnIdx = -1; state.escReturnBg = null; }
       let target = mode;
       let nextCustomBgId = null;
 
@@ -2654,7 +3142,8 @@
       } else {
         webcamRetryOverlay.classList.add('hidden');
       }
-      if (target !== 'screen' && state.screenStream) {
+      /* final29: Esc로 웹캠에 잠깐 갔다 오는 동안은 화면공유 스트림을 끊지 않는다 */
+      if (target !== 'screen' && state.screenStream && !(state._escBgToggle && target === 'webcam')) {
         stopScreenStream();
       }
       if (target !== 'video') {
@@ -2785,9 +3274,11 @@
       collect(state.mainWorkspace.overlays);
       collectHistory(state.mainWorkspace.history);
       collectHistory(state.history);
+      ((state.mainWorkspace && state.mainWorkspace.annPages) || []).forEach(pg => collectHistory(pg && pg.history));
       (state.slides || []).forEach(s => {
         collect(s.overlays);
         collectHistory(s.history);
+        ((s && s.annPages) || []).forEach(pg => collectHistory(pg && pg.history));
       });
       for (const [key, entry] of state.assetStore.entries()) {
         if (!used.has(key)) {
@@ -2801,14 +3292,18 @@
 
     function saveMainWorkspaceState() {
       syncPersistentOverlaysFromDom();
+      const annCtx = state.currentSlideIdx === -1 ? syncCurrentAnnPage() : ensureAnnPages(state.mainWorkspace);
       state.mainWorkspace = {
         strokes: cloneStrokes(state.strokes),
         overlays: serializeOverlays().filter(item => !isPersistentOverlayKind(item.kind)),
         connectors: cloneConnectors(state.connectors),
         history: state.history,
         historyIndex: state.historyIndex,
-        pinCounter: state.pinCounter
+        pinCounter: state.pinCounter,
+        annPages: annCtx ? annCtx.annPages : null,
+        annPageIdx: annCtx ? annCtx.annPageIdx : 0
       };
+      ensureAnnPages(state.mainWorkspace);
     }
 
     function loadMainWorkspaceState() {
@@ -2825,13 +3320,17 @@
       state.pinCounter = ws.pinCounter || 1;
       if (state.history.length === 0) pushHistory();
       else syncCurrentHistorySnapshot();
+      ensureAnnPages(state.mainWorkspace);
+      applyAnnPage(state.mainWorkspace, state.mainWorkspace.annPageIdx);
       redrawStrokes();
       updateConnectors();
+      updateAnnPageUI();
     }
 
     function saveCurrentSlideState() {
       const s = state.slides[state.currentSlideIdx];
       if (!s) return;
+      syncCurrentAnnPage();
       syncPersistentOverlaysFromDom();
       s.strokes = cloneStrokes(state.strokes);
       s.overlays = serializeOverlays().filter(item => !isPersistentOverlayKind(item.kind));
@@ -2860,9 +3359,13 @@
       state.pinCounter = s.pinCounter || 1;
       if (state.history.length === 0) pushHistory();
       else syncCurrentHistorySnapshot();
+      if (!Array.isArray(s.annPages)) restoreSlideAnnPagesFromStorage(s);
+      ensureAnnPages(s);
+      applyAnnPage(s, s.annPageIdx);
       redrawStrokes();
       updateConnectors();
       updateSlideNavUI();
+      updateAnnPageUI();
       webcamRetryOverlay.classList.add('hidden');
       markBgDirty();
     }
@@ -2876,6 +3379,7 @@
         navBar.classList.add('hidden');
         prevBtn.classList.add('hidden');
         nextBtn.classList.add('hidden');
+        updateAnnPageUI();
         return;
       }
       const s = state.slides[state.currentSlideIdx];
@@ -2885,6 +3389,7 @@
       prevBtn.classList.toggle('hidden', state.slides.length <= 1);
       nextBtn.classList.toggle('hidden', state.slides.length <= 1);
       updateCustomBgPagerUI();
+      updateAnnPageUI();
     }
 
     function goToSlide(idx) {
@@ -3956,6 +4461,158 @@
       };
     }
 
+
+    /* final30: 영상 개체 재생 상태 (실행취소·슬라이드 전환으로 개체가 다시 만들어져도 이어지게) */
+    const videoPlaybackState = new Map();
+
+    function formatVideoTime(sec) {
+      if (!isFinite(sec) || sec < 0) sec = 0;
+      const m = Math.floor(sec / 60);
+      const s2 = Math.floor(sec % 60);
+      return m + ':' + String(s2).padStart(2, '0');
+    }
+
+    function setupVideoOverlay(wrap, asset) {
+      const id = wrap.dataset.overlayId;
+      const saved = videoPlaybackState.get(id) || null;
+      const video = document.createElement('video');
+      video.src = asset.src;
+      video.className = 'overlay-video';
+      video.draggable = false;
+      video.muted = saved ? saved.muted : true;
+      video.loop = saved ? saved.loop : true;
+      video.playsInline = true;
+      video.preload = 'auto';
+      video.setAttribute('playsinline', '');
+      if (asset.name) video.title = asset.name;
+      wrap.appendChild(video);
+
+      const bar = document.createElement('div');
+      bar.className = 'overlay-video-bar paused';
+      bar.innerHTML = `
+        <button type="button" class="video-play-btn" title="재생 / 일시정지">▶</button>
+        <div class="video-progress" title="재생 위치"><div class="video-progress-fill"></div></div>
+        <span class="video-time">0:00 / 0:00</span>
+        <button type="button" class="video-mute-btn" title="음소거 / 소리 켜기">음소거</button>
+        <button type="button" class="video-loop-btn" title="반복 재생 켜기/끄기">반복</button>
+      `;
+      wrap.appendChild(bar);
+      const playBtn = bar.querySelector('.video-play-btn');
+      const progress = bar.querySelector('.video-progress');
+      const fill = bar.querySelector('.video-progress-fill');
+      const timeEl = bar.querySelector('.video-time');
+      const muteBtn = bar.querySelector('.video-mute-btn');
+      const loopBtn = bar.querySelector('.video-loop-btn');
+
+      const saveState = () => {
+        videoPlaybackState.set(id, {
+          t: video.currentTime || 0,
+          paused: video.paused,
+          muted: video.muted,
+          loop: video.loop
+        });
+      };
+      const syncUI = () => {
+        const dur = isFinite(video.duration) ? video.duration : 0;
+        playBtn.textContent = video.paused ? '▶' : '❚❚';
+        bar.classList.toggle('paused', video.paused);
+        fill.style.width = (dur > 0 ? Math.min(100, (video.currentTime / dur) * 100) : 0) + '%';
+        timeEl.textContent = formatVideoTime(video.currentTime) + ' / ' + formatVideoTime(dur);
+        muteBtn.textContent = video.muted ? '음소거' : '소리';
+        muteBtn.classList.toggle('active', !video.muted);
+        loopBtn.classList.toggle('active', video.loop);
+      };
+      const togglePlay = () => {
+        if (video.paused) video.play().catch(() => {});
+        else video.pause();
+      };
+
+      playBtn.addEventListener('pointerdown', e => e.stopPropagation());
+      playBtn.addEventListener('click', e => { e.stopPropagation(); togglePlay(); });
+      muteBtn.addEventListener('pointerdown', e => e.stopPropagation());
+      muteBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        video.muted = !video.muted;
+        if (!video.muted && video.paused) video.play().catch(() => {});
+        saveState();
+        syncUI();
+      });
+      loopBtn.addEventListener('pointerdown', e => e.stopPropagation());
+      loopBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        video.loop = !video.loop;
+        saveState();
+        syncUI();
+      });
+
+      const seekFromEvent = e => {
+        const rect = progress.getBoundingClientRect();
+        if (!rect.width || !isFinite(video.duration) || video.duration <= 0) return;
+        const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+        video.currentTime = ratio * video.duration;
+        syncUI();
+      };
+      progress.addEventListener('pointerdown', e => {
+        e.stopPropagation();
+        e.preventDefault();
+        seekFromEvent(e);
+        const onMove = ev => seekFromEvent(ev);
+        const onUp = () => {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+          saveState();
+        };
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+      });
+
+      /* 영상 본체 클릭(드래그 아님) = 재생/일시정지 */
+      let downX = 0, downY = 0, downOnVideo = false;
+      wrap.addEventListener('pointerdown', e => {
+        downX = e.clientX; downY = e.clientY;
+        downOnVideo = e.target === video;
+      });
+      wrap.addEventListener('pointerup', e => {
+        /* 드래그 핸들러의 포인터 캡처로 pointerup 대상이 wrap으로 바뀔 수 있어 누른 대상 기준으로 판정 */
+        if (!downOnVideo) return;
+        downOnVideo = false;
+        if (Math.hypot(e.clientX - downX, e.clientY - downY) < 6) togglePlay();
+      });
+
+      let lastSavedSec = -1;
+      video.addEventListener('timeupdate', () => {
+        syncUI();
+        const sec = Math.floor(video.currentTime || 0);
+        if (sec !== lastSavedSec) { lastSavedSec = sec; saveState(); }
+      });
+      video.addEventListener('play', () => { saveState(); syncUI(); });
+      video.addEventListener('pause', () => { saveState(); syncUI(); });
+      video.addEventListener('ended', () => { saveState(); syncUI(); });
+      video.addEventListener('volumechange', () => { saveState(); syncUI(); });
+      video.addEventListener('error', () => {
+        showToast('영상 파일을 재생할 수 없습니다' + (asset.name ? ': ' + asset.name : '') + '.');
+        syncUI();
+      });
+      video.addEventListener('loadedmetadata', () => {
+        if (saved && saved.t > 0 && isFinite(video.duration)) {
+          try { video.currentTime = Math.min(saved.t, Math.max(0, video.duration - 0.05)); } catch (_) {}
+        }
+        syncUI();
+        if (!saved || !saved.paused) video.play().catch(() => {});
+      });
+
+      if (typeof ResizeObserver === 'function') {
+        const ro = new ResizeObserver(() => {
+          wrap.classList.toggle('video-compact', wrap.offsetWidth < 230);
+        });
+        ro.observe(wrap);
+      }
+      wrap.classList.toggle('video-compact', (parseFloat(wrap.style.width) || 0) < 230);
+      syncUI();
+      video.play().catch(() => {});
+      return video;
+    }
+
     function createImageOverlay(assetKey, opts = {}) {
       const asset = state.assetStore.get(assetKey);
       if (!asset) return null;
@@ -3989,6 +4646,7 @@
       wrap.className = 'overlay-item shadow-2xl border border-zinc-600/80 bg-zinc-900/40';
       wrap.dataset.overlayId = id;
       wrap.dataset.kind = 'image';
+      wrap.dataset.mediaType = asset.mediaType === 'video' ? 'video' : 'image';
       wrap.dataset.assetKey = assetKey;
       wrap.dataset.origWidth = String(origW);
       wrap.dataset.origHeight = String(origH);
@@ -4004,11 +4662,15 @@
       wrap.style.height = Math.round(h) + 'px';
       wrap.style.zIndex = opts.zIndex || getOverlayZIndex('image');
 
-      const img = document.createElement('img');
-      img.src = asset.src;
-      img.draggable = false;
-      img.className = 'w-full h-full object-fill rounded-[0.7rem] block pointer-events-none';
-      wrap.appendChild(img);
+      if (asset.mediaType === 'video') {
+        setupVideoOverlay(wrap, asset);
+      } else {
+        const img = document.createElement('img');
+        img.src = asset.src;
+        img.draggable = false;
+        img.className = 'w-full h-full object-fill rounded-[0.7rem] block pointer-events-none';
+        wrap.appendChild(img);
+      }
 
       const controls = document.createElement('div');
       controls.className = 'overlay-card-controls';
@@ -4343,7 +5005,7 @@
       wrap.dataset.textOnFocus = getEditablePlainText(content);
       wrap.appendChild(content);
 
-      function finishTextEditing() {
+      function finishTextEditing(opts2 = {}) {
         wrap.dataset.finishing = 'true';
         const prevText = wrap.dataset.textOnFocus ?? '';
         const currText = getEditablePlainText(content);
@@ -4358,7 +5020,8 @@
           wrap.remove();
         }
         clearOverlaySelection();
-        setTool('select');
+        /* final31: 빈 곳 클릭으로 끝낼 때는 글씨 도구를 유지해, 다음 빈 곳 클릭에서 새 상자가 열린다 */
+        setTool(opts2.keepTextTool ? 'text' : 'select');
         if (connRemoved || (isEmpty && prevText.trim() !== '') || (!isEmpty && currText !== prevText)) {
           if (!isEmpty) wrap.dataset.textOnFocus = currText;
           pushHistory();
@@ -4366,6 +5029,23 @@
         window.focus();
         setTimeout(() => { if (wrap.isConnected) wrap.dataset.finishing = 'false'; }, 200);
       }
+
+      function cancelTextEditing() {
+        const prevText = wrap.dataset.textOnFocus ?? '';
+        wrap.dataset.finishing = 'true';
+        content.textContent = prevText;
+        content.blur();
+        if (!prevText.trim()) {
+          removeConnectorsForOverlay(id);
+          wrap.remove();
+        }
+        clearOverlaySelection();
+        setTool('select');
+        window.focus();
+        setTimeout(() => { if (wrap.isConnected) wrap.dataset.finishing = 'false'; }, 200);
+      }
+      wrap._finishTextEditing = finishTextEditing;
+      wrap._cancelTextEditing = cancelTextEditing;
 
       content.addEventListener('focus', () => {
         wrap.dataset.textOnFocus = getEditablePlainText(content);
@@ -4384,6 +5064,13 @@
         if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
           e.preventDefault();
           finishTextEditing();
+        } else if (e.key === 'Escape' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey &&
+            !e.isComposing && e.keyCode !== 229) {
+          /* final31: Esc는 편집 취소(편집 전 내용으로 복원), 배경 전환으로 새지 않음.
+             한글 조합 중 Esc는 조합 취소가 먼저라 위 isComposing 검사에서 걸러진다. */
+          e.preventDefault();
+          e.stopPropagation();
+          cancelTextEditing();
         }
       });
 
@@ -5057,7 +5744,7 @@
           e.stopPropagation();
           /* 한글 조합 중 Enter는 음절 확정용이므로 편집 종료로 처리하지 않는다 */
           if (e.isComposing || e.keyCode === 229) return;
-          if (e.key === 'Escape' || (e.key === 'Enter' && !e.shiftKey)) {
+          if ((e.key === 'Escape' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) || (e.key === 'Enter' && !e.shiftKey)) {
             e.preventDefault();
             textEl.blur();
           }
@@ -5655,7 +6342,7 @@
       textEl.addEventListener('keydown', e => {
         e.stopPropagation();
         if (e.isComposing || e.keyCode === 229) return;
-        if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey || !multiline))) {
+        if ((e.key === 'Escape' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) || (e.key === 'Enter' && (e.ctrlKey || e.metaKey || !multiline))) {
           e.preventDefault();
           textEl.blur();
         }
@@ -6333,7 +7020,7 @@
       textEl.addEventListener('keydown', e => {
         e.stopPropagation();
         if (e.isComposing || e.keyCode === 229) return;
-        if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey || !multiline))) {
+        if ((e.key === 'Escape' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) || (e.key === 'Enter' && (e.ctrlKey || e.metaKey || !multiline))) {
           e.preventDefault();
           textEl.blur();
         }
@@ -7045,7 +7732,7 @@
       textEl.addEventListener('keydown', e => {
         e.stopPropagation();
         if (e.isComposing || e.keyCode === 229) return;
-        if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) {
+        if ((e.key === 'Escape' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) {
           e.preventDefault();
           textEl.blur();
         }
@@ -7527,7 +8214,13 @@
       closeJourneyEmotionPopover();
     }, true);
     document.addEventListener('keydown', e => {
-      if (e.key === 'Escape') closeJourneyEmotionPopover();
+      const pop = document.getElementById('journey-emotion-popover');
+      if (!pop || pop.classList.contains('hidden')) return;
+      if (e.key === 'Escape' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !e.repeat) {
+        /* final29: 팝오버만 닫고 차트 선택 해제까지 겹치지 않게 */
+        e.stopPropagation();
+        closeJourneyEmotionPopover();
+      }
     });
     function deleteVcPart(wrap, partId) {
       const data = vcDataOf(wrap);
@@ -8339,7 +9032,7 @@
       nameEl.addEventListener('keydown', e => {
         e.stopPropagation();
         if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); nameEl.blur(); }
-        if (e.key === 'Escape') { nameEl.textContent = data.name; nameEl.blur(); }
+        if (e.key === 'Escape' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) { nameEl.textContent = data.name; nameEl.blur(); }
       });
 
       overlayLayer.appendChild(wrap);
@@ -8551,7 +9244,7 @@
         if (modal.classList.contains('hidden')) return;
         e.stopPropagation();
         e.stopImmediatePropagation();
-        if (e.key === 'Escape') { e.preventDefault(); closeQrboardGuide(); }
+        if (e.key === 'Escape' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !e.repeat) { e.preventDefault(); closeQrboardGuide(); }
       }, true);
     })();
     function openQrboardSettings(createAfter) {
@@ -8621,7 +9314,7 @@
         const guide = document.getElementById('qrboard-guide-modal');
         if (guide && !guide.classList.contains('hidden')) return;
         e.stopPropagation();
-        if (e.key === 'Escape') { e.preventDefault(); closeQrboardSettings(); }
+        if (e.key === 'Escape' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !e.repeat) { e.preventDefault(); closeQrboardSettings(); }
       }, true);
     })();
 
@@ -8642,6 +9335,7 @@
         if (kind === 'image') {
           list.push({
             ...base,
+            mediaType: el.dataset.mediaType || 'image',
             assetKey: el.dataset.assetKey,
             width: el.offsetWidth,
             height: el.offsetHeight,
@@ -8770,6 +9464,7 @@
         /* final8: zIndex(선택 순서)만 바뀐 스냅샷은 같은 상태로 본다 — 무의미한 실행취소 단계 방지 */
         const stripZ = snap => {
           const copy = JSON.parse(JSON.stringify(snap));
+          delete copy._commonRev; delete copy._annPageKey;
           [...(copy.overlays || []), ...(copy.persistentOverlays || [])].forEach(o => { delete o.zIndex; });
           return JSON.stringify(copy);
         };
@@ -8781,11 +9476,13 @@
 
     function syncCurrentHistorySnapshot() {
       if (state.historyIndex < 0 || state.historyIndex >= state.history.length) return;
-      state.history[state.historyIndex] = createHistorySnapshot();
+      const prev = state.history[state.historyIndex];
+      state.history[state.historyIndex] = tagAnnHistorySnapshot(createHistorySnapshot(), prev);
     }
 
     function pushHistory() {
-      const snap = createHistorySnapshot();
+      const prevSnap = state.historyIndex >= 0 ? state.history[state.historyIndex] : null;
+      const snap = tagAnnHistorySnapshot(createHistorySnapshot(), prevSnap);
       if (state.historyIndex >= 0 && isSameHistorySnapshot(state.history[state.historyIndex], snap)) {
         pruneUnusedAssets();
         return;
@@ -8795,11 +9492,21 @@
       if (state.history.length > 40) state.history.shift();
       state.historyIndex = state.history.length - 1;
       pruneUnusedAssets();
+      scheduleAnnPagesSave();
     }
 
-    function applyHistorySnapshot(snap) {
+    function applyHistorySnapshot(snap, strokeOnly = false) {
       if (!snap) return;
       state.strokes = cloneStrokes(snap.strokes);
+      if (strokeOnly) {
+        /* 다른 판서 페이지에서 바뀐 공통 개체는 되돌리지 않고 획만 복원 */
+        state.currentStroke = null;
+        state.shapeStart = null;
+        state.cropRect = null;
+        redrawStrokes();
+        markFxDirty();
+        return;
+      }
       state.connectors = cloneConnectors(snap.connectors || []);
       state.pinCounter = snap.pinCounter || 1;
       state.currentStroke = null;
@@ -8816,19 +9523,49 @@
       markFxDirty();
     }
 
+    function applyAnnHistoryStep(snap) {
+      if (!snap) return;
+      const rev = typeof snap._commonRev === 'number' ? snap._commonRev : state._annCommonRev;
+      const strokeOnly = typeof rev === 'number' && rev !== state._annCommonRev &&
+        state._annLastCommonPage !== activeAnnPageKey();
+      if (strokeOnly) {
+        const common = createHistorySnapshot();
+        snap.overlays = cloneOverlays(common.overlays);
+        snap.persistentOverlays = cloneOverlays(common.persistentOverlays);
+        snap.connectors = cloneConnectors(common.connectors);
+        snap.pinCounter = common.pinCounter;
+        snap._commonRev = state._annCommonRev;
+        applyHistorySnapshot(snap, true);
+      } else {
+        applyHistorySnapshot(snap, false);
+        if (typeof rev === 'number') state._annCommonRev = rev;
+      }
+    }
+
     function undo() {
       if (state.historyIndex <= 0) return;
       state.historyIndex--;
-      applyHistorySnapshot(state.history[state.historyIndex]);
+      applyAnnHistoryStep(state.history[state.historyIndex]);
+      syncCurrentAnnPage();
+      scheduleAnnPagesSave();
     }
 
     function redo() {
       if (state.historyIndex >= state.history.length - 1) return;
       state.historyIndex++;
-      applyHistorySnapshot(state.history[state.historyIndex]);
+      applyAnnHistoryStep(state.history[state.historyIndex]);
+      syncCurrentAnnPage();
+      scheduleAnnPagesSave();
     }
 
     function openClearConfirmModal() {
+      const ctx = activeAnnContext();
+      const text = document.getElementById('clear-confirm-text');
+      if (text && ctx) {
+        text.textContent = ctx.annPages.length > 1
+          ? `현재 판서 페이지(${ctx.annPageIdx + 1} / ${ctx.annPages.length})의 판서와 연결선, 공통 개체를 모두 지울까요? 다른 판서 페이지는 유지됩니다.`
+          : '현재 판서 페이지의 판서와 연결선, 공통 개체(카드·이미지·가림막·자료 창)를 모두 지울까요?';
+      }
       document.getElementById('clear-confirm-modal').classList.remove('hidden');
     }
 
@@ -8870,6 +9607,8 @@
       fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
       markFxDirty();
       pushHistory();
+      syncCurrentAnnPage();
+      scheduleAnnPagesSave();
     }
 
     function toggleHideAnnotations() {
@@ -9269,8 +10008,21 @@
 
     stageContainer.addEventListener('pointerdown', e => {
       soloCtrlActive = false;
-      if (e.target.closest('#bottom-dock, #custom-bg-pager, #slide-nav-bar, #slide-arrow-prev, #slide-arrow-next, #iframe-mode-bar, #webcam-retry-overlay, #connector-controls, .overlay-item, .iframe-card, .lesson-widget')) return;
+      if (state.isDrawing && drawingPointerId !== null && e.pointerId !== drawingPointerId) return;
+      if (e.target.closest('#bottom-dock, #custom-bg-pager, #slide-nav-bar, #slide-arrow-prev, #slide-arrow-next, #btn-ann-prev, #btn-ann-next, #ann-page-bar, #iframe-mode-bar, #webcam-retry-overlay, #connector-controls, .overlay-item, .iframe-card, .lesson-widget')) return;
       if (state.iframeInteractMode) return;
+      /* final31: 글씨 편집 중 빈 곳 클릭은 상자 확정만 하고 새 상자를 열지 않는다.
+         글씨 도구는 유지되므로 빈 곳을 한 번 더 누르면 그때 새 상자가 열린다. */
+      if (state.tool === 'text') {
+        const ae = document.activeElement;
+        const editingWrap = ae && ae.classList && ae.classList.contains('text-box-editor')
+          ? ae.closest('.overlay-item[data-kind="text"]') : null;
+        if (editingWrap && typeof editingWrap._finishTextEditing === 'function') {
+          e.preventDefault();
+          editingWrap._finishTextEditing({ keepTextTool: true });
+          return;
+        }
+      }
       closeAllPopovers();
       clearOverlaySelection();
       clearConnectorSelection();
@@ -9291,6 +10043,7 @@
       }
 
       state.isDrawing = true;
+      drawingPointerId = e.pointerId;
       erasedDuringDrag = false;
 
       if (state.tool === 'pen' || state.tool === 'highlighter') {
@@ -9316,6 +10069,7 @@
     });
 
     stageContainer.addEventListener('pointermove', e => {
+      if (state.isDrawing && drawingPointerId !== null && e.pointerId !== drawingPointerId) return;
       const pt = getStagePoint(e);
       state.pointerX = pt.x;
       state.pointerY = pt.y;
@@ -9367,9 +10121,11 @@
       }
     });
 
-    function finishPointerDrawing() {
+    function finishPointerDrawing(e) {
       if (!state.isDrawing) return;
+      if (e && drawingPointerId !== null && e.pointerId !== drawingPointerId) return;
       state.isDrawing = false;
+      drawingPointerId = null;
 
       if (state.tool === 'crop' && state.cropRect) {
         const rect = { ...state.cropRect };
@@ -9985,8 +10741,13 @@
 
           targetCtx.save();
           if (kind === 'image') {
-            const img = el.querySelector('img');
-            if (img && img.complete) targetCtx.drawImage(img, ex, ey, ew, eh);
+            const vid = el.querySelector('video');
+            if (vid) {
+              if (vid.readyState >= 2 && vid.videoWidth > 0) targetCtx.drawImage(vid, ex, ey, ew, eh);
+            } else {
+              const img = el.querySelector('img');
+              if (img && img.complete) targetCtx.drawImage(img, ex, ey, ew, eh);
+            }
           } else if (kind === 'curtain') {
             targetCtx.fillStyle = el.dataset.bgColor || '#18181b';
             targetCtx.fillRect(ex, ey, ew, eh);
@@ -10698,21 +11459,82 @@
     /* ---------------------------------------------------------
        P. 이벤트 바인딩 & 단축키 & 초기화
     --------------------------------------------------------- */
+    /* final30: 이미지/영상 통합 추가 */
+    function isVideoFile(f) {
+      if (!f) return false;
+      if (f.type && f.type.startsWith('video/')) return true;
+      return /\.(mp4|webm|mov|m4v|ogv)$/i.test(f.name || '');
+    }
+
+    function loadVideoFromFile(file) {
+      return new Promise((resolve, reject) => {
+        const objectUrl = URL.createObjectURL(file);
+        const v = document.createElement('video');
+        v.muted = true;
+        v.playsInline = true;
+        v.preload = 'metadata';
+        const timer = setTimeout(() => {
+          URL.revokeObjectURL(objectUrl);
+          reject(new Error('video load timeout'));
+        }, 20000);
+        v.onloadedmetadata = () => {
+          clearTimeout(timer);
+          if (!v.videoWidth || !v.videoHeight) {
+            URL.revokeObjectURL(objectUrl);
+            reject(new Error('video has no picture'));
+            return;
+          }
+          resolve({ objectUrl, width: v.videoWidth, height: v.videoHeight, duration: v.duration });
+        };
+        v.onerror = () => {
+          clearTimeout(timer);
+          URL.revokeObjectURL(objectUrl);
+          reject(new Error('video load error'));
+        };
+        v.src = objectUrl;
+      });
+    }
+
     async function handleOverlayImageFiles(fileList) {
-      const files = Array.from(fileList || []).filter(f => f.type.startsWith('image/'));
+      const files = Array.from(fileList || []).filter(f =>
+        f && (((f.type || '').startsWith('image/')) || isVideoFile(f)));
       for (const file of files) {
+        const asVideo = isVideoFile(file) && !(file.type || '').startsWith('image/');
         try {
-          const loaded = await loadImageFromFile(file);
-          const assetKey = 'img_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
-          state.assetStore.set(assetKey, {
-            src: loaded.objectUrl,
-            objectUrl: loaded.objectUrl,
-            img: loaded.img,
-            width: loaded.img.naturalWidth,
-            height: loaded.img.naturalHeight
-          });
-          createImageOverlay(assetKey);
-        } catch (_) {}
+          if (asVideo) {
+            if (file.size > 200 * 1024 * 1024) {
+              showToast(`큰 영상 파일이에요 (${Math.round(file.size / 1024 / 1024)}MB). 메모리를 많이 쓸 수 있어요.`, 3000);
+            }
+            const loaded = await loadVideoFromFile(file);
+            const assetKey = 'vid_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+            state.assetStore.set(assetKey, {
+              mediaType: 'video',
+              src: loaded.objectUrl,
+              objectUrl: loaded.objectUrl,
+              width: loaded.width,
+              height: loaded.height,
+              name: file.name || '영상'
+            });
+            createImageOverlay(assetKey);
+            showToast(`영상 개체를 추가했어요: ${file.name || ''}`, 1600);
+          } else {
+            const loaded = await loadImageFromFile(file);
+            const assetKey = 'img_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+            state.assetStore.set(assetKey, {
+              mediaType: 'image',
+              src: loaded.objectUrl,
+              objectUrl: loaded.objectUrl,
+              img: loaded.img,
+              width: loaded.img.naturalWidth,
+              height: loaded.img.naturalHeight
+            });
+            createImageOverlay(assetKey);
+          }
+        } catch (_) {
+          showToast(asVideo
+            ? `영상 파일을 재생할 수 없습니다: ${file.name || ''}`
+            : `이미지 파일을 불러오지 못했습니다: ${file.name || ''}`);
+        }
       }
     }
 
@@ -10951,7 +11773,7 @@
     window.addEventListener('paste', e => {
       if (isTypingContext()) return;
       const items = Array.from((e.clipboardData || {}).items || []);
-      const imgItem = items.find(it => it.type && it.type.startsWith('image/'));
+      const imgItem = items.find(it => it.type && (it.type.startsWith('image/') || it.type.startsWith('video/')));
       if (imgItem) {
         const file = imgItem.getAsFile();
         if (file) handleOverlayImageFiles([file]);
@@ -10996,20 +11818,41 @@
       if (isAnyBlockingModalOpen()) return;
 
       const files = e.dataTransfer && e.dataTransfer.files ? Array.from(e.dataTransfer.files) : [];
-      const imageFiles = files.filter(f => f && f.type && f.type.startsWith('image/'));
-      if (!imageFiles.length) return;
+      const mediaFiles = files.filter(f => f && (((f.type || '').startsWith('image/')) || isVideoFile(f)));
+      if (!mediaFiles.length) return;
 
       if (e.clientX < window.innerWidth / 2) {
-        handleOverlayImageFiles(imageFiles);
+        handleOverlayImageFiles(mediaFiles);
       } else {
-        handleCustomBackgroundFiles(imageFiles);
+        const bgImages = mediaFiles.filter(f => (f.type || '').startsWith('image/'));
+        const bgVideos = mediaFiles.filter(f => isVideoFile(f) && !(f.type || '').startsWith('image/'));
+        if (bgImages.length) handleCustomBackgroundFiles(bgImages);
+        if (bgVideos.length) handleLocalVideoFile(bgVideos[0]);
       }
     });
 
     window.addEventListener('blur', () => {
       soloCtrlActive = false;
+      activePointerIds.clear();
+      pointerHeld = false;
       hideDragGuide();
     });
+
+    /* final29: 포인터를 누른 채(획 그리기·개체 드래그/크기조절) 방향키·Esc가
+       페이지/배경을 바꾸면 획이 다른 페이지로 넘어가므로 눌림 상태를 추적한다 */
+    window.addEventListener('pointerdown', e => {
+      if (e.button === undefined || e.button === 0) activePointerIds.add(e.pointerId);
+      pointerHeld = activePointerIds.size > 0;
+    }, true);
+    const releasePointer = e => {
+      activePointerIds.delete(e.pointerId);
+      pointerHeld = activePointerIds.size > 0;
+    };
+    window.addEventListener('pointerup', releasePointer, true);
+    window.addEventListener('pointercancel', releasePointer, true);
+    window.addEventListener('pointermove', e => {
+      if (!e.buttons) releasePointer(e);
+    }, true);
 
     window.addEventListener('pointerdown', () => {
       soloCtrlActive = false;
@@ -11038,6 +11881,9 @@
       } else if (soloCtrlActive) {
         soloCtrlActive = false;
       }
+
+      /* final29: Ctrl/Alt/Meta/Shift+Esc와 Esc 길게 누르기(반복)는 배경 전환·닫기로 동작하지 않는다 */
+      if (e.key === 'Escape' && (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.repeat)) return;
 
       const clearModal = document.getElementById('clear-confirm-modal');
       if (!clearModal.classList.contains('hidden')) {
@@ -11069,11 +11915,24 @@
 
       /* final8: 슬라이더 화살표 조절·체크박스 스페이스 토글은 브라우저 기본 동작 유지 */
       const ae = document.activeElement;
-      if (!e.ctrlKey && !e.metaKey && !e.altKey && ae && ae.tagName === 'INPUT' &&
-          ['range', 'checkbox', 'radio'].includes((ae.getAttribute('type') || '').toLowerCase()) &&
-          (e.key === ' ' || e.key.startsWith('Arrow'))) return;
+      const aeType = ae && ae.tagName === 'INPUT' ? (ae.getAttribute('type') || '').toLowerCase() : '';
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && ae &&
+          ((['range', 'radio'].includes(aeType) && (e.key === ' ' || e.key.startsWith('Arrow'))) ||
+           (aeType === 'checkbox' && e.key === ' '))) return;
 
-      if (isTypingContext()) return;
+      if (isTypingContext()) {
+        /* final29: 입력 칸/셀렉트에 포커스가 있어도 Esc가 죽지 않게, 첫 Esc는 칸에서 빠져나온다 */
+        if (e.key === 'Escape' && ae && typeof ae.blur === 'function') { e.preventDefault(); ae.blur(); }
+        return;
+      }
+
+      /* final29: 획을 긋거나 개체를 드래그/크기조절하는 중에는 방향키·Esc·PageUp/Down으로
+         페이지/배경을 바꾸지 않는다 (획·개체가 다른 작업공간으로 넘어가는 것 방지) */
+      if ((pointerHeld || state.isDrawing) &&
+          (e.key === 'Escape' || e.key.startsWith('Arrow') || e.key === 'PageUp' || e.key === 'PageDown')) {
+        e.preventDefault();
+        return;
+      }
 
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault();
@@ -11139,8 +11998,17 @@
             state.escSlideReturnIdx = -1;
             goToSlide(idx);
             showToast(`${idx + 1}페이지로 돌아왔어요.`, 1400);
+          } else if (state.bgMode === 'webcam' && state.escReturnBg &&
+              ((state.escReturnBg === 'screen' && state.screenStream) ||
+               (state.escReturnBg === 'video' && state.localVideoUrl))) {
+            // (6) final29: 웹캠에서 Esc → 원래 화면공유/동영상 배경으로 복귀
+            const backBg = state.escReturnBg;
+            state.escReturnBg = null;
+            setBgMode(backBg);
+            if (backBg === 'video') localVideo.play().catch(() => {});
           } else if (state.bgMode === 'webcam') {
-            // (6) 웹캠 ↔ 직전 배경(사용자 배경 이미지 포함) 상호 전환
+            // (7) 웹캠 ↔ 직전 배경(사용자 배경 이미지 포함) 상호 전환
+            state.escReturnBg = null;
             setBgMode(state.lastNonCamBg || 'board');
           } else {
             if (state.bgMode === 'custom' && state.currentCustomBgId) {
@@ -11149,6 +12017,7 @@
               state.lastNonCamBg = state.bgMode;
             }
             state.escSlideReturnIdx = -1;
+            state.escReturnBg = (state.bgMode === 'screen' || state.bgMode === 'video') ? state.bgMode : null;
             setBgMode('webcam');
           }
         } finally {
@@ -11175,14 +12044,14 @@
         return;
       }
       if (
-        (e.key === 'ArrowLeft' || e.key === 'ArrowRight') &&
+        ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key) &&
         arrowFree &&
         state.currentSlideIdx === -1 &&
         state.bgMode === 'custom' &&
         state.customBackgrounds.length > 0
       ) {
         e.preventDefault();
-        cycleCustomBackground(e.key === 'ArrowLeft' ? -1 : 1);
+        cycleCustomBackground((e.key === 'ArrowLeft' || e.key === 'ArrowUp') ? -1 : 1);
         return;
       }
 
@@ -11226,8 +12095,8 @@
       } else if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === '-' || e.code === 'NumpadSubtract')) {
         e.preventDefault();
         document.getElementById('btn-zoom-out').click();
-      } else if (e.key === 'PageUp' && state.currentSlideIdx !== -1) goToSlide(state.currentSlideIdx - 1);
-      else if (e.key === 'PageDown' && state.currentSlideIdx !== -1) goToSlide(state.currentSlideIdx + 1);
+      } else if (e.key === 'PageUp' && !e.shiftKey && state.currentSlideIdx !== -1) goToSlide(state.currentSlideIdx - 1);
+      else if (e.key === 'PageDown' && !e.shiftKey && state.currentSlideIdx !== -1) goToSlide(state.currentSlideIdx + 1);
     });
 
     function bindUIEvents() {
@@ -11732,13 +12601,17 @@
       if (window.pdfjsLib && pdfjsLib.GlobalWorkerOptions) {
         pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
       }
+      restoreMainAnnPagesFromStorage();
       bindUIEvents();
+      bindAnnPageUI();
       resizeCanvases();
       setTool('select');
       syncLegacyWidthMirrors();
       syncStrokeSizeUI();
       setColor(state.color, false);
       pushHistory();
+      syncCurrentAnnPage();
+      updateAnnPageUI();
       startWebcam();
       animateLoop();
     }
@@ -11785,7 +12658,7 @@
           document.querySelectorAll('.dock-popover').forEach(function (p) { p.classList.add('hidden'); });
           var a = document.activeElement;
           if (a && a.blur && a.closest &&
-              (a.closest('.concept-top-cluster') || a.closest('#bottom-dock') ||
+              (a.closest('.concept-top-cluster') || a.closest('#bottom-dock') || a.closest('.ann-page-ui') ||
                a.tagName === 'SELECT' || (a.tagName === 'INPUT' && !isTypingContextNow()))) a.blur();
         }
         var cluster = document.querySelector('.concept-top-cluster');
@@ -11964,7 +12837,7 @@
       window.addEventListener('paste', function (e) {
         if (isTypingNow() || modalOpen() || !objectClipboard) return;
         var items = Array.from((e.clipboardData || {}).items || []);
-        if (items.some(function (it) { return it.type && it.type.indexOf('image/') === 0; })) return;
+        if (items.some(function (it) { return it.type && (it.type.indexOf('image/') === 0 || it.type.indexOf('video/') === 0); })) return;
         e.preventDefault();
         e.stopPropagation();
         pasteClipboard();
@@ -12976,7 +13849,7 @@ var qrcodegen;
   document.addEventListener('keydown', function (e) {
     if (modal.classList.contains('hidden')) return;
     e.stopPropagation();
-    if (e.key === 'Escape') { e.preventDefault(); closeModal(); }
+    if (e.key === 'Escape' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !e.repeat) { e.preventDefault(); closeModal(); }
     else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
       e.preventDefault();
       if (!btnInsert.disabled) btnInsert.click();
