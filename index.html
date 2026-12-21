@@ -708,7 +708,7 @@
     .dock-group-micro { font-size:11px; font-weight:500; color:rgba(255,255,255,.5); text-align:center; line-height:1;
       text-shadow:0 1px 3px rgba(0,0,0,.6); }
     .dock-pill { display:flex; align-items:center; gap:2px; padding:5px 7px; border-radius:15px;
-      background:rgba(52,68,75,.75); border:1px solid rgba(255,255,255,.15);
+      background:rgba(52,68,75,.55); border:1px solid rgba(255,255,255,.15);
       backdrop-filter:blur(16px) saturate(140%); -webkit-backdrop-filter:blur(16px) saturate(140%);
       box-shadow:0 12px 32px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.10); }
     #bottom-dock .tool-btn, #bottom-dock .dock-pill > button {
@@ -1459,10 +1459,10 @@
     </div>
 
     <!-- 슬라이드 이전/다음 화살표 & 하단 배지 -->
-    <button id="slide-arrow-prev" type="button" title="이전 슬라이드 (PageUp)" class="hidden absolute left-3 top-1/2 -translate-y-1/2 z-[3100] w-10 h-14 rounded-xl bg-zinc-900/80 hover:bg-zinc-800 border border-zinc-700 text-white flex items-center justify-center shadow-lg transition">
+    <button id="slide-arrow-prev" type="button" title="이전 슬라이드 (← / PageUp)" class="hidden absolute left-3 top-1/2 -translate-y-1/2 z-[3100] w-10 h-14 rounded-xl bg-zinc-900/80 hover:bg-zinc-800 border border-zinc-700 text-white flex items-center justify-center shadow-lg transition">
       <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"></polyline></svg>
     </button>
-    <button id="slide-arrow-next" type="button" title="다음 슬라이드 (PageDown)" class="hidden absolute right-3 top-1/2 -translate-y-1/2 z-[3100] w-10 h-14 rounded-xl bg-zinc-900/80 hover:bg-zinc-800 border border-zinc-700 text-white flex items-center justify-center shadow-lg transition">
+    <button id="slide-arrow-next" type="button" title="다음 슬라이드 (→ / PageDown)" class="hidden absolute right-3 top-1/2 -translate-y-1/2 z-[3100] w-10 h-14 rounded-xl bg-zinc-900/80 hover:bg-zinc-800 border border-zinc-700 text-white flex items-center justify-center shadow-lg transition">
       <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
     </button>
     <div id="slide-nav-bar" class="hidden absolute top-3 left-3 z-[3100] flex items-center gap-2 px-3 py-1.5 rounded-xl bg-zinc-900/90 border border-zinc-700 text-xs font-bold text-zinc-100 shadow-lg">
@@ -2109,8 +2109,8 @@
           <h3 class="text-[11px] font-extrabold text-purple-400 tracking-wide">화면 / 배경 / 슬라이드</h3>
           <div class="space-y-1.5 text-zinc-300">
             <div class="flex items-center justify-between gap-2"><span>화면 일시정지 / 재개</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">Space</kbd></div>
-            <div class="flex items-center justify-between gap-2"><span>웹캠 ↔ 직전 배경 전환 / 닫기</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">Esc</kbd></div>
-            <div class="flex items-center justify-between gap-2"><span>추가한 배경 이미지 전환</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">← / →</kbd></div>
+            <div class="flex items-center justify-between gap-2"><span>웹캠 ↔ PDF·배경 이미지 전환 / 닫기</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">Esc</kbd></div>
+            <div class="flex items-center justify-between gap-2"><span>PDF 페이지 / 배경 이미지 전환</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">← → ↑ ↓</kbd></div>
             <div class="flex items-center justify-between gap-2"><span>슬라이드 이전 / 다음</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">PageUp / PageDown</kbd></div>
             <div class="flex items-center justify-between gap-2"><span>화면 확대 / 축소</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">+ / -</kbd></div>
             <div class="flex items-center justify-between gap-2"><span>화면 90° 회전</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">R</kbd></div>
@@ -2240,6 +2240,7 @@
       // 슬라이드 & 작업공간
       slides: [],
       currentSlideIdx: -1,
+      escSlideReturnIdx: -1, // final28: Esc로 웹캠에 갔다가 돌아올 PDF/슬라이드 페이지
       mainWorkspace: { strokes: [], overlays: [], connectors: [], history: [], historyIndex: -1, pinCounter: 1 },
       persistentOverlays: [],
 
@@ -2605,6 +2606,8 @@
     }
 
     function setBgMode(mode) {
+      /* final28: Esc 토글이 아닌 수동 배경 변경은 PDF 복귀 지점을 취소한다 */
+      if (!state._escBgToggle) state.escSlideReturnIdx = -1;
       let target = mode;
       let nextCustomBgId = null;
 
@@ -2895,6 +2898,8 @@
     function removeSlideAt(idx) {
       if (idx < 0 || idx >= state.slides.length) return;
       const removed = state.slides.splice(idx, 1)[0];
+      if (state.escSlideReturnIdx === idx) state.escSlideReturnIdx = -1;
+      else if (state.escSlideReturnIdx > idx) state.escSlideReturnIdx--;
       if (removed && removed.objectUrl) {
         try { URL.revokeObjectURL(removed.objectUrl); } catch (_) {}
       }
@@ -2995,6 +3000,7 @@
       }
 
       if (state.slides.length > startIdx) {
+        state.escSlideReturnIdx = -1;
         loadSlideState(startIdx);
         showToast(`슬라이드 ${state.slides.length - startIdx}장을 불러왔습니다.`);
       }
@@ -11058,6 +11064,9 @@
         return;
       }
 
+      /* final28: 그 밖의 차단 모달(QR 게시판 설정/사용법 등)이 열려 있으면 앱 단축키로 새지 않게 */
+      if (isAnyBlockingModalOpen()) return;
+
       /* final8: 슬라이더 화살표 조절·체크박스 스페이스 토글은 브라우저 기본 동작 유지 */
       const ae = document.activeElement;
       if (!e.ctrlKey && !e.metaKey && !e.altKey && ae && ae.tagName === 'INPUT' &&
@@ -11115,31 +11124,61 @@
           clearConnectorSelection();
           return;
         }
-        // (4) 슬라이드 보기 중 보호 안내
-        if (state.currentSlideIdx !== -1) {
-          showToast('슬라이드 보기 중입니다. 닫기 버튼으로 기본 배경으로 돌아간 뒤 Esc로 전환할 수 있습니다.', 1800);
-          return;
-        }
-        // (5) 웹캠 ↔ 직전 배경(사용자 배경 이미지 포함) 상호 전환
+        // (4) final28: PDF/슬라이드에서 Esc → 웹캠 (페이지·판서는 슬라이드에 저장되고 복귀 지점을 기억)
         e.preventDefault();
-        if (state.bgMode === 'webcam') {
-          setBgMode(state.lastNonCamBg || 'board');
-        } else {
-          if (state.bgMode === 'custom' && state.currentCustomBgId) {
-            state.lastNonCamBg = 'custom:' + state.currentCustomBgId;
-          } else if (['board', 'grid', 'ruled', 'split3', 'split4', 'mandalart', 'cross', 'venn2', 'venn3'].includes(state.bgMode)) {
-            state.lastNonCamBg = state.bgMode;
+        state._escBgToggle = true;
+        try {
+          if (state.currentSlideIdx !== -1) {
+            const idx = state.currentSlideIdx;
+            setBgMode('webcam'); // 현재 슬라이드 상태 저장 후 메인 작업공간(웹캠 판서) 로드
+            state.escSlideReturnIdx = idx;
+            showToast(`웹캠으로 전환했어요. Esc를 다시 누르면 ${idx + 1}페이지로 돌아갑니다.`, 2000);
+          } else if (state.bgMode === 'webcam' && state.escSlideReturnIdx >= 0 && state.escSlideReturnIdx < state.slides.length) {
+            // (5) 웹캠에서 Esc → 원래 PDF/슬라이드 페이지로 복귀 (웹캠 판서는 메인 작업공간에 저장됨)
+            const idx = state.escSlideReturnIdx;
+            state.escSlideReturnIdx = -1;
+            goToSlide(idx);
+            showToast(`${idx + 1}페이지로 돌아왔어요.`, 1400);
+          } else if (state.bgMode === 'webcam') {
+            // (6) 웹캠 ↔ 직전 배경(사용자 배경 이미지 포함) 상호 전환
+            setBgMode(state.lastNonCamBg || 'board');
+          } else {
+            if (state.bgMode === 'custom' && state.currentCustomBgId) {
+              state.lastNonCamBg = 'custom:' + state.currentCustomBgId;
+            } else if (['board', 'grid', 'ruled', 'split3', 'split4', 'mandalart', 'cross', 'venn2', 'venn3'].includes(state.bgMode)) {
+              state.lastNonCamBg = state.bgMode;
+            }
+            state.escSlideReturnIdx = -1;
+            setBgMode('webcam');
           }
-          setBgMode('webcam');
+        } finally {
+          state._escBgToggle = false;
         }
         return;
       }
 
+      /* final28: 방향키 우선순위 — 타이핑/모달(위에서 차단) > 개체 선택(방향키 미사용, 페이지 안 넘김)
+         > PDF/슬라이드 페이지 > 배경 이미지 전환. 팝오버가 열려 있으면 넘기지 않는다. */
+      const arrowNoMod = !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey;
+      const arrowFree = arrowNoMod && !state.selectedOverlayId && !state.selectedConnectorId && !state.pendingConnectorFromId &&
+        !Array.from(document.querySelectorAll('.dock-popover')).some(p => !p.classList.contains('hidden'));
+      if (
+        ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key) &&
+        arrowFree && state.currentSlideIdx !== -1 && state.slides.length > 0
+      ) {
+        e.preventDefault();
+        const delta = (e.key === 'ArrowRight' || e.key === 'ArrowDown') ? 1 : -1;
+        const target = state.currentSlideIdx + delta;
+        if (target < 0) showToast('첫 페이지입니다.', 1200);
+        else if (target >= state.slides.length) showToast('마지막 페이지입니다.', 1200);
+        else goToSlide(target);
+        return;
+      }
       if (
         (e.key === 'ArrowLeft' || e.key === 'ArrowRight') &&
-        !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey &&
-        !state.selectedOverlayId && !state.selectedConnectorId && !state.pendingConnectorFromId &&
+        arrowFree &&
         state.currentSlideIdx === -1 &&
+        state.bgMode === 'custom' &&
         state.customBackgrounds.length > 0
       ) {
         e.preventDefault();
@@ -11322,6 +11361,7 @@
       document.getElementById('btn-remove-slide').addEventListener('click', () => removeSlideAt(state.currentSlideIdx));
       document.getElementById('btn-exit-slide').addEventListener('click', () => {
         if (state.currentSlideIdx === -1) return;
+        state.escSlideReturnIdx = -1;
         saveCurrentSlideState();
         state.currentSlideIdx = -1;
         loadMainWorkspaceState();
