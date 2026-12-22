@@ -1529,6 +1529,30 @@
     body:not(.menus-hidden) #bottom-dock,
     body:not(.menus-hidden) .concept-top-cluster { pointer-events:auto; }
   </style>
+
+  <style>
+    /* ===== final41: 개체를 상단으로 올릴 때 선택 바 검은 상자 수정 =====
+       차트·QR 존 전용 규칙(top:-44px)이 controls-bottom(bottom:-38px)과
+       함께 적용되면 top·bottom이 동시에 잡혀 선택 바 배경이 개체 높이만큼
+       세로로 늘어난다. 아래 규칙이 명시도·순서 모두 뒤라 확실히 이긴다. */
+    .overlay-item > .overlay-card-controls {
+      height:auto;
+      width:max-content;
+      max-width:calc(100vw - 12px);
+      flex-wrap:wrap;
+      justify-content:center;
+    }
+    .overlay-item > .overlay-card-controls.controls-bottom {
+      top:auto;
+      bottom:-38px;
+    }
+    /* 개체가 화면 높이를 거의 다 차지해 아래에도 자리가 없으면
+       개체 안쪽 상단에 붙인다 (화면 밖으로 나가지 않게) */
+    .overlay-item > .overlay-card-controls.controls-inside {
+      top:8px;
+      bottom:auto;
+    }
+  </style>
 </head>
 <body data-bg-mode="webcam">
 <!-- Concept 2: 상단 바 없음, 좌상단 제목 + 우상단 플로팅 클러스터 -->
@@ -3752,7 +3776,14 @@
       const ctrl = el.querySelector(':scope > .overlay-card-controls');
       if (!ctrl) return;
       const top = parseFloat(el.style.top) || 0;
-      ctrl.classList.toggle('controls-bottom', top < 44);
+      const sh = stageContainer.clientHeight || window.innerHeight;
+      const elH = parseFloat(el.style.height) || el.offsetHeight || 0;
+      /* 상단에 붙어 위쪽에 자리가 없으면 개체 아래로 내리되,
+         아래에도 자리가 없으면(화면 높이를 다 차지) 개체 안쪽 상단에 붙인다 */
+      const needBelow = top < 44;
+      const fitsBelow = top + elH + 40 <= sh;
+      ctrl.classList.toggle('controls-bottom', needBelow && fitsBelow);
+      ctrl.classList.toggle('controls-inside', needBelow && !fitsBelow);
       const sw = stageContainer.clientWidth || window.innerWidth;
       const left = parseFloat(el.style.left) || 0;
       const w = parseFloat(el.style.width) || el.offsetWidth || 0;
@@ -3760,12 +3791,13 @@
       const halfBar = barW / 2;
       const centerX = left + w / 2;
       if (halfBar > 0 && centerX - halfBar < 6) {
-        ctrl.style.left = '0px';
+        /* 개체 자체가 화면 왼쪽 밖으로 나가 있어도 선택 바는 화면 안에 둔다 */
+        ctrl.style.left = Math.round(6 - left) + 'px';
         ctrl.style.right = 'auto';
         ctrl.style.transform = 'none';
       } else if (halfBar > 0 && centerX + halfBar > sw - 6) {
         ctrl.style.left = 'auto';
-        ctrl.style.right = '0px';
+        ctrl.style.right = Math.round(left + w - (sw - 6)) + 'px';
         ctrl.style.transform = 'none';
       } else {
         ctrl.style.left = '50%';
@@ -11733,7 +11765,8 @@
       const card = document.createElement('div');
       card.className = 'lesson-widget w-72';
       card.style.left = Math.max(16, stageContainer.clientWidth - 310) + 'px';
-      card.style.top = '24px';
+      /* final40: 상단 헤더 클러스터(top 18px+높이 34px)를 덮지 않게 64px에서 연다 */
+      card.style.top = '64px';
       card.innerHTML = `
         <div class="widget-header px-3.5 py-2.5 bg-zinc-900 border-b border-zinc-800 flex items-center justify-between cursor-move">
           <span class="text-xs font-extrabold text-zinc-200">⏱ 수업 타이머</span>
