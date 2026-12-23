@@ -1564,6 +1564,9 @@
     .octo-node.octo-big2.is-root .octo-eye { width:44px; height:32px; }
     .octo-node.octo-big2.is-root .octo-node-text { margin-top:70px; }
     .overlay-card-controls button { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+    /* final47(감사): 다리 많은 문어를 전체 최대 확대하면 이웃 원이 노드 중심을
+       덮을 수 있다. 선택한 노드는 맨 위로 올려 중심 클릭·편집이 되게 한다. */
+    .octo-node.selected-node { z-index:6; }
   </style>
 </head>
 <body data-bg-mode="webcam">
@@ -3817,6 +3820,40 @@
         ctrl.style.right = 'auto';
         ctrl.style.transform = 'translateX(-50%)';
       }
+      /* final47(감사): 개체를 오른쪽으로 밀면 선택 바가 헤더 클러스터 아래로
+         들어가 버튼 일부가 가려졌다. 제목·클러스터와 겹치면 바를 옆으로
+         비켜 놓고, 독과 겹치면 개체 안쪽 상단으로 붙인다. */
+      const barRect = ctrl.getBoundingClientRect();
+      if (barRect.width > 0) {
+        const dock = document.getElementById('bottom-dock');
+        if (dock && ctrl.classList.contains('controls-bottom')) {
+          const dr = dock.getBoundingClientRect();
+          if (barRect.bottom > dr.top && barRect.top < dr.bottom &&
+              barRect.right > dr.left && barRect.left < dr.right) {
+            ctrl.classList.remove('controls-bottom');
+            ctrl.classList.add('controls-inside');
+            ctrl.style.top = '';
+            ctrl.style.bottom = '';
+          }
+        }
+        ['.concept-top-cluster', '.concept-title'].forEach(sel => {
+          const obs = document.querySelector(sel);
+          if (!obs) return;
+          const or_ = obs.getBoundingClientRect();
+          const br = ctrl.getBoundingClientRect();
+          if (!or_.width || br.right <= or_.left || br.left >= or_.right ||
+              br.bottom <= or_.top || br.top >= or_.bottom) return;
+          const candidates = [or_.left - 6 - br.width, or_.right + 6]
+            .filter(x => x >= 6 && x + br.width <= window.innerWidth - 6)
+            .sort((a, b) => Math.abs(a - br.left) - Math.abs(b - br.left));
+          if (!candidates.length) return;
+          const er = el.getBoundingClientRect();
+          ctrl.style.left = (br.left - er.left - el.clientLeft +
+            (candidates[0] - br.left)).toFixed(1) + 'px';
+          ctrl.style.right = 'auto';
+          ctrl.style.transform = 'none';
+        });
+      }
     }
 
     /* final42: 개체·위젯이 화면 밖으로 밀려나 되찾을 수 없게 되는 것 방지.
@@ -6034,6 +6071,56 @@
         n.sizeDelta = Math.round(base * Math.sqrt(ratio)) - base - data.sizeDelta;
       });
     }
+    /* final47(감사): A/○ 조절 왕복 복원.
+       하한·상한에서 단계가 잘리면(○- 하한 -64, A- 하한 -21 등) 반대 버튼으로
+       원래 값(0)에 정확히 돌아오지 못했고, 전체 ○+ 때 화면 가장자리에서
+       클램프된 가지 좌표도 되돌릴 때 최대 20px 어긋났다.
+       조절 직전 값(전체 ○는 노드 좌표까지)을 개체에 쌓아 두고, 반대 방향으로
+       한 단계 이내로 돌아올 때는 그 값을 그대로 복원한다.
+       노드 드래그·추가·삭제로 배치가 바뀌면 기록을 버린다. */
+    function octoTrailStep(wrap, key, cur, delta, min, max, capturePos) {
+      if (!wrap._octoTrail) wrap._octoTrail = {};
+      const stack = wrap._octoTrail[key] || (wrap._octoTrail[key] = []);
+      const top = stack[stack.length - 1];
+      if (top && top.delta !== cur &&
+          Math.sign(top.delta - cur) === Math.sign(delta) &&
+          Math.abs(top.delta - cur) <= Math.abs(delta)) {
+        stack.pop();
+        return { next: top.delta, restore: top };
+      }
+      const next = Math.max(min, Math.min(max, cur + delta));
+      if (next === cur) return { next: cur, restore: null };
+      stack.push({
+        delta: cur,
+        pos: capturePos ? capturePos() : null,
+        wrapLeft: parseFloat(wrap.style.left) || 0,
+        wrapTop: parseFloat(wrap.style.top) || 0,
+        viewW: window.innerWidth, viewH: window.innerHeight
+      });
+      if (stack.length > 60) stack.shift();
+      return { next, restore: null };
+    }
+    function octoTrailRestorePos(wrap, entry) {
+      if (!entry || !entry.pos) return false;
+      const data = octoDataOf(wrap);
+      if (!data) return false;
+      const sameFrame = entry.wrapLeft === (parseFloat(wrap.style.left) || 0) &&
+        entry.wrapTop === (parseFloat(wrap.style.top) || 0) &&
+        entry.viewW === window.innerWidth && entry.viewH === window.innerHeight;
+      entry.pos.forEach(saved => {
+        const n = octoNodeById(data, saved.id);
+        if (!n) return;
+        n.x = saved.x; n.y = saved.y;
+        if (!sameFrame) {
+          const c = octoClampCenter(wrap, n.x, n.y, n.depth, n, true);
+          n.x = c.x; n.y = c.y;
+        }
+      });
+      return true;
+    }
+    function octoClearTrail(wrap) {
+      if (wrap) wrap._octoTrail = {};
+    }
     /* final44: A-/A+ — 몸통 선택 시 문어 전체, 다리/가지 선택 시 그 노드만
        2px 단계로 조절한다. final46부터 글씨만 바꾸고 원 크기는 그대로다.
        글씨가 원보다 커지면 렌더링의 줄 수 제한·원 클립이 잘림을 막는다. */
@@ -6044,16 +6131,16 @@
       if (node.depth === 0) {
         const cur = Number.isFinite(data.fontDelta) ? data.fontDelta : 0;
         const rootBase = octoBaseFontSize(0, wrap);
-        const next = Math.max(11 - rootBase, Math.min(44 - rootBase, cur + delta));
-        if (next === cur) return;
-        data.fontDelta = next;
+        const step = octoTrailStep(wrap, 'wholeFont', cur, delta, 11 - rootBase, 44 - rootBase, null);
+        if (step.next === cur) return;
+        data.fontDelta = step.next;
       } else {
         const cur = Number.isFinite(node.fontDelta) ? node.fontDelta : 0;
         const whole = Number.isFinite(data.fontDelta) ? data.fontDelta : 0;
         const base = octoBaseFontSize(node.depth, wrap) + whole;
-        const next = Math.max(11 - base, Math.min(44 - base, cur + delta));
-        if (next === cur) return;
-        node.fontDelta = next;
+        const step = octoTrailStep(wrap, 'font:' + node.id, cur, delta, 11 - base, 44 - base, null);
+        if (step.next === cur) return;
+        node.fontDelta = step.next;
       }
       octoRender(wrap);
       if (state.selectedOverlayId !== wrap.dataset.overlayId) selectOverlayElement(wrap);
@@ -6068,35 +6155,41 @@
       if (!data || !node) return;
       if (node.depth === 0) {
         const cur = Number.isFinite(data.sizeDelta) ? data.sizeDelta : 0;
-        const next = Math.max(-64, Math.min(60, cur + delta));
-        if (next === cur) return;
+        const step = octoTrailStep(wrap, 'wholeSize', cur, delta, -64, 60,
+          () => (data.nodes || []).map(n => ({ id: n.id, x: n.x, y: n.y })));
+        if (step.next === cur) return;
         const oldD = octoNodeDiameter(0, wrap, node);
-        data.sizeDelta = next;
-        const newD = octoNodeDiameter(0, wrap, node);
-        /* 원이 커지는 비율만큼 노드 간격도 넓혀 겹침을 막는다
-           (제곱근만으로는 다리 8개 최대 확대에서 이웃 원이 겹쳤다) */
-        const f = Math.pow(newD / Math.max(1, oldD), 0.75);
-        (data.nodes || []).forEach(n => {
-          if (n.id === node.id) return;
-          n.x = node.x + (n.x - node.x) * f;
-          n.y = node.y + (n.y - node.y) * f;
-        });
-        /* final45(감사): 간격을 넓히다 가지 중심이 화면 밖으로 나가지 않게 */
-        (data.nodes || []).forEach(n => {
-          if (n.id === node.id) return;
-          const c = octoClampCenter(wrap, n.x, n.y, n.depth, n, true);
-          n.x = c.x; n.y = c.y;
-        });
+        data.sizeDelta = step.next;
+        if (!octoTrailRestorePos(wrap, step.restore)) {
+          const newD = octoNodeDiameter(0, wrap, node);
+          /* 원이 커지는 비율만큼 노드 간격도 넓혀 겹침을 막는다
+             (제곱근만으로는 다리 8개 최대 확대에서 이웃 원이 겹쳤다) */
+          const f = Math.pow(newD / Math.max(1, oldD), 0.75);
+          (data.nodes || []).forEach(n => {
+            if (n.id === node.id) return;
+            n.x = node.x + (n.x - node.x) * f;
+            n.y = node.y + (n.y - node.y) * f;
+          });
+          /* final45(감사): 간격을 넓히다 가지 중심이 화면 밖으로 나가지 않게 */
+          (data.nodes || []).forEach(n => {
+            if (n.id === node.id) return;
+            const c = octoClampCenter(wrap, n.x, n.y, n.depth, n, true);
+            n.x = c.x; n.y = c.y;
+          });
+        }
       } else {
         const cur = Number.isFinite(node.sizeDelta) ? node.sizeDelta : 0;
         const whole = Number.isFinite(data.sizeDelta) ? data.sizeDelta : 0;
         const base = octoBaseDiameter(node.depth, wrap) + whole;
-        const next = Math.max(56 - base, Math.min(300 - base, cur + delta));
-        if (next === cur) return;
-        node.sizeDelta = next;
-        /* final45(감사): 가장자리 노드를 개별 확대해도 원이 화면 밖으로 나가지 않게 */
-        const c = octoClampCenter(wrap, node.x, node.y, node.depth, node, true);
-        node.x = c.x; node.y = c.y;
+        const step = octoTrailStep(wrap, 'size:' + node.id, cur, delta, 56 - base, 300 - base,
+          () => [{ id: node.id, x: node.x, y: node.y }]);
+        if (step.next === cur) return;
+        node.sizeDelta = step.next;
+        if (!octoTrailRestorePos(wrap, step.restore)) {
+          /* final45(감사): 가장자리 노드를 개별 확대해도 원이 화면 밖으로 나가지 않게 */
+          const c = octoClampCenter(wrap, node.x, node.y, node.depth, node, true);
+          node.x = c.x; node.y = c.y;
+        }
       }
       octoRender(wrap);
       if (state.selectedOverlayId !== wrap.dataset.overlayId) selectOverlayElement(wrap);
@@ -6450,6 +6543,7 @@
             window.removeEventListener('pointercancel', onUp);
             if (moved) {
               wrap._octoLastTap = null;
+              octoClearTrail(wrap);
               octoSyncDataset(wrap);
               updateConnectors();
               pushHistory();
@@ -6484,6 +6578,38 @@
         y: Math.round(Math.max(r + 4 - wrapTop, Math.min(y, sh - r - (edgeOnly ? 4 : 76) - wrapTop)))
       };
     }
+    /* final47(감사): 후보 원이 헤더 클러스터·제목·독·페이지 버튼 아래로
+       파고드는 정도를 벌점으로 환산한다 (x,y는 wrap 안 중심 좌표). */
+    function octoUiPenalty(wrap, x, y, r) {
+      const cx = (parseFloat(wrap.style.left) || 0) + x;
+      const cy = (parseFloat(wrap.style.top) || 0) + y;
+      let penalty = 0;
+      ['.concept-top-cluster', '.concept-title', '#bottom-dock',
+       '#btn-ann-prev', '#btn-ann-next', '#ann-page-bar'].forEach(sel => {
+        const el = document.querySelector(sel);
+        if (!el) return;
+        const rect = el.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const ox = Math.min(cx + r, rect.right) - Math.max(cx - r, rect.left);
+        const oy = Math.min(cy + r, rect.bottom) - Math.max(cy - r, rect.top);
+        if (ox > 0 && oy > 0) penalty += (ox * oy) / Math.max(24, r * 2);
+        /* 중심 자체가 UI 아래면 클릭이 안 되므로 크게 벌점 */
+        if (cx > rect.left && cx < rect.right && cy > rect.top && cy < rect.bottom) penalty += 120;
+      });
+      return penalty;
+    }
+    /* 후보 중심에서 가장 가까운 이웃 원과의 여유(clearance).
+       음수면 원이 겹치고, -이웃반지름보다 작으면 이웃 중심까지 덮는다. */
+    function octoClearance(wrap, data, x, y, childDepth, excludeId) {
+      const childR = octoNodeDiameter(childDepth, wrap, null) / 2;
+      let clearance = 1e9;
+      (data.nodes || []).forEach(n => {
+        if (n.id === excludeId) return;
+        const otherR = octoNodeDiameter(n.depth, wrap, n) / 2;
+        clearance = Math.min(clearance, Math.hypot(n.x - x, n.y - y) - childR - otherR);
+      });
+      return clearance;
+    }
     function octoAutoPosition(wrap, parent) {
       const data = octoDataOf(wrap);
       const wrapW = parseFloat(wrap.style.width) || 840;
@@ -6498,7 +6624,9 @@
         }
         /* final45(감사): 다리가 9개째부터는 각도 간격만으로는 위·아래쪽
            다리끼리 겹쳐 중심이 가려졌다. 실제 거리 기준으로, 타원 반경을
-           조금씩 바꿔 가며 가장 덜 겹치는 자리를 고른다. */
+           조금씩 바꿔 가며 가장 덜 겹치는 자리를 고른다.
+           final47(감사): 중심 거리 대신 원끼리의 여유로 재고, 헤더·독 아래로
+           파고드는 후보에도 벌점을 준다. */
         if (siblings.length >= 8) {
           const wrapTop = parseFloat(wrap.style.top) || 0;
           const legR = octoNodeDiameter(1, wrap, null) / 2;
@@ -6508,14 +6636,10 @@
               const a = deg * Math.PI / 180;
               const c = octoClampCenter(wrap,
                 parent.x + Math.cos(a) * rx * rf, parent.y + Math.sin(a) * ry * rf, 1);
-              let minDist = 1e9;
-              (data.nodes || []).forEach(n => {
-                if (n.id === parent.id) return;
-                minDist = Math.min(minDist, Math.hypot(n.x - c.x, n.y - c.y));
-              });
-              /* 상단 헤더·제목 아래로 원이 파고들면 벌점 */
+              const clearance = octoClearance(wrap, data, c.x, c.y, 1, parent.id);
               const topOut = 68 - (wrapTop + c.y - legR);
-              const score = minDist - (topOut > 0 ? topOut * 2 : 0);
+              const score = Math.min(clearance, 50) * 2 -
+                (topOut > 0 ? topOut : 0) - octoUiPenalty(wrap, c.x, c.y, legR) * 1.5;
               if (!bestPos || score > bestPos.score) bestPos = { x: c.x, y: c.y, score };
             }
           });
@@ -6543,24 +6667,25 @@
       const grand = parent.parentId ? octoNodeById(data, parent.parentId) : root;
       const base = Math.atan2(parent.y - (grand ? grand.y : parent.y), parent.x - (grand ? grand.x : parent.x));
       const dist = octoIsBig(wrap) ? (parent.depth === 1 ? 198 : 170) : (parent.depth === 1 ? 168 : 142);
+      /* final47(감사): 예전에는 클램프 전 좌표로 점수를 매겨, 화면 밖 후보가
+         클램프되며 이웃 다리 중심 위로 떨어지는 일이 있었다(다리 12개에서 재현).
+         클램프한 실제 자리에서 원끼리 여유와 UI 겹침으로 평가하고,
+         거리도 조금씩 바꿔 가며 고른다. */
+      const childR = octoNodeDiameter(parent.depth + 1, wrap, null) / 2;
       let best = null;
-      for (let off = -80; off <= 80; off += 5) {
-        const a = base + off * Math.PI / 180;
-        const x = parent.x + Math.cos(a) * dist;
-        const y = parent.y + Math.sin(a) * dist * 0.92;
-        let minDist = 1e9;
-        (data.nodes || []).forEach(n => {
-          if (n.id === parent.id) return;
-          minDist = Math.min(minDist, Math.hypot(n.x - x, n.y - y));
-        });
-        /* final43: 큰 원이 화면·헤더 쪽으로 붙지 않게 가장자리 후보에 벌점 */
-        const childR = octoNodeDiameter(parent.depth + 1, wrap, null) / 2;
-        const edgePenalty = Math.max(0, childR + 8 - x) + Math.max(0, x - (wrapW - childR - 8)) +
-          Math.max(0, childR + 44 - y) + Math.max(0, y - (wrapH - childR - 8));
-        const score = minDist - Math.abs(off) * 0.55 - edgePenalty * 2.2;
-        if (!best || score > best.score) best = { x, y, score };
-      }
-      return octoClampCenter(wrap, best.x, best.y, parent.depth + 1);
+      [0.82, 0.92, 1, 1.1].forEach(df => {
+        for (let off = -100; off <= 100; off += 5) {
+          const a = base + off * Math.PI / 180;
+          const c = octoClampCenter(wrap,
+            parent.x + Math.cos(a) * dist * df,
+            parent.y + Math.sin(a) * dist * df * 0.92, parent.depth + 1);
+          const clearance = octoClearance(wrap, data, c.x, c.y, parent.depth + 1, null);
+          const score = Math.min(clearance, 50) * 2 - Math.abs(off) * 0.35 -
+            Math.abs(df - 1) * 40 - octoUiPenalty(wrap, c.x, c.y, childR) * 1.5;
+          if (!best || score > best.score) best = { x: c.x, y: c.y, score };
+        }
+      });
+      return { x: best.x, y: best.y };
     }
     function addOctopusNode(wrap, parentId) {
       const data = octoDataOf(wrap);
@@ -6578,6 +6703,7 @@
         y: pos.y
       };
       data.nodes.push(node);
+      octoClearTrail(wrap);
       wrap.dataset.selectedNodeId = node.id;
       octoRender(wrap);
       selectOverlayElement(wrap);
@@ -6600,6 +6726,7 @@
       }
       const removeIds = new Set(octoSubtreeIds(data, node.id));
       data.nodes = data.nodes.filter(n => !removeIds.has(n.id));
+      octoClearTrail(wrap);
       wrap.dataset.selectedNodeId = node.parentId || 'root';
       octoRender(wrap);
       selectOverlayElement(wrap);
