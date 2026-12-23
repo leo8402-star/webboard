@@ -1559,6 +1559,10 @@
     .octo-node.octo-big.is-root .octo-eyes { top:42px; gap:44px; }
     .octo-node.octo-big.is-root .octo-eye { width:41px; height:30px; }
     .octo-node.octo-big.is-root .octo-node-text { margin-top:64px; }
+    /* final44: 기본 글씨 +4px 문어(gen2) 몸통 눈·글씨 위치 */
+    .octo-node.octo-big2.is-root .octo-eyes { top:46px; gap:48px; }
+    .octo-node.octo-big2.is-root .octo-eye { width:44px; height:32px; }
+    .octo-node.octo-big2.is-root .octo-node-text { margin-top:70px; }
     .overlay-card-controls button { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
   </style>
 </head>
@@ -2250,6 +2254,7 @@
             <div class="flex items-center justify-between gap-2"><span>문어 다리 / 가지 추가</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">노드 선택 후 +</kbd></div>
             <div class="flex items-center justify-between gap-2"><span>문어 노드 글씨 편집</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">더블클릭 / 선택 후 Enter·F2</kbd></div>
             <div class="flex items-center justify-between gap-2"><span>문어 노드 삭제 (가지 포함)</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">노드 선택 후 Delete</kbd></div>
+            <div class="flex items-center justify-between gap-2"><span>문어 글씨·원 크기</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">선택 바 A- / A+ (몸통=전체, 노드=개별)</kbd></div>
             <div class="flex items-center justify-between gap-2"><span>문어 노드·다리 색상</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">노드 선택 후 색상 스와치</kbd></div>
             <div class="flex items-center justify-between gap-2"><span>피쉬본 뼈대 추가</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">차트 선택 후 + 뼈대 추가</kbd></div>
             <div class="flex items-center justify-between gap-2"><span>피쉬본 글씨 편집</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">카드 더블클릭 / 선택 후 Enter·F2</kbd></div>
@@ -5968,18 +5973,77 @@
        data = { nextNodeId, nodes:[{id,parentId,depth,text,x,y}] }  (x,y = wrap 안 중심 좌표)
     --------------------------------------------------------- */
     /* final43: 새로 만드는 문어는 원·글씨를 키워 교실 TV 가독성을 높인다.
-       기존 문어(data.big 없음)는 저장된 배치와 겹치지 않게 종전 크기 유지. */
+       기존 문어(data.big 없음)는 저장된 배치와 겹치지 않게 종전 크기 유지.
+       final44: 새로 만드는 문어(data.big===2)는 기본 글씨를 다시 +4px
+       (몸통 32·다리 25·가지 22·그 아래 20px) 키우고 원도 균형 있게 넓힌다.
+       A-/A+ 조절은 data.fontDelta(문어 전체)·node.fontDelta(노드 개별)에
+       2px 단계로 저장돼 직렬화/히스토리/복제에 그대로 실린다. */
     function octoIsBig(wrap) {
       const d = wrap && wrap._octoData;
       return !!(d && d.big);
     }
-    function octoNodeDiameter(depth, wrap) {
-      if (octoIsBig(wrap)) return depth === 0 ? 232 : depth === 1 ? 140 : depth === 2 ? 112 : 96;
+    function octoGen(wrap) {
+      const d = wrap && wrap._octoData;
+      return d && d.big === 2 ? 2 : d && d.big ? 1 : 0;
+    }
+    function octoBaseDiameter(depth, wrap) {
+      const g = octoGen(wrap);
+      if (g === 2) return depth === 0 ? 248 : depth === 1 ? 152 : depth === 2 ? 122 : 104;
+      if (g === 1) return depth === 0 ? 232 : depth === 1 ? 140 : depth === 2 ? 112 : 96;
       return depth === 0 ? 196 : depth === 1 ? 112 : depth === 2 ? 90 : 78;
     }
-    function octoFontSize(depth, wrap) {
-      if (octoIsBig(wrap)) return depth === 0 ? 28 : depth === 1 ? 21 : depth === 2 ? 18 : 16;
+    function octoBaseFontSize(depth, wrap) {
+      const g = octoGen(wrap);
+      if (g === 2) return depth === 0 ? 32 : depth === 1 ? 25 : depth === 2 ? 22 : 20;
+      if (g === 1) return depth === 0 ? 28 : depth === 1 ? 21 : depth === 2 ? 18 : 16;
       return depth === 0 ? 24 : depth === 1 ? 17 : 14;
+    }
+    /* 글씨 범위: 다른 차트(11~32px)와 같은 하한·2px 단계, 몸통 기본이
+       32px라 상한만 44px로 넓혀 A+가 실제로 동작하게 한다. */
+    function octoFontSize(depth, wrap, node) {
+      const data = octoDataOf(wrap);
+      const whole = data && Number.isFinite(data.fontDelta) ? data.fontDelta : 0;
+      const own = node && Number.isFinite(node.fontDelta) ? node.fontDelta : 0;
+      return Math.max(11, Math.min(44, octoBaseFontSize(depth, wrap) + whole + own));
+    }
+    function octoNodeDiameter(depth, wrap, node) {
+      const base = octoBaseDiameter(depth, wrap);
+      const ratio = octoFontSize(depth, wrap, node) / octoBaseFontSize(depth, wrap);
+      /* 원은 글씨 비율의 제곱근만큼만 키워, 크게 키워도 이웃 노드와
+         겹침이 덜하고 글씨는 원 안에서 줄바꿈으로 들어간다. */
+      return Math.round(base * Math.sqrt(ratio));
+    }
+    /* final44: A-/A+ — 몸통 선택 시 문어 전체(글씨·원·노드 간격),
+       다리/가지 선택 시 그 노드만 2px 단계로 조절한다. */
+    function applyOctopusFontSize(wrap, delta) {
+      const data = octoDataOf(wrap);
+      const node = octoSelectedNode(wrap);
+      if (!data || !node) return;
+      if (node.depth === 0) {
+        const cur = Number.isFinite(data.fontDelta) ? data.fontDelta : 0;
+        const rootBase = octoBaseFontSize(0, wrap);
+        const next = Math.max(11 - rootBase, Math.min(44 - rootBase, cur + delta));
+        if (next === cur) return;
+        /* 원이 커지는 비율만큼 노드 간격도 넓혀 겹침을 막는다 */
+        const f = Math.sqrt((rootBase + next) / (rootBase + cur));
+        (data.nodes || []).forEach(n => {
+          if (n.id === node.id) return;
+          n.x = node.x + (n.x - node.x) * f;
+          n.y = node.y + (n.y - node.y) * f;
+        });
+        data.fontDelta = next;
+      } else {
+        const cur = Number.isFinite(node.fontDelta) ? node.fontDelta : 0;
+        const whole = Number.isFinite(data.fontDelta) ? data.fontDelta : 0;
+        const base = octoBaseFontSize(node.depth, wrap) + whole;
+        const next = Math.max(11 - base, Math.min(44 - base, cur + delta));
+        if (next === cur) return;
+        node.fontDelta = next;
+      }
+      octoRender(wrap);
+      if (state.selectedOverlayId !== wrap.dataset.overlayId) selectOverlayElement(wrap);
+      octoSelectNode(wrap, node.id);
+      pushHistory();
     }
     /* final7: 노드·다리별 색상. node.color(hex)에 저장되며 직렬화/히스토리/복제에 그대로 실린다. */
     const OCTO_DEFAULT_COLOR = '#38bdf8';
@@ -6168,9 +6232,9 @@
       wrap.querySelectorAll(':scope > .octo-node').forEach(el => el.remove());
       octoRenderLegs(wrap);
       (data.nodes || []).forEach(node => {
-        const d = octoNodeDiameter(node.depth, wrap);
+        const d = octoNodeDiameter(node.depth, wrap, node);
         const el = document.createElement('div');
-        el.className = 'octo-node depth-' + Math.min(node.depth, 3) + (node.depth === 0 ? ' is-root' : '') + (octoIsBig(wrap) ? ' octo-big' : '');
+        el.className = 'octo-node depth-' + Math.min(node.depth, 3) + (node.depth === 0 ? ' is-root' : '') + (octoIsBig(wrap) ? ' octo-big' : '') + (octoGen(wrap) === 2 ? ' octo-big2' : '');
         el.dataset.nodeId = node.id;
         el.style.left = node.x + 'px';
         el.style.top = node.y + 'px';
@@ -6200,7 +6264,7 @@
         textEl.className = 'octo-node-text';
         textEl.contentEditable = 'false';
         textEl.dataset.placeholder = node.depth === 0 ? '중심 주제' : '새 항목';
-        textEl.style.fontSize = octoFontSize(node.depth, wrap) + 'px';
+        textEl.style.fontSize = octoFontSize(node.depth, wrap, node) + 'px';
         textEl.textContent = node.text || '';
         clip.appendChild(textEl);
         const addHandle = document.createElement('button');
@@ -6348,7 +6412,7 @@
       const sh = stageContainer.clientHeight || window.innerHeight;
       const wrapLeft = parseFloat(wrap.style.left) || 0;
       const wrapTop = parseFloat(wrap.style.top) || 0;
-      const r = octoNodeDiameter(depth, wrap) / 2;
+      const r = octoNodeDiameter(depth, wrap, null) / 2;
       return {
         x: Math.round(Math.max(r + 4 - wrapLeft, Math.min(x, sw - r - 4 - wrapLeft))),
         y: Math.round(Math.max(r + 4 - wrapTop, Math.min(y, sh - r - 76 - wrapTop)))
@@ -6399,7 +6463,7 @@
           minDist = Math.min(minDist, Math.hypot(n.x - x, n.y - y));
         });
         /* final43: 큰 원이 화면·헤더 쪽으로 붙지 않게 가장자리 후보에 벌점 */
-        const childR = octoNodeDiameter(parent.depth + 1, wrap) / 2;
+        const childR = octoNodeDiameter(parent.depth + 1, wrap, null) / 2;
         const edgePenalty = Math.max(0, childR + 8 - x) + Math.max(0, x - (wrapW - childR - 8)) +
           Math.max(0, childR + 44 - y) + Math.max(0, y - (wrapH - childR - 8));
         const score = minDist - Math.abs(off) * 0.55 - edgePenalty * 2.2;
@@ -6461,7 +6525,7 @@
       const id = opts.id || ('ov_' + state.nextOverlayId++);
       const data = opts.data
         ? JSON.parse(JSON.stringify(opts.data))
-        : { nextNodeId: 1, big: true, nodes: [{ id: 'root', parentId: null, depth: 0, text: '', x: Math.round(w / 2), y: Math.round(h / 2) }] };
+        : { nextNodeId: 1, big: 2, nodes: [{ id: 'root', parentId: null, depth: 0, text: '', x: Math.round(w / 2), y: Math.round(h / 2) }] };
       if (!data.nodes || !data.nodes.some(n => n.id === 'root')) {
         data.nodes = [{ id: 'root', parentId: null, depth: 0, text: '', x: Math.round(w / 2), y: Math.round(h / 2) }];
       }
@@ -6499,6 +6563,20 @@
         addOctopusNode(wrap, sel ? sel.id : 'root');
       };
       controls.appendChild(addBtn);
+      const minusBtn = document.createElement('button');
+      minusBtn.type = 'button';
+      minusBtn.className = 'octo-font-minus px-2 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 text-[10px] font-bold text-zinc-100 transition';
+      minusBtn.textContent = 'A-';
+      minusBtn.title = '글씨·원 작게 (몸통 선택 시 문어 전체, 노드 선택 시 그 노드만)';
+      minusBtn.onclick = e => { e.stopPropagation(); applyOctopusFontSize(wrap, -2); };
+      controls.appendChild(minusBtn);
+      const plusBtn = document.createElement('button');
+      plusBtn.type = 'button';
+      plusBtn.className = 'octo-font-plus px-2 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 text-[10px] font-bold text-zinc-100 transition';
+      plusBtn.textContent = 'A+';
+      plusBtn.title = '글씨·원 크게 (몸통 선택 시 문어 전체, 노드 선택 시 그 노드만)';
+      plusBtn.onclick = e => { e.stopPropagation(); applyOctopusFontSize(wrap, 2); };
+      controls.appendChild(plusBtn);
       const delBtn = document.createElement('button');
       delBtn.type = 'button';
       delBtn.className = 'octo-del-btn px-2 py-0.5 rounded bg-zinc-800 hover:bg-rose-600 text-[10px] font-bold text-rose-300 hover:text-white transition';
@@ -6554,7 +6632,7 @@
         ctx.stroke(new Path2D(leg.line));
       });
       (data.nodes || []).forEach(node => {
-        const d = octoNodeDiameter(node.depth, wrap);
+        const d = octoNodeDiameter(node.depth, wrap, node);
         const cx = ox + node.x * sx;
         const cy = oy + node.y * sy;
         const r = d / 2 * sx;
@@ -6571,11 +6649,12 @@
         ctx.stroke();
         if (node.depth === 0) {
           const bigEyes = octoIsBig(wrap);
+          const gen2Eyes = octoGen(wrap) === 2;
           [-1, 1].forEach(side => {
-            const ex = cx + side * (bigEyes ? 41 : 34) * sx;
-            const ey = cy - r + (bigEyes ? 37 : 30) * sy;
+            const ex = cx + side * (gen2Eyes ? 44 : bigEyes ? 41 : 34) * sx;
+            const ey = cy - r + (gen2Eyes ? 40 : bigEyes ? 37 : 30) * sy;
             ctx.beginPath();
-            ctx.ellipse(ex, ey, (bigEyes ? 18 : 15) * sx, (bigEyes ? 13 : 11) * sy, 0, 0, Math.PI * 2);
+            ctx.ellipse(ex, ey, (gen2Eyes ? 19 : bigEyes ? 18 : 15) * sx, (gen2Eyes ? 14 : bigEyes ? 13 : 11) * sy, 0, 0, Math.PI * 2);
             ctx.fillStyle = '#f59e0b';
             ctx.fill();
             ctx.beginPath();
@@ -6586,7 +6665,7 @@
         }
         const txt = (node.text || '').trim();
         if (txt) {
-          const fs = octoFontSize(node.depth, wrap) * sy;
+          const fs = octoFontSize(node.depth, wrap, node) * sy;
           ctx.font = '800 ' + fs + 'px Inter, sans-serif';
           ctx.fillStyle = '#ffffff';
           ctx.textAlign = 'center';
@@ -6601,7 +6680,7 @@
             const last = lines[maxLines - 1];
             if (last.length > 1) lines[maxLines - 1] = last.slice(0, -1) + '…';
           }
-          const startY = cy + (node.depth === 0 ? (octoIsBig(wrap) ? 30 : 24) * sy : 0) - ((lines.length - 1) * lineH) / 2;
+          const startY = cy + (node.depth === 0 ? (octoGen(wrap) === 2 ? 33 : octoIsBig(wrap) ? 30 : 24) * sy : 0) - ((lines.length - 1) * lineH) / 2;
           ctx.save();
           ctx.beginPath();
           ctx.arc(cx, cy, r, 0, Math.PI * 2);
