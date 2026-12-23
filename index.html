@@ -1553,6 +1553,14 @@
       bottom:auto;
     }
   </style>
+
+  <style>
+    /* ===== final43: 큰 문어 몸통 눈·글씨 위치, A-/A+ 길게 누르기 ===== */
+    .octo-node.octo-big.is-root .octo-eyes { top:42px; gap:44px; }
+    .octo-node.octo-big.is-root .octo-eye { width:41px; height:30px; }
+    .octo-node.octo-big.is-root .octo-node-text { margin-top:64px; }
+    .overlay-card-controls button { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+  </style>
 </head>
 <body data-bg-mode="webcam">
 <!-- Concept 2: 상단 바 없음, 좌상단 제목 + 우상단 플로팅 클러스터 -->
@@ -3806,6 +3814,57 @@
       }
     }
 
+    /* final42: 개체·위젯이 화면 밖으로 밀려나 되찾을 수 없게 되는 것 방지.
+       개체는 화면에 들어가는 크기면 전부 안에, 화면보다 크면 중심이 안에 머문다.
+       타이머·추첨기는 상단 헤더(녹화 버튼)와 하단 독을 덮지 않는 범위만 움직인다. */
+    function clampOverlayPos(el, left, top) {
+      const sw = stageContainer.clientWidth || window.innerWidth;
+      const sh = stageContainer.clientHeight || window.innerHeight;
+      const w = el.offsetWidth || parseFloat(el.style.width) || 0;
+      const h = el.offsetHeight || parseFloat(el.style.height) || 0;
+      const minL = w <= sw ? 0 : 48 - w / 2;
+      const maxL = w <= sw ? sw - w : sw - 48 - w / 2;
+      const minT = h <= sh ? 0 : 48 - h / 2;
+      const maxT = h <= sh ? sh - h : sh - 48 - h / 2;
+      return {
+        left: Math.round(Math.max(minL, Math.min(maxL, left))),
+        top: Math.round(Math.max(minT, Math.min(maxT, top)))
+      };
+    }
+    function clampWidgetPos(el, left, top) {
+      const sw = stageContainer.clientWidth || window.innerWidth;
+      const sh = stageContainer.clientHeight || window.innerHeight;
+      const w = el.offsetWidth || 0;
+      const h = el.offsetHeight || 0;
+      const dock = document.getElementById('bottom-dock');
+      const dockTop = dock ? dock.getBoundingClientRect().top : sh;
+      const maxT = Math.max(0, Math.min(sh - h, dockTop - h - 8));
+      const minT = Math.min(64, maxT);
+      return {
+        left: Math.round(Math.max(0, Math.min(Math.max(0, sw - w), left))),
+        top: Math.round(Math.max(minT, Math.min(maxT, top)))
+      };
+    }
+    function clampAllStageItems() {
+      overlayLayer.querySelectorAll('.overlay-item').forEach(el => {
+        const p = clampOverlayPos(el, parseFloat(el.style.left) || 0, parseFloat(el.style.top) || 0);
+        el.style.left = p.left + 'px';
+        el.style.top = p.top + 'px';
+        updateOverlayControlPosition(el);
+      });
+      if (iframeLayer) iframeLayer.querySelectorAll('.iframe-card').forEach(el => {
+        const p = clampOverlayPos(el, parseFloat(el.style.left) || 0, parseFloat(el.style.top) || 0);
+        el.style.left = p.left + 'px';
+        el.style.top = p.top + 'px';
+      });
+      widgetLayer.querySelectorAll('.lesson-widget').forEach(el => {
+        const p = clampWidgetPos(el, parseFloat(el.style.left) || 0, parseFloat(el.style.top) || 0);
+        el.style.left = p.left + 'px';
+        el.style.top = p.top + 'px';
+      });
+      if (typeof updateConnectors === 'function') updateConnectors(true);
+    }
+
     function clearOverlaySelection(blurTarget = true) {
       overlayLayer.querySelectorAll('.overlay-item.selected').forEach(el => {
         el.classList.remove('selected');
@@ -4517,12 +4576,12 @@
           }
           let nextLeft = origLeft + dx;
           let nextTop = origTop + dy;
-          if (opts.clampToStage) {
-            const maxL = Math.max(0, stageContainer.clientWidth - el.offsetWidth);
-            const maxT = Math.max(0, stageContainer.clientHeight - el.offsetHeight);
-            nextLeft = Math.max(0, Math.min(maxL, nextLeft));
-            nextTop = Math.max(0, Math.min(maxT, nextTop));
-          }
+          /* final42: 위젯은 헤더·독을 덮지 않게, 개체는 화면 밖으로 나가지 않게 */
+          const clampedPos = opts.clampToStage
+            ? clampWidgetPos(el, nextLeft, nextTop)
+            : clampOverlayPos(el, nextLeft, nextTop);
+          nextLeft = clampedPos.left;
+          nextTop = clampedPos.top;
           pendingLeft = Math.round(nextLeft);
           pendingTop = Math.round(nextTop);
           if (!rafId) {
@@ -4610,6 +4669,17 @@
             if (el.dataset.lockAspect === 'true') {
               nextH = Math.max(minH, nextW / ratio);
               nextW = Math.max(minW, nextH * ratio);
+            }
+            /* final42: 오른쪽·아래 끝이 화면을 넘지 않게 해 핸들을 다시 잡을 수 있게 */
+            const stageW = stageContainer.clientWidth || window.innerWidth;
+            const stageH = stageContainer.clientHeight || window.innerHeight;
+            const maxW = Math.max(minW, stageW - (parseFloat(el.style.left) || 0));
+            const maxH = Math.max(minH, stageH - (parseFloat(el.style.top) || 0));
+            if (nextW > maxW) nextW = maxW;
+            if (nextH > maxH) nextH = maxH;
+            if (el.dataset.lockAspect === 'true') {
+              nextH = Math.max(minH, Math.min(maxH, nextW / ratio));
+              nextW = Math.max(minW, Math.min(maxW, nextH * ratio));
             }
             pendingW = Math.round(nextW);
             pendingH = Math.round(nextH);
@@ -5897,8 +5967,19 @@
        몸통/노드는 하나의 overlay-item(kind:'octopus') 안에 들어간다.
        data = { nextNodeId, nodes:[{id,parentId,depth,text,x,y}] }  (x,y = wrap 안 중심 좌표)
     --------------------------------------------------------- */
-    function octoNodeDiameter(depth) {
+    /* final43: 새로 만드는 문어는 원·글씨를 키워 교실 TV 가독성을 높인다.
+       기존 문어(data.big 없음)는 저장된 배치와 겹치지 않게 종전 크기 유지. */
+    function octoIsBig(wrap) {
+      const d = wrap && wrap._octoData;
+      return !!(d && d.big);
+    }
+    function octoNodeDiameter(depth, wrap) {
+      if (octoIsBig(wrap)) return depth === 0 ? 232 : depth === 1 ? 140 : depth === 2 ? 112 : 96;
       return depth === 0 ? 196 : depth === 1 ? 112 : depth === 2 ? 90 : 78;
+    }
+    function octoFontSize(depth, wrap) {
+      if (octoIsBig(wrap)) return depth === 0 ? 28 : depth === 1 ? 21 : depth === 2 ? 18 : 16;
+      return depth === 0 ? 24 : depth === 1 ? 17 : 14;
     }
     /* final7: 노드·다리별 색상. node.color(hex)에 저장되며 직렬화/히스토리/복제에 그대로 실린다. */
     const OCTO_DEFAULT_COLOR = '#38bdf8';
@@ -6087,9 +6168,9 @@
       wrap.querySelectorAll(':scope > .octo-node').forEach(el => el.remove());
       octoRenderLegs(wrap);
       (data.nodes || []).forEach(node => {
-        const d = octoNodeDiameter(node.depth);
+        const d = octoNodeDiameter(node.depth, wrap);
         const el = document.createElement('div');
-        el.className = 'octo-node depth-' + Math.min(node.depth, 3) + (node.depth === 0 ? ' is-root' : '');
+        el.className = 'octo-node depth-' + Math.min(node.depth, 3) + (node.depth === 0 ? ' is-root' : '') + (octoIsBig(wrap) ? ' octo-big' : '');
         el.dataset.nodeId = node.id;
         el.style.left = node.x + 'px';
         el.style.top = node.y + 'px';
@@ -6119,7 +6200,7 @@
         textEl.className = 'octo-node-text';
         textEl.contentEditable = 'false';
         textEl.dataset.placeholder = node.depth === 0 ? '중심 주제' : '새 항목';
-        textEl.style.fontSize = (node.depth === 0 ? 24 : node.depth === 1 ? 17 : 14) + 'px';
+        textEl.style.fontSize = octoFontSize(node.depth, wrap) + 'px';
         textEl.textContent = node.text || '';
         clip.appendChild(textEl);
         const addHandle = document.createElement('button');
@@ -6217,8 +6298,9 @@
             dx *= eff;
             dy *= eff;
             if (node.depth === 0) {
-              wrap.style.left = Math.round(wrapLeft + dx) + 'px';
-              wrap.style.top = Math.round(wrapTop + dy) + 'px';
+              const cp42 = clampOverlayPos(wrap, wrapLeft + dx, wrapTop + dy);
+              wrap.style.left = cp42.left + 'px';
+              wrap.style.top = cp42.top + 'px';
               updateOverlayControlPosition(wrap);
               updateConnectors(true);
             } else {
@@ -6266,7 +6348,7 @@
       const sh = stageContainer.clientHeight || window.innerHeight;
       const wrapLeft = parseFloat(wrap.style.left) || 0;
       const wrapTop = parseFloat(wrap.style.top) || 0;
-      const r = octoNodeDiameter(depth) / 2;
+      const r = octoNodeDiameter(depth, wrap) / 2;
       return {
         x: Math.round(Math.max(r + 4 - wrapLeft, Math.min(x, sw - r - 4 - wrapLeft))),
         y: Math.round(Math.max(r + 4 - wrapTop, Math.min(y, sh - r - 76 - wrapTop)))
@@ -6305,7 +6387,7 @@
       const root = octoNodeById(data, 'root');
       const grand = parent.parentId ? octoNodeById(data, parent.parentId) : root;
       const base = Math.atan2(parent.y - (grand ? grand.y : parent.y), parent.x - (grand ? grand.x : parent.x));
-      const dist = parent.depth === 1 ? 168 : 142;
+      const dist = octoIsBig(wrap) ? (parent.depth === 1 ? 198 : 170) : (parent.depth === 1 ? 168 : 142);
       let best = null;
       for (let off = -80; off <= 80; off += 5) {
         const a = base + off * Math.PI / 180;
@@ -6316,7 +6398,11 @@
           if (n.id === parent.id) return;
           minDist = Math.min(minDist, Math.hypot(n.x - x, n.y - y));
         });
-        const score = minDist - Math.abs(off) * 0.55;
+        /* final43: 큰 원이 화면·헤더 쪽으로 붙지 않게 가장자리 후보에 벌점 */
+        const childR = octoNodeDiameter(parent.depth + 1, wrap) / 2;
+        const edgePenalty = Math.max(0, childR + 8 - x) + Math.max(0, x - (wrapW - childR - 8)) +
+          Math.max(0, childR + 44 - y) + Math.max(0, y - (wrapH - childR - 8));
+        const score = minDist - Math.abs(off) * 0.55 - edgePenalty * 2.2;
         if (!best || score > best.score) best = { x, y, score };
       }
       return octoClampCenter(wrap, best.x, best.y, parent.depth + 1);
@@ -6367,14 +6453,15 @@
     function createOctopusOverlay(opts = {}) {
       const sw = stageContainer.clientWidth || window.innerWidth;
       const sh = stageContainer.clientHeight || window.innerHeight;
-      const w = Math.round(opts.width || Math.min(840, Math.max(520, sw - 48)));
-      const h = Math.round(opts.height || Math.min(620, Math.max(430, sh - 104)));
+      /* final43: 큰 원이 들어가게 기본 영역도 다른 대형 차트처럼 넓힌다 */
+      const w = Math.round(opts.width || Math.min(1040, Math.max(560, sw - 48)));
+      const h = Math.round(opts.height || Math.min(656, Math.max(440, sh - 112)));
       const left = Math.round(opts.left ?? Math.max(8, (sw - w) / 2));
-      const top = Math.round(opts.top ?? Math.max(34, (sh - h - 58) / 2));
+      const top = Math.round(opts.top ?? (opts.height ? Math.max(34, (sh - h - 58) / 2) : 48));
       const id = opts.id || ('ov_' + state.nextOverlayId++);
       const data = opts.data
         ? JSON.parse(JSON.stringify(opts.data))
-        : { nextNodeId: 1, nodes: [{ id: 'root', parentId: null, depth: 0, text: '', x: Math.round(w / 2), y: Math.round(h / 2) }] };
+        : { nextNodeId: 1, big: true, nodes: [{ id: 'root', parentId: null, depth: 0, text: '', x: Math.round(w / 2), y: Math.round(h / 2) }] };
       if (!data.nodes || !data.nodes.some(n => n.id === 'root')) {
         data.nodes = [{ id: 'root', parentId: null, depth: 0, text: '', x: Math.round(w / 2), y: Math.round(h / 2) }];
       }
@@ -6467,7 +6554,7 @@
         ctx.stroke(new Path2D(leg.line));
       });
       (data.nodes || []).forEach(node => {
-        const d = octoNodeDiameter(node.depth);
+        const d = octoNodeDiameter(node.depth, wrap);
         const cx = ox + node.x * sx;
         const cy = oy + node.y * sy;
         const r = d / 2 * sx;
@@ -6483,11 +6570,12 @@
         ctx.lineWidth = 3 * sx;
         ctx.stroke();
         if (node.depth === 0) {
+          const bigEyes = octoIsBig(wrap);
           [-1, 1].forEach(side => {
-            const ex = cx + side * 34 * sx;
-            const ey = cy - r + 30 * sy;
+            const ex = cx + side * (bigEyes ? 41 : 34) * sx;
+            const ey = cy - r + (bigEyes ? 37 : 30) * sy;
             ctx.beginPath();
-            ctx.ellipse(ex, ey, 15 * sx, 11 * sy, 0, 0, Math.PI * 2);
+            ctx.ellipse(ex, ey, (bigEyes ? 18 : 15) * sx, (bigEyes ? 13 : 11) * sy, 0, 0, Math.PI * 2);
             ctx.fillStyle = '#f59e0b';
             ctx.fill();
             ctx.beginPath();
@@ -6498,7 +6586,7 @@
         }
         const txt = (node.text || '').trim();
         if (txt) {
-          const fs = (node.depth === 0 ? 24 : node.depth === 1 ? 17 : 14) * sy;
+          const fs = octoFontSize(node.depth, wrap) * sy;
           ctx.font = '800 ' + fs + 'px Inter, sans-serif';
           ctx.fillStyle = '#ffffff';
           ctx.textAlign = 'center';
@@ -6513,7 +6601,7 @@
             const last = lines[maxLines - 1];
             if (last.length > 1) lines[maxLines - 1] = last.slice(0, -1) + '…';
           }
-          const startY = cy + (node.depth === 0 ? 24 * sy : 0) - ((lines.length - 1) * lineH) / 2;
+          const startY = cy + (node.depth === 0 ? (octoIsBig(wrap) ? 30 : 24) * sy : 0) - ((lines.length - 1) * lineH) / 2;
           ctx.save();
           ctx.beginPath();
           ctx.arc(cx, cy, r, 0, Math.PI * 2);
@@ -6860,8 +6948,9 @@
           if (dist < 8) return;
           moved = true;
           const eff = (dist - 8) / dist;
-          wrap.style.left = Math.round(wrapLeft + dx * eff) + 'px';
-          wrap.style.top = Math.round(wrapTop + dy * eff) + 'px';
+          const cp42 = clampOverlayPos(wrap, wrapLeft + dx * eff, wrapTop + dy * eff);
+          wrap.style.left = cp42.left + 'px';
+          wrap.style.top = cp42.top + 'px';
           updateOverlayControlPosition(wrap);
           updateConnectors(true);
         };
@@ -6915,8 +7004,9 @@
         onEdit: () => fishStartEdit(wrap, '', 'problem'),
         onDrag: (dx, dy) => {
           if (!headOrig) headOrig = { left: headStartLeft(), top: headStartTop() };
-          wrap.style.left = Math.round(headOrig.left + dx) + 'px';
-          wrap.style.top = Math.round(headOrig.top + dy) + 'px';
+          const cp42 = clampOverlayPos(wrap, headOrig.left + dx, headOrig.top + dy);
+          wrap.style.left = cp42.left + 'px';
+          wrap.style.top = cp42.top + 'px';
           updateOverlayControlPosition(wrap);
           updateConnectors(true);
         },
@@ -7507,8 +7597,9 @@
           if (dist < 8) return;
           moved = true;
           const eff = (dist - 8) / dist;
-          wrap.style.left = Math.round(wrapLeft + dx * eff) + 'px';
-          wrap.style.top = Math.round(wrapTop + dy * eff) + 'px';
+          const cp42 = clampOverlayPos(wrap, wrapLeft + dx * eff, wrapTop + dy * eff);
+          wrap.style.left = cp42.left + 'px';
+          wrap.style.top = cp42.top + 'px';
           updateOverlayControlPosition(wrap);
           updateConnectors(true);
         };
@@ -8228,8 +8319,9 @@
             ? { left: parseFloat(wrap.style.left) || 0, top: parseFloat(wrap.style.top) || 0 }
             : { dx: part.dx || 0, dy: part.dy || 0 };
           if (whole) {
-            wrap.style.left = Math.round(orig.left + dx) + 'px';
-            wrap.style.top = Math.round(orig.top + dy) + 'px';
+            const cp42 = clampOverlayPos(wrap, orig.left + dx, orig.top + dy);
+            wrap.style.left = cp42.left + 'px';
+            wrap.style.top = cp42.top + 'px';
             updateOverlayControlPosition(wrap);
             updateConnectors(true);
           } else {
@@ -8268,8 +8360,9 @@
           if (dist < 8) return;
           moved = true;
           const eff = (dist - 8) / dist;
-          wrap.style.left = Math.round(wrapLeft + dx * eff) + 'px';
-          wrap.style.top = Math.round(wrapTop + dy * eff) + 'px';
+          const cp42 = clampOverlayPos(wrap, wrapLeft + dx * eff, wrapTop + dy * eff);
+          wrap.style.left = cp42.left + 'px';
+          wrap.style.top = cp42.top + 'px';
           updateOverlayControlPosition(wrap);
           updateConnectors(true);
         };
@@ -12952,6 +13045,9 @@
       });
       document.addEventListener('click', () => closeAllPopovers());
       /* final33: 창 크기가 바뀌면 열린 팝오버를 화면 안으로 다시 맞춘다 */
+      /* final42: 창이 줄거나 작은 화면에서 열어도 개체·위젯이 화면 밖에 남지 않게 */
+      window.addEventListener('resize', () => { clampAllStageItems(); });
+      window.addEventListener('load', () => { clampAllStageItems(); });
       window.addEventListener('resize', () => {
         document.querySelectorAll('.dock-popover:not(.hidden)').forEach(p => {
           const pw = p.offsetWidth, ph = p.offsetHeight;
@@ -14467,6 +14563,135 @@ var qrcodegen;
       showToast('QR PNG를 다운로드했어요.', 1800);
     }, 'image/png');
   });
+})();
+</script>
+
+<script>
+/* ===== final43: 글씨 크기 A-/A+ 연타 고정 + 길게 누르면 연속 조절 =====
+   텍스트 개체는 글씨가 커지면 상자 폭이 늘어 중앙 정렬된 선택 바가
+   오른쪽으로 밀려, 같은 자리에서 연이어 누를 수 없었다.
+   A-/A+를 누른 순간의 버튼 중심을 기억해, 조절 뒤에도 선택 바를
+   그 자리에 되돌려 놓는다. 개체를 끌거나 다른 곳을 누르면 풀린다. */
+(function () {
+  var pin = null; /* {el, ctrl, btn, cx, cy} */
+  var holdTimer = null, holdInterval = null, holdBtn = null, holdRepeated = false;
+
+  function fontBtnOf(target) {
+    if (!target || !target.closest) return null;
+    var btn = target.closest('.overlay-card-controls button');
+    if (!btn) return null;
+    var t = (btn.textContent || '').trim();
+    return (t === 'A-' || t === 'A+') ? btn : null;
+  }
+  function clearPin(restore) {
+    if (!pin) return;
+    var el = pin.el, ctrl = pin.ctrl;
+    pin = null;
+    if (restore && ctrl && ctrl.isConnected) {
+      ctrl.style.left = ''; ctrl.style.right = '';
+      ctrl.style.top = ''; ctrl.style.bottom = '';
+      ctrl.style.transform = '';
+      if (el && el.isConnected && typeof window.updateOverlayControlPosition === 'function') {
+        window.updateOverlayControlPosition(el);
+      }
+    }
+  }
+  function applyPin() {
+    if (!pin) return;
+    var el = pin.el, ctrl = pin.ctrl, btn = pin.btn;
+    if (!el.isConnected || !ctrl.isConnected || !btn.isConnected) { pin = null; return; }
+    if (!el.classList.contains('selected')) { clearPin(true); return; }
+    var br = btn.getBoundingClientRect();
+    if (!br.width) return;
+    var dx = pin.cx - (br.left + br.width / 2);
+    var dy = pin.cy - (br.top + br.height / 2);
+    if (Math.abs(dx) < 0.6 && Math.abs(dy) < 0.6) return;
+    /* 현재 바 위치를 개체 기준 px로 바꿔 dx,dy만큼 옮긴다 */
+    var er = el.getBoundingClientRect();
+    var cr = ctrl.getBoundingClientRect();
+    /* absolute 기준은 테두리 안쪽(padding box)이라 테두리 두께를 뺀다 */
+    ctrl.style.left = (cr.left - er.left - el.clientLeft + dx).toFixed(1) + 'px';
+    ctrl.style.top = (cr.top - er.top - el.clientTop + dy).toFixed(1) + 'px';
+    ctrl.style.right = 'auto';
+    ctrl.style.bottom = 'auto';
+    ctrl.style.transform = 'none';
+    ctrl.classList.remove('controls-bottom', 'controls-inside');
+  }
+  function stopHold() {
+    if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+    if (holdInterval) { clearInterval(holdInterval); holdInterval = null; }
+    holdBtn = null;
+  }
+
+  document.addEventListener('pointerdown', function (e) {
+    var btn = fontBtnOf(e.target);
+    if (!btn) { stopHold(); clearPin(true); return; }
+    var ctrl = btn.closest('.overlay-card-controls');
+    var el = btn.closest('.overlay-item');
+    if (!ctrl || !el) return;
+    var r = btn.getBoundingClientRect();
+    /* 같은 버튼 연타면 처음 잡은 자리를 유지한다 */
+    if (!pin || pin.btn !== btn) {
+      pin = { el: el, ctrl: ctrl, btn: btn, cx: r.left + r.width / 2, cy: r.top + r.height / 2 };
+    }
+    stopHold();
+    holdBtn = btn;
+    holdRepeated = false;
+    holdTimer = setTimeout(function () {
+      holdTimer = null;
+      holdInterval = setInterval(function () {
+        if (!holdBtn || !holdBtn.isConnected) { stopHold(); return; }
+        holdRepeated = true;
+        holdBtn.click();
+        applyPin();
+      }, 90);
+    }, 450);
+  }, true);
+
+  ['pointerup', 'pointercancel'].forEach(function (type) {
+    document.addEventListener(type, function () {
+      var repeated = holdRepeated;
+      stopHold();
+      if (repeated) {
+        /* 길게 눌러 이미 조절했으면 뗄 때 오는 클릭 한 번은 버린다 */
+        var swallow = function (ev) {
+          document.removeEventListener('click', swallow, true);
+          ev.stopPropagation();
+          ev.preventDefault();
+        };
+        document.addEventListener('click', swallow, true);
+        setTimeout(function () { document.removeEventListener('click', swallow, true); }, 350);
+      }
+      holdRepeated = false;
+    }, true);
+  });
+
+  /* 클릭 핸들러(글씨 조절)가 끝난 직후, 그리기 전에 바를 제자리로 */
+  document.addEventListener('click', function (e) {
+    if (!pin) return;
+    if (fontBtnOf(e.target) === pin.btn) {
+      queueMicrotask(applyPin);
+      requestAnimationFrame(applyPin);
+    }
+  }, true);
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' || e.key === 'Delete' || e.key === 'Backspace') { stopHold(); clearPin(true); }
+  }, true);
+  window.addEventListener('resize', function () { stopHold(); clearPin(true); });
+
+  /* A-/A+ 툴팁에 길게 누르기 안내 추가 (기존·신규 개체 모두) */
+  function decorateTitles(root) {
+    root.querySelectorAll('.overlay-card-controls button').forEach(function (b) {
+      var t = (b.textContent || '').trim();
+      if ((t === 'A-' || t === 'A+') && b.title && b.title.indexOf('길게') < 0) {
+        b.title += ' (연이어 클릭 · 길게 누르면 연속 조절)';
+      }
+    });
+  }
+  new MutationObserver(function () { decorateTitles(document); })
+    .observe(document.body, { childList: true, subtree: true });
+  decorateTitles(document);
 })();
 </script>
 </body></html>
