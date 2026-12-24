@@ -1367,7 +1367,12 @@
     .qrboard-head-text { flex:1; min-width:0; }
     .qrboard-name { font-size:23px; font-weight:900; line-height:1.25; letter-spacing:-.02em;
       outline:none; word-break:keep-all; overflow-wrap:anywhere; }
-    .qrboard-name[contenteditable="true"] { outline:2px dashed rgba(2,132,199,.7); outline-offset:3px; border-radius:6px; cursor:text; }
+    /* final51(감사): 아주 긴 구역명이 머리 높이를 키워 카드 영역과 선택 바를
+       화면 밖으로 밀어내지 않게 표시를 2줄로 제한한다(편집 중에는 스크롤). */
+    .qrboard-name:not([contenteditable="true"]) { display:-webkit-box; -webkit-line-clamp:2;
+      -webkit-box-orient:vertical; overflow:hidden; }
+    .qrboard-name[contenteditable="true"] { outline:2px dashed rgba(2,132,199,.7); outline-offset:3px; border-radius:6px; cursor:text;
+      max-height:116px; overflow-y:auto; }
     .qrboard-sub { margin-top:4px; font-size:15px; font-weight:700; color:#64748b; line-height:1.35; }
     .qrboard-status { margin-top:6px; font-size:12.5px; font-weight:800; color:#0284c7; min-height:16px; }
     .qrboard-status.warn { color:#b45309; }
@@ -1414,7 +1419,7 @@
     .qrb-card-name { font-weight:900; line-height:1.3; padding-right:36px;
       overflow-wrap:anywhere; word-break:break-word; }
     .qrb-card-msg { margin-top:4px; line-height:1.45; white-space:pre-wrap;
-      overflow-wrap:anywhere; word-break:break-word; }
+      overflow-wrap:anywhere; word-break:break-word; tab-size:1; }
     /* 4·5열은 카드가 좁아 패딩·삭제 버튼을 줄여 글씨 공간을 확보한다 */
     .qrboard-cards.cols-4 .qrb-card, .qrboard-cards.cols-5 .qrb-card { padding:9px 10px; border-radius:12px; }
     .qrboard-cards.cols-4 .qrb-card-name, .qrboard-cards.cols-5 .qrb-card-name { padding-right:24px; }
@@ -2284,7 +2289,7 @@
           <li><b>학생 제출:</b> 학생이 구역 QR을 찍어 이름·메시지·이미지를 제출하면 몇 초 안에 카드가 붙어요.</li>
           <li><b>카드 삭제:</b> 카드 오른쪽 위 ×를 눌러요.</li>
           <li><b>구역 비우기 / 닫기:</b> 구역을 선택하면 위에 뜨는 선택 바에서 해요. 닫기는 실행취소로 되돌릴 수 있어요.</li>
-          <li><b>카드 열 수:</b> 선택 바의 <b>1열</b> 버튼을 누를 때마다 1→2→3→4→5→1열로 바뀌어요. 구역마다 따로 정할 수 있고, 구역을 넓히면 카드도 그만큼 넓어져요. 4·5열은 카드가 좁아지니 글씨는 작게 두는 게 좋아요.</li>
+          <li><b>카드 열 수:</b> 선택 바의 <b>1열</b> 버튼을 누를 때마다 1→2→3→4→5→1열로 바뀌어요. 구역마다 따로 정할 수 있고, 구역을 넓히면 카드도 그만큼 넓어져요. 4·5열은 카드가 좁아지니 글씨는 작게 두는 게 좋아요. 카드 폭보다 글씨가 크면 넘치지 않게 표시 크기만 자동으로 줄고, 구역을 넓히면 원래 크기로 돌아와요.</li>
           <li><b>글씨 크기:</b> 선택 바의 <b>A- / A+</b>로 학생 카드 글씨를 조절해요(최대 48px). 길게 누르면 연속으로 바뀌어요.</li>
           <li><b>내보내기:</b> 선택 바의 <b>내보내기</b> 버튼으로 이 구역 또는 모든 구역의 카드를 PDF(인쇄 창에서 PDF로 저장)·HTML 파일·CSV(엑셀용)로 받을 수 있어요. 열 수와 글씨 크기가 그대로 반영돼요.</li>
           <li><b>QR 크게 보기:</b> 구역의 QR을 클릭하면 화면 가득 큰 QR이 떠요. 학생이 멀리서도 찍기 쉬워요. 닫기 버튼·배경 클릭·Esc로 닫아요.</li>
@@ -9785,11 +9790,24 @@
     function qrbFs(data) {
       return Math.max(11, Math.min(48, Number(data && data.fontSize) || 20));
     }
+    /* final51(감사): 좁은 구역+5열+48px처럼 카드 안쪽 폭보다 글자가 크면
+       글자가 카드 밖 이웃 카드로 흘러넘친다. 설정값(data.fontSize, 최대 48)은
+       그대로 두고, 표시 크기만 카드 안쪽 폭까지 자동으로 줄인다.
+       구역을 넓히면 원래 크기로 돌아온다. */
+    function qrbEffFs(data, listWidth) {
+      const fs = qrbFs(data);
+      const cols = qrbCols(data);
+      const w = Number(listWidth) || 0;
+      if (!w) return fs;
+      const cardW = (w - 28 - 12 * (cols - 1)) / cols;
+      const avail = cardW - (cols >= 4 ? 20 : 30);
+      return Math.max(11, Math.min(fs, Math.floor(avail)));
+    }
     function qrbRenderCards(wrap) {
       const data = qrbDataOf(wrap);
       const list = wrap.querySelector('.qrboard-cards');
       if (!data || !list) return;
-      const fs = qrbFs(data);
+      const fs = qrbEffFs(data, list.clientWidth || wrap.clientWidth);
       const cols = qrbCols(data);
       list.style.setProperty('--qrb-cols', String(cols));
       list.className = 'qrboard-cards cols-' + cols;
@@ -9947,7 +9965,9 @@
         '-' + pad(d.getHours()) + pad(d.getMinutes());
       const raw = scope === 'all' ? 'QR게시판-모든구역'
         : 'QR게시판-' + ((zones[0] && zones[0].name) || '구역');
-      const safe = raw.replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, ' ').trim() || 'QR게시판';
+      /* final51(감사): 제어문자 제거 + 아주 긴 구역명은 파일명 길이를 제한한다 */
+      const safe = (raw.replace(/[\\/:*?"<>|\u0000-\u001F\u007F]/g, '')
+        .replace(/\s+/g, ' ').trim().slice(0, 60).replace(/[. ]+$/, '')) || 'QR게시판';
       return safe + '-' + date;
     }
     function qrbExportDocHtml(zones) {
@@ -9955,12 +9975,19 @@
         day: 'numeric', hour: 'numeric', minute: '2-digit' });
       const title = zones.length === 1 ? zones[0].name : 'QR 구역 게시판 학생 카드';
       const sections = zones.map((z, zi) => {
+        /* final51(감사): 좁은 화면에서 열 수가 많고 글씨가 크면 글자가 카드 밖으로
+           흘러넘친다. 카드 안쪽 폭(cqw 기준)까지만 표시 크기를 자동으로 줄인다.
+           인쇄(A4 가로)처럼 넓으면 설정 크기(최대 48px) 그대로다. */
+        const avail = 'calc(' + (100 / z.cols).toFixed(3) + 'cqw - ' +
+          (14 * (z.cols - 1) / z.cols + 36).toFixed(1) + 'px)';
+        const nameFsCss = 'max(11px,min(' + Math.max(13, z.fs - 3) + 'px,' + avail + '))';
+        const msgFsCss = 'max(11px,min(' + z.fs + 'px,' + avail + '))';
         const cards = z.cards.map(card =>
           '<article class="card" style="background:' +
             (QRB_COLORS[card.color] || QRB_COLORS.yellow) + '">' +
-            '<div class="name" style="font-size:' + Math.max(13, z.fs - 3) + 'px">' +
+            '<div class="name" style="font-size:' + nameFsCss + '">' +
               qrbEsc(card.name || '익명') + '</div>' +
-            (card.message ? '<div class="msg" style="font-size:' + z.fs + 'px">' +
+            (card.message ? '<div class="msg" style="font-size:' + msgFsCss + '">' +
               qrbEsc(card.message) + '</div>' : '') +
             (card.imageUrl ? '<img alt="학생이 올린 이미지" src="' +
               qrbEsc(card.imageUrl) + '">' : '') +
@@ -9983,11 +10010,11 @@
         'font-family:"Pretendard","Malgun Gothic","Apple SD Gothic Neo",sans-serif}' +
         'h1{margin:0 0 4px;font-size:30px;font-weight:900}' +
         '.meta{margin-bottom:18px;color:#64748b;font-size:14px;font-weight:700}' +
-        '.grid{display:grid;gap:14px;align-items:start}' +
+        '.grid{display:grid;gap:14px;align-items:start;container-type:inline-size}' +
         '.card{border:1px solid rgba(0,0,0,.08);border-radius:16px;padding:14px 16px;min-width:0;' +
         'box-shadow:0 2px 8px rgba(2,6,23,.08);break-inside:avoid}' +
         '.name{font-weight:900;line-height:1.3;overflow-wrap:anywhere}' +
-        '.msg{margin-top:4px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}' +
+        '.msg{margin-top:4px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:1}' +
         '.card img{width:100%;border-radius:12px;margin-top:10px;display:block}' +
         '.time{margin-top:8px;font-size:13px;color:rgba(0,0,0,.45);font-weight:700}' +
         '.empty{color:#94a3b8;font-weight:700}' +
@@ -10005,7 +10032,11 @@
       setTimeout(() => URL.revokeObjectURL(url), 4000);
     }
     function qrbCsvCell(v) {
-      return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+      let s = String(v == null ? '' : v);
+      /* final51(감사): 학생이 =,+,-,@로 시작하는 글을 내면 엑셀이 수식으로
+         실행할 수 있어 앞에 작은따옴표를 붙여 글자로 취급하게 한다. */
+      if (/^\s*[=+\-@]/.test(s) || /^[\t\r]/.test(s)) s = "'" + s;
+      return '"' + s.replace(/"/g, '""') + '"';
     }
     let qrbExportWrap = null;
     function qrbExportStatus(text) {
@@ -10293,6 +10324,20 @@
       overlayLayer.appendChild(wrap);
       makeDraggableAndResizable(wrap, { handleEl: head, resizeHandle,
         minW: 300, minH: 340, onCommit: () => pushHistory() });
+      /* final51(감사): 구역 폭이 바뀌면 카드 글씨 자동 축소(qrbEffFs)를 다시 계산 */
+      if (typeof ResizeObserver === 'function') {
+        let lastW = wrap.clientWidth, rafId = 0;
+        const ro = new ResizeObserver(() => {
+          if (!wrap.isConnected) { ro.disconnect(); return; }
+          if (Math.abs(wrap.clientWidth - lastW) < 2 || rafId) return;
+          rafId = requestAnimationFrame(() => {
+            rafId = 0;
+            lastW = wrap.clientWidth;
+            qrbRenderCards(wrap);
+          });
+        });
+        ro.observe(wrap);
+      }
       wrap.addEventListener('pointerdown', () => selectOverlayElement(wrap));
       qrbRenderCards(wrap);
       qrbRefreshQr(wrap);
@@ -10360,8 +10405,9 @@
       ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(0, headerH); ctx.lineTo(W, headerH); ctx.stroke();
       /* final50: 합성도 화면과 같은 열 수(1~5)·글씨 크기(최대 48px)로,
-         그리드 행 단위(행 높이=가장 큰 카드)로 그린다. 넘치면 구역 높이에서 클리핑. */
-      const fs = qrbFs(data);
+         그리드 행 단위(행 높이=가장 큰 카드)로 그린다. 넘치면 구역 높이에서 클리핑.
+         final51: 좁은 구역에서는 화면과 같은 자동 축소 크기로 그린다. */
+      const fs = qrbEffFs(data, W);
       const cols = qrbCols(data);
       const gap = 12, padX = 14;
       const cardW = (W - padX * 2 - gap * (cols - 1)) / cols;
