@@ -1404,13 +1404,45 @@
     .qrboard-zone.qr-compact .qrboard-name { font-size:20px; }
     .qrboard-zone.qr-compact .qrboard-sub { display:none; }
     .qrboard-zone.qr-compact .qrboard-status { margin-top:2px; min-height:0; }
-    .qrboard-cards { flex:1; min-height:0; overflow-y:auto; padding:12px 14px 14px;
-      display:flex; flex-direction:column; gap:12px; }
-    .qrboard-empty { text-align:center; color:#94a3b8; font-size:17px; font-weight:700; padding:22px 6px; }
-    .qrb-card { position:relative; border-radius:16px; padding:13px 15px;
-      border:1px solid rgba(0,0,0,.06); box-shadow:0 3px 10px rgba(2,6,23,.10); flex:0 0 auto; }
-    .qrb-card-name { font-weight:900; line-height:1.3; padding-right:36px; }
-    .qrb-card-msg { margin-top:4px; line-height:1.45; white-space:pre-wrap; word-break:break-word; }
+    /* final50: 카드 1~5열 그리드 — 열 수는 data.cols, 구역을 넓히면 카드도 넓어진다 */
+    .qrboard-cards { flex:1; min-height:0; overflow-y:auto; overflow-x:hidden; padding:12px 14px 14px;
+      display:grid; grid-template-columns:repeat(var(--qrb-cols,1), minmax(0,1fr));
+      align-content:start; align-items:start; gap:12px; }
+    .qrboard-empty { grid-column:1/-1; text-align:center; color:#94a3b8; font-size:17px; font-weight:700; padding:22px 6px; }
+    .qrb-card { position:relative; border-radius:16px; padding:13px 15px; min-width:0;
+      border:1px solid rgba(0,0,0,.06); box-shadow:0 3px 10px rgba(2,6,23,.10); }
+    .qrb-card-name { font-weight:900; line-height:1.3; padding-right:36px;
+      overflow-wrap:anywhere; word-break:break-word; }
+    .qrb-card-msg { margin-top:4px; line-height:1.45; white-space:pre-wrap;
+      overflow-wrap:anywhere; word-break:break-word; }
+    /* 4·5열은 카드가 좁아 패딩·삭제 버튼을 줄여 글씨 공간을 확보한다 */
+    .qrboard-cards.cols-4 .qrb-card, .qrboard-cards.cols-5 .qrb-card { padding:9px 10px; border-radius:12px; }
+    .qrboard-cards.cols-4 .qrb-card-name, .qrboard-cards.cols-5 .qrb-card-name { padding-right:24px; }
+    .qrboard-cards.cols-4 .qrb-card-del, .qrboard-cards.cols-5 .qrb-card-del {
+      width:22px; height:22px; font-size:14px; top:5px; right:5px; }
+    .qrboard-cards.cols-4 .qrb-card img, .qrboard-cards.cols-5 .qrb-card img { border-radius:8px; margin-top:7px; }
+    /* final50: 내보내기 모달 */
+    #qrboard-export-modal { position:fixed; inset:0; z-index:4770; background:rgba(0,0,0,.75);
+      display:flex; align-items:center; justify-content:center; padding:16px; box-sizing:border-box; }
+    #qrboard-export-modal.hidden { display:none; }
+    .qrboard-export-card { width:min(460px, calc(100vw - 32px)); max-height:calc(100dvh - 32px);
+      overflow-y:auto; border-radius:18px; background:#18181b; color:#f4f4f5;
+      border:1px solid rgba(255,255,255,.14); box-shadow:0 24px 60px rgba(0,0,0,.55); }
+    .qrboard-export-body { padding:16px 18px 18px; display:flex; flex-direction:column; gap:12px; }
+    .qrboard-export-body .exp-label { font-size:13px; font-weight:800; color:rgba(255,255,255,.8); }
+    .qrboard-export-scope { display:flex; gap:8px; }
+    .qrboard-export-scope label { flex:1; display:flex; align-items:center; justify-content:center; gap:7px;
+      padding:11px 8px; border-radius:12px; border:1px solid rgba(255,255,255,.2);
+      background:rgba(255,255,255,.06); font-size:14px; font-weight:800; cursor:pointer; }
+    .qrboard-export-scope label:has(input:checked) { background:#0284c7; border-color:#38bdf8; }
+    .qrboard-export-formats { display:flex; flex-direction:column; gap:8px; }
+    .qrboard-export-formats button { padding:13px 14px; border-radius:12px; text-align:left;
+      border:1px solid rgba(255,255,255,.2); background:rgba(255,255,255,.09); color:#fff;
+      font-size:15px; font-weight:850; cursor:pointer; touch-action:manipulation; }
+    .qrboard-export-formats button:hover { background:rgba(255,255,255,.16); }
+    .qrboard-export-formats button small { display:block; margin-top:2px; font-size:12px;
+      font-weight:700; color:rgba(255,255,255,.6); }
+    #qrboard-export-status { min-height:20px; font-size:13.5px; font-weight:800; color:#7dd3fc; }
     .qrb-card img { width:100%; border-radius:12px; margin-top:10px; display:block; }
     .qrb-card-time { margin-top:7px; font-size:13px; color:rgba(0,0,0,.45); font-weight:700; }
     .qrb-card-del { position:absolute; top:8px; right:8px; width:32px; height:32px; border:none;
@@ -2136,6 +2168,30 @@
     <div id="qrboard-bigqr-hint">휴대폰 카메라로 QR을 찍어 카드를 남겨보세요</div>
   </div>
 
+  <!-- QR 구역 게시판 내보내기 모달 (final50) -->
+  <div id="qrboard-export-modal" class="hidden" role="dialog" aria-modal="true" aria-label="QR 구역 게시판 내보내기">
+    <div class="qrboard-export-card">
+      <div class="qrboard-settings-head">
+        <h2>학생 카드 내보내기</h2>
+        <button id="qrboard-export-close" type="button" class="qr-close">닫기 (Esc)</button>
+      </div>
+      <div class="qrboard-export-body">
+        <div class="exp-label">범위</div>
+        <div class="qrboard-export-scope" role="radiogroup" aria-label="내보내기 범위">
+          <label><input type="radio" name="qrboard-export-scope" value="zone" checked> 이 구역</label>
+          <label><input type="radio" name="qrboard-export-scope" value="all"> 모든 구역</label>
+        </div>
+        <div class="exp-label">형식</div>
+        <div class="qrboard-export-formats">
+          <button type="button" id="qrboard-export-pdf">PDF로 저장<small>인쇄 창에서 대상을 PDF로 고르면 파일로 저장돼요 (열 수·글씨 크기 반영)</small></button>
+          <button type="button" id="qrboard-export-html">HTML 파일 다운로드<small>브라우저로 열어 보는 카드 모음 파일이에요</small></button>
+          <button type="button" id="qrboard-export-csv">CSV 다운로드<small>엑셀에서 여는 표 파일이에요 (구역·이름·메시지·시간·이미지 주소)</small></button>
+        </div>
+        <div id="qrboard-export-status" aria-live="polite"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- QR 구역 게시판 설정 모달 (final18) -->
   <div id="qrboard-modal" class="hidden" role="dialog" aria-modal="true" aria-label="QR 구역 게시판 설정">
     <div class="qrboard-settings-card">
@@ -2228,7 +2284,9 @@
           <li><b>학생 제출:</b> 학생이 구역 QR을 찍어 이름·메시지·이미지를 제출하면 몇 초 안에 카드가 붙어요.</li>
           <li><b>카드 삭제:</b> 카드 오른쪽 위 ×를 눌러요.</li>
           <li><b>구역 비우기 / 닫기:</b> 구역을 선택하면 위에 뜨는 선택 바에서 해요. 닫기는 실행취소로 되돌릴 수 있어요.</li>
-          <li><b>글씨 크기:</b> 선택 바의 <b>A- / A+</b>로 카드 글씨를 조절해요.</li>
+          <li><b>카드 열 수:</b> 선택 바의 <b>1열</b> 버튼을 누를 때마다 1→2→3→4→5→1열로 바뀌어요. 구역마다 따로 정할 수 있고, 구역을 넓히면 카드도 그만큼 넓어져요. 4·5열은 카드가 좁아지니 글씨는 작게 두는 게 좋아요.</li>
+          <li><b>글씨 크기:</b> 선택 바의 <b>A- / A+</b>로 학생 카드 글씨를 조절해요(최대 48px). 길게 누르면 연속으로 바뀌어요.</li>
+          <li><b>내보내기:</b> 선택 바의 <b>내보내기</b> 버튼으로 이 구역 또는 모든 구역의 카드를 PDF(인쇄 창에서 PDF로 저장)·HTML 파일·CSV(엑셀용)로 받을 수 있어요. 열 수와 글씨 크기가 그대로 반영돼요.</li>
           <li><b>QR 크게 보기:</b> 구역의 QR을 클릭하면 화면 가득 큰 QR이 떠요. 학생이 멀리서도 찍기 쉬워요. 닫기 버튼·배경 클릭·Esc로 닫아요.</li>
           <li><b>QR 축소/복원:</b> 구역을 선택하면 뜨는 선택 바의 <b>QR 작게 / QR 복원</b> 버튼으로 QR을 줄여 카드 영역을 넓히거나 원래 크기로 돌려요.</li>
           <li><b>이동·크기:</b> 구역 머리 부분을 끌면 이동하고, 모서리를 끌면 크기가 바뀌어요.</li>
@@ -2312,7 +2370,7 @@
             <div class="flex items-center justify-between gap-2"><span>QR 생성기</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">보조 메뉴 QR 버튼</kbd></div>
             <div class="flex items-center justify-between gap-2"><span>QR 구역 게시판 구역 추가 · 설정</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">보조 메뉴 QR게시판 버튼 / 우클릭 설정 · 사용법</kbd></div>
             <div class="flex items-center justify-between gap-2"><span>이미지/영상 개체 추가 · 영상 재생/일시정지</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">보조 메뉴 이미지/영상 추가 / 영상 클릭·하단 바</kbd></div>
-            <div class="flex items-center justify-between gap-2"><span>QR 게시판 카드 글씨크기 · 구역 이름 편집 · QR 크게 보기 · QR 축소/복원</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">A- · A+ / 이름 더블클릭 / QR 클릭 / 선택 바 QR 작게·복원</kbd></div>
+            <div class="flex items-center justify-between gap-2"><span>QR 게시판 카드 열 수·글씨크기 · 내보내기 · 구역 이름 편집 · QR 크게 보기 · QR 축소/복원</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">선택 바 1~5열 · A- · A+ / 내보내기 / 이름 더블클릭 / QR 클릭 / QR 작게·복원</kbd></div>
             <div class="flex items-center justify-between gap-2"><span>녹화 시작 / 종료 (불빛만 주황색, 알림 없음 · 글씨 입력 중에는 커서 이동)</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">Home</kbd></div>
             <div class="flex items-center justify-between gap-2"><span>녹화 일시정지 / 재개 (녹화 중에만 · 글씨 입력 중에는 커서 이동)</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">End</kbd></div>
             <div class="flex items-center justify-between gap-2"><span>판서·카드 숨기기 / 보이기</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">H</kbd></div>
@@ -2595,6 +2653,7 @@
       const qrboardModal = document.getElementById('qrboard-modal');
       const qrboardGuideModal = document.getElementById('qrboard-guide-modal');
       const qrboardBigQr = document.getElementById('qrboard-bigqr');
+      const qrboardExportModal = document.getElementById('qrboard-export-modal');
       return !!(
         (clearModal && !clearModal.classList.contains('hidden')) ||
         (ytModal && !ytModal.classList.contains('hidden')) ||
@@ -2602,7 +2661,8 @@
         (shortcutModal && !shortcutModal.classList.contains('hidden')) ||
         (qrboardModal && !qrboardModal.classList.contains('hidden')) ||
         (qrboardGuideModal && !qrboardGuideModal.classList.contains('hidden')) ||
-        (qrboardBigQr && !qrboardBigQr.classList.contains('hidden'))
+        (qrboardBigQr && !qrboardBigQr.classList.contains('hidden')) ||
+        (qrboardExportModal && !qrboardExportModal.classList.contains('hidden'))
       );
     }
 
@@ -9717,11 +9777,22 @@
       el.textContent = text || '';
       el.classList.toggle('warn', !!warn);
     }
+    /* final50: 열 수(1~5)·글씨 크기(11~48) 정규화 — 옛 데이터는 1열/기존 크기 */
+    function qrbCols(data) {
+      const c = Math.round(Number(data && data.cols) || 1);
+      return Math.max(1, Math.min(5, c));
+    }
+    function qrbFs(data) {
+      return Math.max(11, Math.min(48, Number(data && data.fontSize) || 20));
+    }
     function qrbRenderCards(wrap) {
       const data = qrbDataOf(wrap);
       const list = wrap.querySelector('.qrboard-cards');
       if (!data || !list) return;
-      const fs = Math.max(11, Math.min(32, data.fontSize || 20));
+      const fs = qrbFs(data);
+      const cols = qrbCols(data);
+      list.style.setProperty('--qrb-cols', String(cols));
+      list.className = 'qrboard-cards cols-' + cols;
       const scrollTop = list.scrollTop;
       list.innerHTML = '';
       if (!data.cards.length) {
@@ -9858,6 +9929,205 @@
       pushHistory();
       showToast('QR 게시판 구역을 닫았어요. 실행취소로 복원할 수 있어요.', 1800);
     }
+
+    /* ===== final50: 학생 카드 내보내기 (PDF 인쇄 / HTML / CSV) ===== */
+    function qrbExportZones(wrap, scope) {
+      const wraps = scope === 'all'
+        ? Array.from(overlayLayer.querySelectorAll('.overlay-item[data-kind="qrboard"]'))
+        : [wrap];
+      return wraps.map(w => qrbDataOf(w)).filter(Boolean).map(d => ({
+        name: d.name || 'QR 메시지 존', cols: qrbCols(d), fs: qrbFs(d),
+        cards: Array.isArray(d.cards) ? d.cards : []
+      }));
+    }
+    function qrbExportFileBase(zones, scope) {
+      const d = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      const date = d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) +
+        '-' + pad(d.getHours()) + pad(d.getMinutes());
+      const raw = scope === 'all' ? 'QR게시판-모든구역'
+        : 'QR게시판-' + ((zones[0] && zones[0].name) || '구역');
+      const safe = raw.replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, ' ').trim() || 'QR게시판';
+      return safe + '-' + date;
+    }
+    function qrbExportDocHtml(zones) {
+      const now = new Date().toLocaleString('ko-KR', { year: 'numeric', month: 'long',
+        day: 'numeric', hour: 'numeric', minute: '2-digit' });
+      const title = zones.length === 1 ? zones[0].name : 'QR 구역 게시판 학생 카드';
+      const sections = zones.map((z, zi) => {
+        const cards = z.cards.map(card =>
+          '<article class="card" style="background:' +
+            (QRB_COLORS[card.color] || QRB_COLORS.yellow) + '">' +
+            '<div class="name" style="font-size:' + Math.max(13, z.fs - 3) + 'px">' +
+              qrbEsc(card.name || '익명') + '</div>' +
+            (card.message ? '<div class="msg" style="font-size:' + z.fs + 'px">' +
+              qrbEsc(card.message) + '</div>' : '') +
+            (card.imageUrl ? '<img alt="학생이 올린 이미지" src="' +
+              qrbEsc(card.imageUrl) + '">' : '') +
+            '<div class="time">' + qrbEsc(qrbFmtTime(card.createdAt)) + '</div>' +
+          '</article>').join('');
+        return '<section class="zone' + (zi ? ' pagebreak' : '') + '">' +
+          '<h1>' + qrbEsc(z.name) + '</h1>' +
+          '<div class="meta">' + qrbEsc(now) + ' · 카드 ' + z.cards.length + '장 · ' +
+            z.cols + '열</div>' +
+          (z.cards.length
+            ? '<div class="grid" style="grid-template-columns:repeat(' + z.cols +
+              ',minmax(0,1fr))">' + cards + '</div>'
+            : '<p class="empty">아직 카드가 없어요.</p>') +
+          '</section>';
+      }).join('');
+      return '<!DOCTYPE html>\n<html lang="ko"><head><meta charset="UTF-8">' +
+        '<meta name="viewport" content="width=device-width, initial-scale=1.0">' +
+        '<title>' + qrbEsc(title) + '</title><style>' +
+        '*{box-sizing:border-box}body{margin:0;padding:28px;background:#f4f6f8;color:#172033;' +
+        'font-family:"Pretendard","Malgun Gothic","Apple SD Gothic Neo",sans-serif}' +
+        'h1{margin:0 0 4px;font-size:30px;font-weight:900}' +
+        '.meta{margin-bottom:18px;color:#64748b;font-size:14px;font-weight:700}' +
+        '.grid{display:grid;gap:14px;align-items:start}' +
+        '.card{border:1px solid rgba(0,0,0,.08);border-radius:16px;padding:14px 16px;min-width:0;' +
+        'box-shadow:0 2px 8px rgba(2,6,23,.08);break-inside:avoid}' +
+        '.name{font-weight:900;line-height:1.3;overflow-wrap:anywhere}' +
+        '.msg{margin-top:4px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}' +
+        '.card img{width:100%;border-radius:12px;margin-top:10px;display:block}' +
+        '.time{margin-top:8px;font-size:13px;color:rgba(0,0,0,.45);font-weight:700}' +
+        '.empty{color:#94a3b8;font-weight:700}' +
+        '@media print{body{background:#fff;padding:0}.card{box-shadow:none;' +
+        '-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+        '.zone.pagebreak{break-before:page}}' +
+        '@page{size:A4 landscape;margin:12mm}' +
+        '</style></head><body>' + sections + '</body></html>';
+    }
+    function qrbDownloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    }
+    function qrbCsvCell(v) {
+      return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    }
+    let qrbExportWrap = null;
+    function qrbExportStatus(text) {
+      const el = document.getElementById('qrboard-export-status');
+      if (el) el.textContent = text || '';
+    }
+    function qrbOpenExport(wrap) {
+      qrbExportWrap = wrap;
+      const modal = document.getElementById('qrboard-export-modal');
+      if (!modal) return;
+      if (typeof closeAllPopovers === 'function') closeAllPopovers();
+      const d = qrbDataOf(wrap);
+      const n = d && Array.isArray(d.cards) ? d.cards.length : 0;
+      qrbExportStatus(n ? '이 구역 카드 ' + n + '장'
+        : '이 구역에는 아직 카드가 없어요. 모든 구역으로 바꿔보세요.');
+      modal.classList.remove('hidden');
+    }
+    function qrbCloseExport() {
+      const modal = document.getElementById('qrboard-export-modal');
+      if (modal) modal.classList.add('hidden');
+    }
+    function qrbDoExport(format) {
+      const scopeEl = document.querySelector(
+        'input[name="qrboard-export-scope"]:checked');
+      const scope = scopeEl && scopeEl.value === 'all' ? 'all' : 'zone';
+      if (!qrbExportWrap || !qrbExportWrap.isConnected) {
+        qrbExportStatus('구역을 찾을 수 없어요. 창을 닫고 다시 열어보세요.');
+        return;
+      }
+      const zones = qrbExportZones(qrbExportWrap, scope);
+      const total = zones.reduce((a, z) => a + z.cards.length, 0);
+      if (!total) {
+        qrbExportStatus('내보낼 카드가 없어요. 학생 카드가 붙은 뒤 다시 해보세요.');
+        showToast('내보낼 카드가 없어요.', 1800);
+        return;
+      }
+      const base = qrbExportFileBase(zones, scope);
+      if (format === 'csv') {
+        const rows = [['구역', '이름', '메시지', '시간', '이미지 주소']];
+        zones.forEach(z => z.cards.forEach(card => rows.push([
+          z.name, card.name || '익명', card.message || '',
+          card.createdAt || '', card.imageUrl || ''])));
+        const csv = '\uFEFF' + rows.map(r => r.map(qrbCsvCell).join(',')).join('\r\n');
+        qrbDownloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }),
+          base + '.csv');
+        qrbExportStatus('CSV를 내려받았어요. 카드 ' + total + '장');
+        showToast('CSV를 내려받았어요.', 1800);
+        return;
+      }
+      const html = qrbExportDocHtml(zones);
+      if (format === 'html') {
+        qrbDownloadBlob(new Blob([html], { type: 'text/html;charset=utf-8' }),
+          base + '.html');
+        qrbExportStatus('HTML 파일을 내려받았어요. 카드 ' + total + '장');
+        showToast('HTML 파일을 내려받았어요.', 1800);
+        return;
+      }
+      /* PDF: 숨은 iframe에 인쇄 문서를 넣어 팝업 차단 없이 인쇄 창을 연다.
+         인쇄 창에서 대상을 "PDF로 저장"으로 고르면 PDF 파일이 된다. */
+      qrbExportStatus('인쇄 창을 여는 중이에요. 대상을 PDF로 저장으로 고르세요.');
+      const old = document.getElementById('qrboard-export-frame');
+      if (old) old.remove();
+      const frame = document.createElement('iframe');
+      frame.id = 'qrboard-export-frame';
+      frame.setAttribute('aria-hidden', 'true');
+      frame.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;' +
+        'opacity:0;border:0;pointer-events:none';
+      frame.srcdoc = html;
+      document.body.appendChild(frame);
+      frame.addEventListener('load', () => {
+        const win = frame.contentWindow;
+        const doc = frame.contentDocument;
+        const imgs = doc ? Array.from(doc.images) : [];
+        const waits = imgs.map(img => (img.complete ? Promise.resolve()
+          : new Promise(res => {
+              img.addEventListener('load', res, { once: true });
+              img.addEventListener('error', res, { once: true });
+            })));
+        Promise.race([
+          Promise.all(waits),
+          new Promise(res => setTimeout(res, 3500))
+        ]).then(() => {
+          try {
+            if (doc) doc.title = base;
+            win.focus();
+            win.print();
+            qrbExportStatus('인쇄 창에서 대상을 PDF로 저장으로 고르세요.');
+          } catch (_) {
+            qrbExportStatus('인쇄 창을 열지 못했어요. HTML로 내려받아 열어 인쇄해보세요.');
+          }
+          const cleanup = () => setTimeout(() => frame.remove(), 500);
+          if (win) win.addEventListener('afterprint', cleanup, { once: true });
+          setTimeout(() => { if (frame.isConnected) frame.remove(); }, 60000);
+        });
+      });
+    }
+    (function initQrboardExport() {
+      const modal = document.getElementById('qrboard-export-modal');
+      if (!modal) return;
+      document.getElementById('qrboard-export-close')
+        .addEventListener('click', e => { e.stopPropagation(); qrbCloseExport(); });
+      modal.addEventListener('click', e => {
+        e.stopPropagation();
+        if (e.target === modal) qrbCloseExport();
+      });
+      modal.addEventListener('pointerdown', e => e.stopPropagation());
+      document.getElementById('qrboard-export-pdf')
+        .addEventListener('click', () => qrbDoExport('pdf'));
+      document.getElementById('qrboard-export-html')
+        .addEventListener('click', () => qrbDoExport('html'));
+      document.getElementById('qrboard-export-csv')
+        .addEventListener('click', () => qrbDoExport('csv'));
+      document.addEventListener('keydown', e => {
+        if (modal.classList.contains('hidden')) return;
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        if (e.key === 'Escape' && !e.ctrlKey && !e.metaKey && !e.altKey &&
+            !e.shiftKey && !e.repeat) {
+          e.preventDefault(); qrbCloseExport();
+        }
+      }, true);
+    })();
     function createQrboardOverlay(opts = {}) {
       const sw = stageContainer.clientWidth || window.innerWidth;
       const sh = stageContainer.clientHeight || window.innerHeight;
@@ -9869,10 +10139,11 @@
       const id = opts.id || ('ov_' + state.nextOverlayId++);
       const data = opts.data ? JSON.parse(JSON.stringify(opts.data)) : {
         zoneId: qrbZoneUid(), name: 'QR 메시지 존 ' + (count + 1),
-        fontSize: 20, cards: [], qrCompact: false };
+        fontSize: 20, cards: [], qrCompact: false, cols: 1 };
       if (!data.zoneId) data.zoneId = qrbZoneUid();
       if (!Array.isArray(data.cards)) data.cards = [];
-      if (!data.fontSize) data.fontSize = 20;
+      data.fontSize = qrbFs(data);
+      data.cols = qrbCols(data);
       data.qrCompact = !!data.qrCompact;
 
       const wrap = document.createElement('div');
@@ -9917,9 +10188,19 @@
       mkBtn('qrboard-font-minus', 'A-', '카드 글씨 작게', 'bg-zinc-800 hover:bg-zinc-700', () => {
         data.fontSize = Math.max(11, (data.fontSize || 20) - 2); qrbRenderCards(wrap); pushHistory();
       });
-      mkBtn('qrboard-font-plus', 'A+', '카드 글씨 크게', 'bg-zinc-800 hover:bg-zinc-700', () => {
-        data.fontSize = Math.min(32, (data.fontSize || 20) + 2); qrbRenderCards(wrap); pushHistory();
+      mkBtn('qrboard-font-plus', 'A+', '학생 카드 글씨 크게 (최대 48px)', 'bg-zinc-800 hover:bg-zinc-700', () => {
+        data.fontSize = Math.min(48, (data.fontSize || 20) + 2); qrbRenderCards(wrap); pushHistory();
       });
+      const colsBtn = mkBtn('qrboard-cols-btn', data.cols + '열',
+        '카드 열 수 바꾸기 (1→2→3→4→5열)', 'bg-zinc-800 hover:bg-zinc-700', () => {
+          data.cols = data.cols >= 5 ? 1 : data.cols + 1;
+          colsBtn.textContent = data.cols + '열';
+          qrbRenderCards(wrap);
+          pushHistory();
+          showToast('학생 카드를 ' + data.cols + '열로 바꿨어요.', 1200);
+        });
+      mkBtn('qrboard-export-btn', '내보내기', '학생 카드를 PDF·HTML·CSV로 내보내기',
+        'bg-emerald-700 hover:bg-emerald-600', () => qrbOpenExport(wrap));
       mkBtn('qrboard-big-btn', 'QR 크게', 'QR을 화면 가득 크게 보기 (학생 스캔용)',
         'bg-sky-700 hover:bg-sky-600', () => qrbOpenBigQr(wrap));
       const qrCompactBtn = mkBtn('qrboard-compact-btn', 'QR 작게',
@@ -10078,52 +10359,81 @@
         qrY + qrSize + (data.qrCompact ? 8 : 10));
       ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(0, headerH); ctx.lineTo(W, headerH); ctx.stroke();
-      const fs = Math.max(11, Math.min(32, data.fontSize || 20));
+      /* final50: 합성도 화면과 같은 열 수(1~5)·글씨 크기(최대 48px)로,
+         그리드 행 단위(행 높이=가장 큰 카드)로 그린다. 넘치면 구역 높이에서 클리핑. */
+      const fs = qrbFs(data);
+      const cols = qrbCols(data);
+      const gap = 12, padX = 14;
+      const cardW = (W - padX * 2 - gap * (cols - 1)) / cols;
+      const innerPad = cols >= 4 ? 10 : 15;
+      const textW = Math.max(24, cardW - innerPad * 2);
       let y = headerH + 12;
       if (!data.cards.length) {
         ctx.font = '700 17px Inter, sans-serif';
         ctx.fillStyle = '#94a3b8'; ctx.textAlign = 'center';
         ctx.fillText('아직 카드가 없어요.', W / 2, y + 16);
       }
-      for (const card of data.cards) {
-        if (y > H - 30) break;
+      const measureCard = card => {
         const nameFs = Math.max(13, fs - 3);
-        const msgLines = card.message
-          ? wrapTextLines(ctx, card.message, W - 58).slice(0, 6) : [];
+        ctx.font = '900 ' + nameFs + 'px Inter, sans-serif';
+        const nameLines = wrapTextLines(ctx, card.name || '익명',
+          Math.max(20, textW - (cols >= 4 ? 24 : 36)));
+        ctx.font = '600 ' + fs + 'px Inter, sans-serif';
+        const msgLines = card.message ? wrapTextLines(ctx, card.message, textW) : [];
         let imgH = 0, imgEl = null;
         if (card.imageUrl) {
           imgEl = wrap.querySelector('.qrb-card[data-card-id="' +
             String(card.id).replace(/"/g, '') + '"] img');
           if (imgEl && imgEl.complete && imgEl.naturalWidth) {
-            imgH = Math.min(220, (W - 58) * imgEl.naturalHeight / imgEl.naturalWidth);
+            imgH = Math.min(220, textW * imgEl.naturalHeight / imgEl.naturalWidth);
           }
         }
-        const cardH = 26 + nameFs * 1.3 + msgLines.length * fs * 1.45 +
-          (imgH ? imgH + 10 : 0) + 24;
-        ctx.beginPath();
-        fishRoundRectPath(ctx, 14, y, W - 28, Math.min(cardH, H - y - 12), 16);
-        ctx.fillStyle = QRB_COLORS[card.color] || QRB_COLORS.yellow;
-        ctx.fill();
-        ctx.save();
-        ctx.beginPath();
-        fishRoundRectPath(ctx, 14, y, W - 28, Math.min(cardH, H - y - 12), 16);
-        ctx.clip();
-        ctx.textAlign = 'left';
-        ctx.fillStyle = '#172033';
-        ctx.font = '900 ' + nameFs + 'px Inter, sans-serif';
-        ctx.fillText(card.name || '익명', 29, y + 13);
-        let cy = y + 17 + nameFs * 1.3;
-        ctx.font = '600 ' + fs + 'px Inter, sans-serif';
-        msgLines.forEach(line => { ctx.fillText(line, 29, cy); cy += fs * 1.45; });
-        if (imgH && imgEl) {
-          try { ctx.drawImage(imgEl, 29, cy + 4, W - 58, imgH); } catch (_) {}
-          cy += imgH + 10;
-        }
-        ctx.font = '700 13px Inter, sans-serif';
-        ctx.fillStyle = 'rgba(0,0,0,.45)';
-        ctx.fillText(qrbFmtTime(card.createdAt), 29, cy + 2);
-        ctx.restore();
-        y += cardH + 12;
+        const cardH = innerPad + nameLines.length * nameFs * 1.3 +
+          (msgLines.length ? 4 + msgLines.length * fs * 1.45 : 0) +
+          (imgH ? imgH + 10 : 0) + 8 + 16 + innerPad;
+        return { card, nameFs, nameLines, msgLines, imgH, imgEl, cardH };
+      };
+      for (let rowStart = 0; rowStart < data.cards.length; rowStart += cols) {
+        if (y > H - 24) break;
+        const row = data.cards.slice(rowStart, rowStart + cols).map(measureCard);
+        const rowH = Math.max.apply(null, row.map(m => m.cardH));
+        row.forEach((m, ci) => {
+          const x = padX + ci * (cardW + gap);
+          const drawH = Math.min(m.cardH, H - y - 12);
+          if (drawH <= 8) return;
+          ctx.beginPath();
+          fishRoundRectPath(ctx, x, y, cardW, drawH, cols >= 4 ? 12 : 16);
+          ctx.fillStyle = QRB_COLORS[m.card.color] || QRB_COLORS.yellow;
+          ctx.fill();
+          ctx.save();
+          ctx.beginPath();
+          fishRoundRectPath(ctx, x, y, cardW, drawH, cols >= 4 ? 12 : 16);
+          ctx.clip();
+          ctx.textAlign = 'left';
+          ctx.fillStyle = '#172033';
+          ctx.font = '900 ' + m.nameFs + 'px Inter, sans-serif';
+          let cy = y + innerPad;
+          m.nameLines.forEach(line => {
+            ctx.fillText(line, x + innerPad, cy); cy += m.nameFs * 1.3;
+          });
+          if (m.msgLines.length) {
+            cy += 4;
+            ctx.font = '600 ' + fs + 'px Inter, sans-serif';
+            m.msgLines.forEach(line => {
+              ctx.fillText(line, x + innerPad, cy); cy += fs * 1.45;
+            });
+          }
+          if (m.imgH && m.imgEl) {
+            try { ctx.drawImage(m.imgEl, x + innerPad, cy + 4, textW, m.imgH); }
+            catch (_) {}
+            cy += m.imgH + 10;
+          }
+          ctx.font = '700 13px Inter, sans-serif';
+          ctx.fillStyle = 'rgba(0,0,0,.45)';
+          ctx.fillText(qrbFmtTime(m.card.createdAt), x + innerPad, cy + 8);
+          ctx.restore();
+        });
+        y += rowH + gap;
       }
       ctx.restore();
       ctx.restore();
