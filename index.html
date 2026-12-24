@@ -1371,25 +1371,28 @@
     .qrboard-sub { margin-top:4px; font-size:15px; font-weight:700; color:#64748b; line-height:1.35; }
     .qrboard-status { margin-top:6px; font-size:12.5px; font-weight:800; color:#0284c7; min-height:16px; }
     .qrboard-status.warn { color:#b45309; }
-    /* final48: QR 인식 개선 — 기본 표시를 구역 폭 비례로 크게(최대 240px),
-       좁은 구역에서도 이름 영역이 사라지지 않게 54% 상한. 모서리는
-       finder 패턴/quiet zone을 자르지 않게 작게. */
-    .qrboard-qr { flex:0 0 auto; width:min(240px, 54%); aspect-ratio:1/1; height:auto;
+    /* final48: QR 인식 개선 — 기본 표시를 구역 폭 비례로 크게.
+       final49: 최대 240px까지 키우되 이름 영역이 약 138px 이상 남게
+       머리 안쪽 폭에서 150px를 뺀 값을 상한으로 둔다(카드 영역 침범 없음).
+       모서리는 finder 패턴/quiet zone을 자르지 않게 작게. */
+    .qrboard-qr { flex:0 0 auto; width:min(240px, calc(100% - 150px)); aspect-ratio:1/1; height:auto;
       background:#fff; border:1px solid #e5e7eb;
       border-radius:4px; cursor:zoom-in; transition:width .18s ease; }
     /* final22: QR 축소 — 머리 높이가 줄어 카드 영역이 넓어진다.
-       final48부터 축소/복원은 선택 바 버튼, QR 클릭은 크게 보기. */
+       final48부터 축소/복원은 선택 바 버튼, QR 클릭은 크게 보기.
+       final49: 축소 QR 112→72px로 더 줄여 카드 영역을 더 넓힘. */
     .qrboard-zone.qr-compact .qrboard-head { padding:9px 12px 8px; align-items:center; }
-    .qrboard-zone.qr-compact .qrboard-qr { width:min(112px, 32%); border-radius:4px; cursor:zoom-in; }
-    /* final48: QR 크게 보기 오버레이 — 화면 가득 QR만 띄워 학생이 찍기 쉽게 */
+    .qrboard-zone.qr-compact .qrboard-qr { width:min(72px, 20%); border-radius:4px; cursor:zoom-in; }
+    /* final48: QR 크게 보기 오버레이 — 화면 가득 QR만 띄워 학생이 찍기 쉽게.
+       final49: 86vmin/820px까지 확대하되 이름·안내 포함 전체 높이는 dvh 안으로 제한. */
     #qrboard-bigqr { position:fixed; inset:0; z-index:4900; background:rgba(2,6,23,.92);
       display:flex; flex-direction:column; align-items:center; justify-content:center;
-      gap:14px; padding:18px; box-sizing:border-box; }
+      gap:10px; padding:12px; box-sizing:border-box; }
     #qrboard-bigqr.hidden { display:none; }
     #qrboard-bigqr-name { color:#fff; font-size:clamp(22px, 4vmin, 40px); font-weight:900;
       text-align:center; line-height:1.25; word-break:keep-all; overflow-wrap:anywhere;
       max-width:min(92vw, 900px); }
-    #qrboard-bigqr-canvas { width:min(78vmin, 720px, calc(100dvh - 175px)); aspect-ratio:1/1; height:auto; flex:0 0 auto;
+    #qrboard-bigqr-canvas { width:min(86vmin, 820px, calc(100dvh - 160px)); aspect-ratio:1/1; height:auto; flex:0 0 auto;
       background:#fff; border-radius:6px; box-shadow:0 24px 70px rgba(0,0,0,.6); }
     #qrboard-bigqr-hint { color:rgba(255,255,255,.75); font-size:clamp(14px, 2.2vmin, 20px);
       font-weight:700; text-align:center; }
@@ -2221,7 +2224,7 @@
         <h3>수업 중 사용하기</h3>
         <ul>
           <li><b>구역 추가:</b> 보조 메뉴 QR게시판 버튼을 누르면 구역이 하나 생겨요. 여러 개 만들 수 있어요.</li>
-          <li><b>이름 바꾸기:</b> 구역 이름을 더블클릭해 고쳐요. 이름을 바꾸면 QR 주소도 새로 만들어져요.</li>
+          <li><b>이름 바꾸기:</b> 구역 이름을 더블클릭해 고쳐요. 이름을 바꾸면 QR 주소도 새로 만들어지고, 학생 페이지에도 그 이름이 표시돼요.</li>
           <li><b>학생 제출:</b> 학생이 구역 QR을 찍어 이름·메시지·이미지를 제출하면 몇 초 안에 카드가 붙어요.</li>
           <li><b>카드 삭제:</b> 카드 오른쪽 위 ×를 눌러요.</li>
           <li><b>구역 비우기 / 닫기:</b> 구역을 선택하면 위에 뜨는 선택 바에서 해요. 닫기는 실행취소로 되돌릴 수 있어요.</li>
@@ -9608,6 +9611,19 @@
       return prefix + '-' + Math.random().toString(36).slice(2, 8) +
         Date.now().toString(36).slice(-4);
     }
+    /* final49: 새 구역 zoneId를 짧게 발급해 QR 모듈을 굵게 한다.
+       기존 구역의 zoneId는 절대 바꾸지 않는다(기존 카드/QR 유지). */
+    function qrbZoneUid() {
+      const existing = new Set(Array.from(
+        overlayLayer.querySelectorAll('.overlay-item[data-kind="qrboard"]'))
+        .map(w => w._qrData && w._qrData.zoneId));
+      let id = '';
+      do {
+        id = 'z' + Math.random().toString(36).slice(2, 8) +
+          Date.now().toString(36).slice(-2);
+      } while (existing.has(id));
+      return id;
+    }
     function qrbLoadSettings() {
       try {
         const raw = localStorage.getItem(QRB_LS_KEY);
@@ -9631,7 +9647,8 @@
        board/zone/zn/api를 읽음)과 하위호환을 유지하면서, 한글 구역명과
        Apps Script 주소를 퍼센트 인코딩 없이 원문으로 넣는다.
        URLSearchParams 파싱을 깨는 문자(% & # + 공백)만 인코딩한다.
-       studentUrl에 기존 쿼리가 있으면 뒤에 이어 붙이고, 해시는 버린다. */
+       studentUrl에 기존 쿼리가 있으면 뒤에 이어 붙이고, 해시는 버린다.
+       final49: zn(구역명)은 학생 페이지 표시를 위해 그대로 유지한다. */
     function qrbEncParam(v) {
       return String(v == null ? '' : v)
         .replace(/%/g, '%25').replace(/&/g, '%26').replace(/#/g, '%23')
@@ -9651,8 +9668,10 @@
     }
     function qrbDrawQr(canvas, text) {
       const bytes = Array.from(new TextEncoder().encode(text));
+      /* final49: 한글 구역명(zn) 표시를 위해 ECI는 유지하고,
+         오류정정만 LOW로 낮춰 모듈 수를 줄인다(모듈이 굵어져 인식 향상). */
       const segs = [qrcodegen.QrSegment.makeEci(26), qrcodegen.QrSegment.makeBytes(bytes)];
-      const qr = qrcodegen.QrCode.encodeSegments(segs, qrcodegen.QrCode.Ecc.MEDIUM);
+      const qr = qrcodegen.QrCode.encodeSegments(segs, qrcodegen.QrCode.Ecc.LOW);
       /* final48: quiet zone 표준 4모듈, 순수 검정, 캔버스 해상도는
          표시 크기(약 240px)의 약 3배 수준으로 올려 모듈을 균일하게 */
       const border = 4, size = qr.size + border * 2;
@@ -9663,6 +9682,22 @@
       ctx.fillStyle = '#000000';
       for (let y = 0; y < qr.size; y++) for (let x = 0; x < qr.size; x++) {
         if (qr.getModule(x, y)) ctx.fillRect((x + border) * scale, (y + border) * scale, scale, scale);
+      }
+    }
+    /* final49: 합성용 — 캔버스를 축소 복사하면 모듈이 뭉개지므로
+       목표 크기에 맞춰 모듈을 직접 그린다(quiet zone 4모듈, 순수 검정). */
+    function qrbDrawQrModules(ctx, text, x, y, size) {
+      const bytes = Array.from(new TextEncoder().encode(text));
+      const segs = [qrcodegen.QrSegment.makeEci(26), qrcodegen.QrSegment.makeBytes(bytes)];
+      const qr = qrcodegen.QrCode.encodeSegments(segs, qrcodegen.QrCode.Ecc.LOW);
+      const border = 4, total = qr.size + border * 2, m = size / total;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x, y, size, size);
+      ctx.fillStyle = '#000000';
+      for (let yy = 0; yy < qr.size; yy++) for (let xx = 0; xx < qr.size; xx++) {
+        if (!qr.getModule(xx, yy)) continue;
+        /* 좌표 반올림은 합성 배율에서 모듈 폭을 왜곡하므로 정확한 비율로 */
+        ctx.fillRect(x + (xx + border) * m, y + (yy + border) * m, m + 0.02, m + 0.02);
       }
     }
     function qrbEsc(v) {
@@ -9833,9 +9868,9 @@
       const top = Math.round(opts.top ?? 52);
       const id = opts.id || ('ov_' + state.nextOverlayId++);
       const data = opts.data ? JSON.parse(JSON.stringify(opts.data)) : {
-        zoneId: qrbUid('zone'), name: 'QR 메시지 존 ' + (count + 1),
+        zoneId: qrbZoneUid(), name: 'QR 메시지 존 ' + (count + 1),
         fontSize: 20, cards: [], qrCompact: false };
-      if (!data.zoneId) data.zoneId = qrbUid('zone');
+      if (!data.zoneId) data.zoneId = qrbZoneUid();
       if (!Array.isArray(data.cards)) data.cards = [];
       if (!data.fontSize) data.fontSize = 20;
       data.qrCompact = !!data.qrCompact;
@@ -10012,16 +10047,20 @@
       ctx.beginPath();
       fishRoundRectPath(ctx, 0, 0, W, H, 18);
       ctx.clip();
-      /* final48: 화면 표시 크기와 일치 — 기본 min(240, 머리 안쪽 폭의 54%),
-         compact min(112, 32%). 머리 패딩 기본 14 / compact 12. */
+      /* 화면 표시 크기와 일치 — 기본 min(240, 머리 안쪽 폭-150),
+         compact는 final49부터 min(72, 20%). 머리 패딩 기본 14 / compact 12. */
       const qrSize = data.qrCompact
-        ? Math.min(112, (W - 24) * 0.32)
-        : Math.min(240, (W - 28) * 0.54);
+        ? Math.min(72, (W - 24) * 0.20)
+        : Math.min(240, (W - 28) - 150);
       const qrX = W - qrSize - (data.qrCompact ? 12 : 14);
       const qrY = data.qrCompact ? 9 : 12;
-      const qrCanvas = wrap.querySelector('.qrboard-qr');
-      if (qrCanvas && qrCanvas.width) {
-        try { ctx.drawImage(qrCanvas, qrX, qrY, qrSize, qrSize); } catch (_) {}
+      try {
+        qrbDrawQrModules(ctx, qrbStudentUrl(data), qrX, qrY, qrSize);
+      } catch (_) {
+        const qrCanvas = wrap.querySelector('.qrboard-qr');
+        if (qrCanvas && qrCanvas.width) {
+          try { ctx.drawImage(qrCanvas, qrX, qrY, qrSize, qrSize); } catch (_) {}
+        }
       }
       ctx.fillStyle = '#172033';
       ctx.textAlign = 'left'; ctx.textBaseline = 'top';
@@ -13816,8 +13855,7 @@
         } else if (item.kind === 'qrboard') {
           /* 복제 구역은 새 zoneId를 발급해 QR·카드가 원본과 섞이지 않게 한다 */
           var qd = item.data ? JSON.parse(JSON.stringify(item.data)) : {};
-          qd.zoneId = 'zone-' + Math.random().toString(36).slice(2, 8) +
-            Date.now().toString(36).slice(-4);
+          qd.zoneId = qrbZoneUid();
           qd.cards = [];
           el = createQrboardOverlay(Object.assign({}, opts, { skipSync: true, data: qd }));
           if (el) { selectOverlayElement(el); pushHistory(); }
