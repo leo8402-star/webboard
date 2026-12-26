@@ -1377,10 +1377,10 @@
        모서리는 finder 패턴/quiet zone을 자르지 않게 작게. */
     .qrboard-qr { flex:0 0 auto; width:min(240px, calc(100% - 150px)); aspect-ratio:1/1; height:auto;
       background:#fff; border:1px solid #e5e7eb;
-      border-radius:4px; cursor:zoom-in; transition:width .18s ease; }
+      border-radius:4px; cursor:zoom-out; transition:width .18s ease; }
     /* final22: QR 축소 — 머리 높이가 줄어 카드 영역이 넓어진다.
-       final48부터 축소/복원은 선택 바 버튼, QR 클릭은 크게 보기.
-       final49: 축소 QR 112→72px로 더 줄여 카드 영역을 더 넓힘. */
+       final53: QR 자체를 누를 때마다 기본 240px ↔ 축소 72px 토글.
+       화면 가득 크게 보기는 선택 바 「확대」 버튼으로 연다. */
     .qrboard-zone.qr-compact .qrboard-head { padding:9px 12px 8px; align-items:center; }
     .qrboard-zone.qr-compact .qrboard-qr { width:min(72px, 20%); border-radius:4px; cursor:zoom-in; }
     /* final48: QR 크게 보기 오버레이 — 화면 가득 QR만 띄워 학생이 찍기 쉽게.
@@ -2846,7 +2846,7 @@
   </div>
 
 
-  <!-- QR 크게 보기 오버레이 (final48): 구역 QR 클릭 시 화면 가득 표시 -->
+  <!-- QR 확대 오버레이 (final48, final53): 선택 바 「확대」 버튼으로 화면 가득 표시 -->
   <div id="qrboard-bigqr" class="hidden" role="dialog" aria-modal="true" aria-label="QR 크게 보기">
     <button id="qrboard-bigqr-close" type="button">닫기 (Esc)</button>
     <div id="qrboard-bigqr-name"></div>
@@ -2973,8 +2973,8 @@
           <li><b>카드 열 수:</b> 선택 바의 <b>1열</b> 버튼을 누를 때마다 1→2→3→4→5→1열로 바뀌어요. 구역마다 따로 정할 수 있고, 구역을 넓히면 카드도 그만큼 넓어져요. 4·5열은 카드가 좁아지니 글씨는 작게 두는 게 좋아요. 카드 폭보다 글씨가 크면 넘치지 않게 표시 크기만 자동으로 줄고, 구역을 넓히면 원래 크기로 돌아와요.</li>
           <li><b>글씨 크기:</b> 선택 바의 <b>A- / A+</b>로 학생 카드 글씨를 조절해요(최대 48px). 길게 누르면 연속으로 바뀌어요.</li>
           <li><b>내보내기:</b> 선택 바의 <b>내보내기</b> 버튼으로 이 구역 또는 모든 구역의 카드를 PDF(인쇄 창에서 PDF로 저장)·HTML 파일·CSV(엑셀용)로 받을 수 있어요. 열 수와 글씨 크기가 그대로 반영돼요.</li>
-          <li><b>QR 크게 보기:</b> 구역의 QR을 클릭하면 화면 가득 큰 QR이 떠요. 학생이 멀리서도 찍기 쉬워요. 닫기 버튼·배경 클릭·Esc로 닫아요.</li>
-          <li><b>QR 축소/복원:</b> 구역을 선택하면 뜨는 선택 바의 <b>QR 작게 / QR 복원</b> 버튼으로 QR을 줄여 카드 영역을 넓히거나 원래 크기로 돌려요.</li>
+          <li><b>QR 확대:</b> 구역을 선택하면 뜨는 선택 바의 <b>확대</b> 버튼을 누르면 화면 가득 큰 QR이 떠요. 학생이 멀리서도 찍기 쉬워요. 닫기 버튼·배경 클릭·Esc로 닫아요.</li>
+          <li><b>QR 크기 토글:</b> 구역의 QR 자체를 누를 때마다 QR이 작아졌다 커졌다 반복돼요. 작게 하면 카드 영역이 넓어져요.</li>
           <li><b>이동·크기:</b> 구역 머리 부분을 끌면 이동하고, 모서리를 끌면 크기가 바뀌어요.</li>
         </ul>
 
@@ -3067,7 +3067,7 @@
             <div class="sc-row flex items-center justify-between gap-2"><span>학생 카드 공감 투표 (하트 +1 / Shift -1)</span><kbd class="px-1.5 py-0.5 rounded bg-rose-900/50 border border-rose-500/40 font-mono text-[11px] text-rose-200">카드 하단 ♥ 버튼</kbd></div>
             <div class="sc-row flex items-center justify-between gap-2"><span>학생 카드 색상 태그 분류</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">카드 하단 색상 점</kbd></div>
             <div class="sc-row flex items-center justify-between gap-2"><span>학생 카드를 보드 포스트잇으로 꺼내기</span><kbd class="px-1.5 py-0.5 rounded bg-blue-900/50 border border-blue-500/40 font-mono text-[11px] text-blue-200">카드 하단 📌보드로</kbd></div>
-            <div class="sc-row flex items-center justify-between gap-2"><span>QR 크게 보기 / 열 수 · 내보내기</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">QR 클릭 / 선택 바</kbd></div>
+            <div class="sc-row flex items-center justify-between gap-2"><span>QR 확대 · 크기 토글 / 열 수 · 내보내기</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">선택 바 확대 / QR 클릭</kbd></div>
           </div>
         </section>
 
@@ -10713,7 +10713,7 @@
         qrbSetStatus(wrap, 'QR을 만들 수 없어요. 설정을 확인하세요.', true);
       }
     }
-    /* final48: QR 크게 보기 — 구역 QR 클릭/선택 바 버튼으로 화면 가득 표시.
+    /* final48: QR 크게 보기 — 선택 바 「확대」 버튼으로 화면 가득 표시 (final53).
        닫기 버튼·배경 클릭·Esc로 닫힌다. 이름이 바뀌면 다시 열 때 반영된다. */
     function qrbOpenBigQr(wrap) {
       const data = qrbDataOf(wrap);
@@ -11107,16 +11107,8 @@
         });
       mkBtn('qrboard-export-btn', '내보내기', '학생 카드를 PDF·HTML·CSV로 내보내기',
         'bg-emerald-700 hover:bg-emerald-600', () => qrbOpenExport(wrap));
-      mkBtn('qrboard-big-btn', 'QR 크게', 'QR을 화면 가득 크게 보기 (학생 스캔용)',
+      mkBtn('qrboard-big-btn', '확대', 'QR을 화면 가득 크게 보기 (학생 스캔용)',
         'bg-sky-700 hover:bg-sky-600', () => qrbOpenBigQr(wrap));
-      const qrCompactBtn = mkBtn('qrboard-compact-btn', 'QR 작게',
-        'QR을 작게 해 카드 영역 넓히기', 'bg-zinc-800 hover:bg-zinc-700', () => {
-          data.qrCompact = !data.qrCompact;
-          syncQrCompactUI();
-          pushHistory();
-          showToast(data.qrCompact ? 'QR을 작게 했어요. 선택 바의 QR 복원으로 되돌려요.'
-            : 'QR을 원래 크기로 돌렸어요.', 1300);
-        });
       mkBtn('qrboard-clear-btn', '구역 비우기', '이 구역 카드 모두 삭제',
         'bg-zinc-800 hover:bg-rose-600 text-rose-300 hover:text-white', () => qrbClearZone(wrap));
       mkBtn('qrboard-guide-btn', '사용법', 'QR 게시판 사용법 열기',
@@ -11135,23 +11127,33 @@
       const qrCanvas = head.querySelector('.qrboard-qr');
       const syncQrCompactUI = () => {
         wrap.classList.toggle('qr-compact', !!data.qrCompact);
-        qrCanvas.title = 'QR 크게 보기 (클릭)';
-        qrCanvas.setAttribute('aria-label', '학생 제출 QR 코드, 클릭하면 화면 가득 크게 보기');
-        qrCompactBtn.textContent = data.qrCompact ? 'QR 복원' : 'QR 작게';
-        qrCompactBtn.title = data.qrCompact
-          ? 'QR을 원래 크기로 복원' : 'QR을 작게 해 카드 영역 넓히기';
+        qrCanvas.title = data.qrCompact
+          ? 'QR 크게 (클릭하면 원래 크기)' : 'QR 작게 (클릭하면 축소)';
+        qrCanvas.setAttribute('aria-label', data.qrCompact
+          ? '학생 제출 QR 코드, 클릭하면 원래 크기로 커짐'
+          : '학생 제출 QR 코드, 클릭하면 작아짐');
       };
       syncQrCompactUI();
-      /* 헤더 드래그와 충돌하지 않게 QR 클릭은 드래그로 넘기지 않는다 */
+      /* 헤더 드래그와 충돌하지 않게 QR 클릭은 드래그로 넘기지 않는다.
+         final53: 누른 자리에서 8px 넘게 움직인 뒤 놓으면 드래그로 보고
+         토글하지 않는다 (터치 탭·펜 탭도 같은 판정). */
+      let qrDownPos = null;
       qrCanvas.addEventListener('pointerdown', e => {
         e.stopPropagation();
         soloCtrlActive = false;
+        qrDownPos = { x: e.clientX, y: e.clientY };
         selectOverlayElement(wrap);
       });
-      /* final48: QR 클릭은 화면 가득 크게 보기 (축소/복원은 선택 바 버튼) */
+      /* final53: QR 자체를 누를 때마다 기본 240px ↔ 축소 72px 토글.
+         화면 가득 크게 보기는 선택 바 「확대」 버튼으로 연다. */
       qrCanvas.addEventListener('click', e => {
         e.stopPropagation();
-        qrbOpenBigQr(wrap);
+        if (qrDownPos && Math.hypot(e.clientX - qrDownPos.x,
+            e.clientY - qrDownPos.y) > 8) { qrDownPos = null; return; }
+        qrDownPos = null;
+        data.qrCompact = !data.qrCompact;
+        syncQrCompactUI();
+        pushHistory();
       });
       const startNameEdit = () => {
         nameEl.contentEditable = 'true';
