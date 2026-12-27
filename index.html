@@ -2110,6 +2110,17 @@ body.menus-hidden #ai-panel, body.menus-hidden #ai-cam-btn { display:none !impor
   background:rgba(245,158,11,.16); border:1px solid rgba(251,191,36,.45); color:#fef3c7; }
 .ai-banner.ok { background:rgba(16,185,129,.15); border-color:rgba(52,211,153,.45); color:#d1fae5; }
 .ai-banner.err { background:rgba(244,63,94,.16); border-color:rgba(251,113,133,.5); color:#ffe4e6; }
+.ai-key-open-btn { width:100%; display:flex; align-items:center; gap:10px; text-align:left; cursor:pointer;
+  border-radius:14px; padding:12px 13px; margin-bottom:11px; color:#fff;
+  background:linear-gradient(135deg,#b45309,#db2777); border:1.5px solid rgba(251,191,36,.75);
+  box-shadow:0 8px 22px rgba(219,39,119,.35); }
+.ai-key-open-btn:hover { filter:brightness(1.12); }
+.ai-key-open-btn.live { background:linear-gradient(135deg,#065f46,#0d9488); border-color:rgba(52,211,153,.7);
+  box-shadow:0 8px 22px rgba(13,148,136,.3); }
+.ai-key-open-btn .ai-key-ic { font-size:22px; flex:none; }
+.ai-key-open-btn .ai-key-main { font-size:16.5px; font-weight:900; line-height:1.25; }
+.ai-key-open-btn .ai-key-sub { display:block; font-size:12px; font-weight:700; opacity:.88; margin-top:2px; }
+.ai-key-open-btn .ai-key-arrow { margin-left:auto; font-size:20px; flex:none; }
 .ai-actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
 .ai-btn { border:0; border-radius:12px; padding:10px 14px; font-size:14px; font-weight:900; cursor:pointer;
   background:rgba(255,255,255,.12); color:#fff; }
@@ -2203,6 +2214,16 @@ body.menus-hidden #ai-panel, body.menus-hidden #ai-cam-btn { display:none !impor
   .ai-card-name { font-size:15px; }
   .ai-card-desc { font-size:11.5px; }
   .ai-foot { padding:8px 12px 10px; }
+  /* final65: 낮은 화면에서도 API 설정 저장 버튼까지 스크롤 없이 */
+  .ai-preview h3 { font-size:17px; margin:2px 0 4px; }
+  .ai-preview .ai-sum { font-size:12px; line-height:1.45; margin-bottom:7px; }
+  .ai-field { margin:8px 0 4px; font-size:12px; }
+  .ai-select { padding:7px 10px; font-size:13px; }
+  .ai-note { font-size:11px; line-height:1.45; }
+  .ai-actions { margin-top:8px; }
+  .ai-btn { padding:8px 13px; font-size:13.5px; }
+  .ai-key-open-btn { padding:9px 12px; margin-bottom:8px; }
+  .ai-key-open-btn .ai-key-main { font-size:15.5px; }
 }
 
 </style>
@@ -2499,6 +2520,13 @@ body.menus-hidden #ai-panel, body.menus-hidden #ai-cam-btn { display:none !impor
       <button id="btn-dim-popover" type="button" class="view-ctrl-btn w-full" title="배경 밝기 / 어둡게 조절">
         <span>☀ 배경 밝기 · 어둡게 조절</span>
       </button>
+    </div>
+    <div class="pt-1 border-t border-white/10">
+      <div class="view-section-title">AI · API 모드</div>
+      <button id="btn-view-ai-key" type="button" class="view-ctrl-btn w-full" title="Gemini API 키 입력·변경">
+        <span>🔑 AI API 키 설정</span>
+      </button>
+      <div id="view-ai-key-status" style="font-size:11px;font-weight:700;color:rgba(255,255,255,.65);margin-top:5px;line-height:1.45">키 없음 · 데모 모드</div>
     </div>
   </div>
 
@@ -21764,6 +21792,9 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       if (s) s.focus();
     });
     panel.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+    /* final65: 패널 내부 클릭이 문서 클릭 핸들러(closeAllPopovers)까지 올라가
+       설정·카드 클릭 직후 패널이 닫히던 결함 수정 */
+    panel.addEventListener('click', function (e) { e.stopPropagation(); });
     panel.addEventListener('keydown', function (e) {
       var t = e.target;
       var typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT');
@@ -21776,6 +21807,10 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     modeEl.classList.toggle('live', !isDemo());
     var btn = document.getElementById('btn-ai-menu');
     if (btn) btn.classList.toggle('ai-on', panel && !panel.classList.contains('hidden'));
+    var viewStatus = document.getElementById('view-ai-key-status');
+    if (viewStatus) viewStatus.textContent = isDemo()
+      ? '키 없음 · 데모 모드예요. 눌러서 키를 입력하세요.'
+      : 'API 모드 사용 중 · 모델 ' + getModel();
   }
   function actionCard(a) {
     return '<button type="button" class="ai-card-btn" data-ai-action="' + a.id + '"' +
@@ -21803,8 +21838,14 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     if (oldTopic) prevTopic = oldTopic.value;
     bodyEl.innerHTML =
       (isDemo()
-        ? '<div class="ai-banner"><b>데모 모드</b> 체험 중 · ⚙️에서 Gemini 키를 넣으면 실제 AI가 동작해요. 키는 이 기기에만 저장돼요.</div>'
-        : '<div class="ai-banner ok"><b>Gemini 연결됨</b> · 모델 ' + esc(getModel()) + '</div>') +
+        ? '<button type="button" class="ai-key-open-btn" id="ai-key-open-btn">' +
+          '<span class="ai-key-ic">🔑</span><span><span class="ai-key-main">API 키 입력하기</span>' +
+          '<span class="ai-key-sub">지금은 데모 모드예요 · 키를 넣으면 실제 AI가 동작해요</span></span>' +
+          '<span class="ai-key-arrow">›</span></button>'
+        : '<button type="button" class="ai-key-open-btn live" id="ai-key-open-btn">' +
+          '<span class="ai-key-ic">✅</span><span><span class="ai-key-main">API 모드 사용 중</span>' +
+          '<span class="ai-key-sub">Gemini 연결됨 · 모델 ' + esc(getModel()) + ' · 눌러서 키 변경</span></span>' +
+          '<span class="ai-key-arrow">›</span></button>') +
       '<div class="ai-context"><b>' + esc(c.label) + '</b> · ' + esc(c.hint) + '</div>' +
       '<div class="ai-sendinfo">보낼 맥락: ' + esc(contextSummary(ctx, 'design')) +
       '<br>이미지는 장면 이해처럼 필요할 때만 축소해 보내고, QR 이름은 익명 #N으로 바꿔요.</div>' +
@@ -21835,6 +21876,8 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       }
     });
     document.getElementById('ai-mic-btn').addEventListener('click', startVoice);
+    var keyOpenBtn = document.getElementById('ai-key-open-btn');
+    if (keyOpenBtn) keyOpenBtn.addEventListener('click', function () { renderSettings(); });
     bodyEl.querySelectorAll('[data-ai-action]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var topic = document.getElementById('ai-topic-input').value.trim();
@@ -21873,6 +21916,8 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       '<div id="ai-status"></div></div>';
     syncMode();
     document.getElementById('ai-settings-back').addEventListener('click', function () { renderMain(''); });
+    var keyInputEl = document.getElementById('ai-key-input');
+    if (keyInputEl) setTimeout(function () { try { keyInputEl.focus(); } catch (_) {} }, 60);
     document.getElementById('ai-key-save').addEventListener('click', function () {
       var key = document.getElementById('ai-key-input').value.trim();
       var custom = document.getElementById('ai-model-custom').value.trim();
@@ -22117,6 +22162,17 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     if (dockBtn) dockBtn.addEventListener('click', function (e) {
       e.stopPropagation();
       togglePanel();
+    });
+    /* final65: 독 마지막 화면조절(설정) 팝오버에서도 API 키 설정으로 바로 */
+    var viewKeyBtn = document.getElementById('btn-view-ai-key');
+    if (viewKeyBtn) viewKeyBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var vp = document.getElementById('view-popover');
+      if (vp) vp.classList.add('hidden');
+      if (document.body.classList.contains('menus-hidden')) return;
+      panel.classList.remove('hidden');
+      renderSettings();
+      syncMode();
     });
     document.addEventListener('pointerdown', function (e) {
       if (panel.classList.contains('hidden')) return;
