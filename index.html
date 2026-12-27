@@ -20708,12 +20708,29 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
   'use strict';
   var KEY_LS = 'dample-ai-gemini-key-v1';
   var MODEL_LS = 'dample-ai-gemini-model-v1';
-  var DEFAULT_MODEL = 'gemini-flash-latest';
+  /* final66: 과부하가 잦은 -latest 별칭 대신 가벼운 모델 우선 + 자동 폴백.
+     30차시 앱에서 실제 동작한 계열(gemini-3.5-flash-lite 등)을 앞에 둔다. */
+  var DEFAULT_MODEL = 'gemini-3.5-flash-lite';
   var MODELS = [
-    ['gemini-flash-latest', 'Gemini Flash (기본·빠름)'],
-    ['gemini-flash-lite-latest', 'Gemini Flash-Lite (가장 빠름)'],
-    ['gemini-pro-latest', 'Gemini Pro (깊은 추론)']
+    ['gemini-3.5-flash-lite', 'Gemini 3.5 Flash-Lite (기본·가장 빠름)'],
+    ['gemini-flash-lite-latest', 'Gemini Flash-Lite Latest'],
+    ['gemini-3.5-flash', 'Gemini 3.5 Flash (균형)'],
+    ['gemini-flash-latest', 'Gemini Flash Latest'],
+    ['gemini-3.1-flash-lite', 'Gemini 3.1 Flash-Lite'],
+    ['gemini-2.5-flash-lite', 'Gemini 2.5 Flash-Lite']
   ];
+  var FALLBACK_MODELS = MODELS.map(function (m) { return m[0]; });
+  var LEGACY_MODEL_MAP = {
+    'gemini-flash-latest': 'gemini-3.5-flash-lite',
+    'gemini-flash-lite-latest': 'gemini-3.5-flash-lite',
+    'gemini-pro-latest': 'gemini-3.5-flash',
+    'gemini-2.5-flash': 'gemini-3.5-flash-lite',
+    'gemini-2.0-flash': 'gemini-3.5-flash-lite',
+    'gemini-1.5-flash': 'gemini-3.5-flash-lite',
+    'gemini-pro': 'gemini-3.5-flash'
+  };
+  var lastCallStatus = null; /* null=아직 호출 없음, 'ok', 'fail' */
+  var lastUsedModel = '';
   var VISUAL = { scene: 1, cleanup: 1, formula: 1, wordproblem: 1, shape: 1, transform: 1 };
   var ACTIONS = [
     { id:'design', ic:'🧭', name:'수업 한 판 자동 설계', desc:'미션·탐구 질문·문어·QR 구역을 한 번에', kw:'설계 수업준비 도입 전개 정리 미션 차트 qr' },
@@ -20762,7 +20779,84 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
   }
   function getKey() { try { return localStorage.getItem(KEY_LS) || ''; } catch (_) { return ''; } }
   function getModel() {
-    try { return localStorage.getItem(MODEL_LS) || DEFAULT_MODEL; } catch (_) { return DEFAULT_MODEL; }
+    var saved = '';
+    try { saved = localStorage.getItem(MODEL_LS) || ''; } catch (_) {}
+    if (!saved) return DEFAULT_MODEL;
+    if (LEGACY_MODEL_MAP[saved]) {
+      /* final66: 저장된 옛 모델 자동 마이그레이션 */
+      try { localStorage.setItem(MODEL_LS, LEGACY_MODEL_MAP[saved]); } catch (_) {}
+      return LEGACY_MODEL_MAP[saved];
+    }
+    return saved;
+  }
+  function modelChain() {
+    var first = getModel();
+    var chain = [first];
+    FALLBACK_MODELS.forEach(function (m) { if (chain.indexOf(m) < 0) chain.push(m); });
+    return chain;
+  }
+  function isRetryableModelError(status, msg) {
+    if (status === 429 || status === 404 || status === 500 || status === 503) return true;
+    return /high demand|overloaded|unavailable|quota|rate limit|resource exhausted|not found|no longer available/i.test(msg || '');
+  }
+  function koreanGeminiError(status, msg, triedAll) {
+    var m = String(msg || '');
+    var text;
+    if (/high demand|overloaded|unavailable/i.test(m) || status === 503) {
+      text = triedAll
+        ? '모델이 혼잡해 다른 모델로도 다시 시도했지만 모두 바빠요. 잠시 뒤 다시 시도해 주세요.'
+        : '모델이 혼잡해 다른 모델로 다시 시도하고 있어요.';
+    } else if (status === 429 || /quota|rate limit|resource exhausted/i.test(m)) {
+      text = '사용량 한도에 걸렸어요. 다른 모델로 다시 시도했으니, 그래도 안 되면 잠시 뒤 다시 시도해 주세요.';
+    } else if (status === 404 || /not found|no longer available/i.test(m)) {
+      text = '선택한 모델을 쓸 수 없어 다른 모델로 다시 시도했어요. 계속 안 되면 설정에서 모델을 바꿔 보세요.';
+    } else if (status === 400 || status === 401 || status === 403 || /api key/i.test(m)) {
+      text = 'API 키가 올바르지 않거나 권한이 없어요. 설정에서 키를 다시 확인해 주세요.';
+    } else {
+      text = 'AI 호출에 실패했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.';
+    }
+    var err = new Error(text);
+    err.detail = m;
+    err.status = status;
+    return err;
+  }
+  /* 모델 폴백 체인: 과부하·한도·모델 없음이면 다음 모델로 자동 재시도 */
+  function fetchGemini(body, signal) {
+    var chain = modelChain();
+    var attempt = 0;
+    function tryNext() {
+      var model = chain[attempt];
+      var url = 'https://generativelanguage.googleapis.com/v1beta/models/' +
+        encodeURIComponent(model) + ':generateContent';
+      return fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': getKey() },
+        body: JSON.stringify(body),
+        signal: signal
+      }).then(function (res) {
+        return res.text().then(function (text) {
+          var data = null;
+          try { data = JSON.parse(text); } catch (_) {}
+          if (!res.ok) {
+            var msg = data && data.error && data.error.message ? data.error.message : ('HTTP ' + res.status);
+            if (isRetryableModelError(res.status, msg) && attempt < chain.length - 1) {
+              attempt++;
+              return tryNext();
+            }
+            lastCallStatus = 'fail';
+            throw koreanGeminiError(res.status, msg, attempt > 0);
+          }
+          lastCallStatus = 'ok';
+          lastUsedModel = model;
+          return data;
+        });
+      }, function (err) {
+        if (err && err.name === 'AbortError') throw err;
+        lastCallStatus = 'fail';
+        throw koreanGeminiError(0, err && err.message ? err.message : '네트워크 오류', attempt > 0);
+      });
+    }
+    return tryNext();
   }
   function isDemo() { return !getKey(); }
   function stageW() { return stageContainer.clientWidth || window.innerWidth; }
@@ -21125,33 +21219,24 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     }
     lastRequestInfo = { actionId: actionId, model: getModel(), imageIncluded: imageIncluded,
       context: ctx, promptHasAnon: JSON.stringify(ctx).indexOf('익명 #') >= 0 };
-    var url = 'https://generativelanguage.googleapis.com/v1beta/models/' +
-      encodeURIComponent(getModel()) + ':generateContent';
-    return fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': getKey() },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts: parts }],
-        generationConfig: { temperature: 0.7, responseMimeType: 'application/json' }
-      }),
-      signal: signal
-    }).then(function (res) {
-      return res.text().then(function (text) {
-        var data = null;
-        try { data = JSON.parse(text); } catch (_) {}
-        if (!res.ok) {
-          var msg = data && data.error && data.error.message ? data.error.message : ('HTTP ' + res.status);
-          throw new Error('Gemini 오류: ' + msg);
+    return fetchGemini({
+      contents: [{ role: 'user', parts: parts }],
+      generationConfig: { temperature: 0.7, responseMimeType: 'application/json' }
+    }, signal).then(function (data) {
+      var outText = '';
+      try {
+        outText = data.candidates[0].content.parts.map(function (p) { return p.text || ''; }).join('');
+      } catch (_) {}
+      if (!outText) throw new Error('AI 응답이 비어 있어요. 다시 시도해 주세요.');
+      var cleaned = outText.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+      try { return JSON.parse(cleaned); }
+      catch (_) {
+        var a = cleaned.indexOf('{'), b = cleaned.lastIndexOf('}');
+        if (a >= 0 && b > a) {
+          try { return JSON.parse(cleaned.slice(a, b + 1).replace(/,(\s*[}\]])/g, '$1')); } catch (_) {}
         }
-        var outText = '';
-        try {
-          outText = data.candidates[0].content.parts.map(function (p) { return p.text || ''; }).join('');
-        } catch (_) {}
-        if (!outText) throw new Error('Gemini 응답이 비어 있어요. 다시 시도해 주세요.');
-        var cleaned = outText.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
-        try { return JSON.parse(cleaned); }
-        catch (_) { throw new Error('AI 응답 형식을 읽지 못했어요. 다시 시도해 주세요.'); }
-      });
+        throw new Error('AI 응답 형식을 읽지 못했어요. 다시 시도해 주세요.');
+      }
     });
   }
   function followUpReply(actionId, data, question) {
@@ -21166,21 +21251,10 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       JSON.stringify((data.messages || []).slice(-8)) +
       '\n학생/교사 질문: ' + question +
       '\n한국어로 3~5문장, 초등학생 눈높이로 답하고 마지막에 생각할 질문 하나를 던지세요. JSON 없이 본문만 출력하세요.';
-    var url = 'https://generativelanguage.googleapis.com/v1beta/models/' +
-      encodeURIComponent(getModel()) + ':generateContent';
-    return fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': getKey() },
-      body: JSON.stringify({ contents: [{ role:'user', parts:[{ text: prompt }] }] })
-    }).then(function (res) {
-      return res.text().then(function (text) {
-        var json = null; try { json = JSON.parse(text); } catch (_) {}
-        if (!res.ok) throw new Error(json && json.error ? json.error.message : 'HTTP ' + res.status);
-        return json.candidates[0].content.parts.map(function (p) { return p.text || ''; }).join('').trim();
-      });
+    return fetchGemini({ contents: [{ role:'user', parts:[{ text: prompt }] }] }).then(function (data) {
+      return data.candidates[0].content.parts.map(function (p) { return p.text || ''; }).join('').trim();
     });
   }
-
   /* ---------- AI 칠판 개체 ---------- */
   function sectionsHtml(sections) {
     return (sections || []).map(function (s) {
@@ -21803,14 +21877,14 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
   }
   function syncMode() {
     if (!modeEl) return;
-    modeEl.textContent = isDemo() ? '데모 모드' : 'Gemini 연결됨';
+    modeEl.textContent = isDemo() ? '데모 모드' : (lastCallStatus === 'ok' ? 'Gemini 연결 확인됨' : lastCallStatus === 'fail' ? '키 저장됨 · 마지막 호출 실패' : '키 저장됨');
     modeEl.classList.toggle('live', !isDemo());
     var btn = document.getElementById('btn-ai-menu');
     if (btn) btn.classList.toggle('ai-on', panel && !panel.classList.contains('hidden'));
     var viewStatus = document.getElementById('view-ai-key-status');
     if (viewStatus) viewStatus.textContent = isDemo()
       ? '키 없음 · 데모 모드예요. 눌러서 키를 입력하세요.'
-      : 'API 모드 사용 중 · 모델 ' + getModel();
+      : (lastCallStatus === 'ok' ? 'API 모드 사용 중' : lastCallStatus === 'fail' ? '키 저장됨 · 마지막 호출 실패' : '키 저장됨 · 아직 호출 전') + ' · 모델 ' + (lastUsedModel || getModel());
   }
   function actionCard(a) {
     return '<button type="button" class="ai-card-btn" data-ai-action="' + a.id + '"' +
@@ -21843,8 +21917,8 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
           '<span class="ai-key-sub">지금은 데모 모드예요 · 키를 넣으면 실제 AI가 동작해요</span></span>' +
           '<span class="ai-key-arrow">›</span></button>'
         : '<button type="button" class="ai-key-open-btn live" id="ai-key-open-btn">' +
-          '<span class="ai-key-ic">✅</span><span><span class="ai-key-main">API 모드 사용 중</span>' +
-          '<span class="ai-key-sub">Gemini 연결됨 · 모델 ' + esc(getModel()) + ' · 눌러서 키 변경</span></span>' +
+          '<span class="ai-key-ic">✅</span><span><span class="ai-key-main">' + (lastCallStatus === 'ok' ? 'API 모드 사용 중' : 'API 키 저장됨') + '</span>' +
+          '<span class="ai-key-sub">' + (lastCallStatus === 'ok' ? 'Gemini 연결 확인됨' : lastCallStatus === 'fail' ? '마지막 호출이 실패했어요 · 다시 시도하면 다른 모델로 바꿔 불러요' : '키가 저장돼 있어요 · 아직 호출 전이에요') + ' · 모델 ' + esc(lastUsedModel || getModel()) + ' · 눌러서 키 변경</span></span>' +
           '<span class="ai-key-arrow">›</span></button>') +
       '<div class="ai-context"><b>' + esc(c.label) + '</b> · ' + esc(c.hint) + '</div>' +
       '<div class="ai-sendinfo">보낼 맥락: ' + esc(contextSummary(ctx, 'design')) +
@@ -21907,7 +21981,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
         '<option value="' + esc(model) + '" selected>' + esc(model) + ' (직접 입력)</option>') +
       '</select>' +
       '<label class="ai-field" for="ai-model-custom">모델 직접 입력 (선택)</label>' +
-      '<input class="ai-input" id="ai-model-custom" type="text" placeholder="예: gemini-2.5-flash" style="width:100%;box-sizing:border-box">' +
+      '<input class="ai-input" id="ai-model-custom" type="text" placeholder="예: gemini-3.5-flash-lite" style="width:100%;box-sizing:border-box">' +
       '<p class="ai-note" style="margin-top:12px">키 발급: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio에서 API 키 만들기</a><br>' +
       '발급한 키는 다른 사람과 공유하지 마세요. 공용 컴퓨터에서는 수업 후 키 삭제를 눌러 주세요.</p>' +
       '<div class="ai-actions"><button type="button" class="ai-btn primary" id="ai-key-save">저장</button>' +
@@ -21989,7 +22063,8 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
   function renderError(actionId, err, ctx, userText) {
     view = 'error';
     bodyEl.innerHTML =
-      '<div class="ai-banner err"><b>만들지 못했어요.</b><br>' + esc(err.message || String(err)) + '</div>' +
+      '<div class="ai-banner err"><b>만들지 못했어요.</b><br>' + esc(err.message || String(err)) +
+      (err.detail ? '<br><span style="font-size:11px;opacity:.75">' + esc(err.detail) + '</span>' : '') + '</div>' +
       '<p class="ai-note">키·모델·인터넷 연결을 확인해 주세요. 데모 모드로 흐름만 먼저 볼 수도 있어요.</p>' +
       '<div class="ai-actions"><button type="button" class="ai-btn primary" id="ai-retry-btn">다시 시도</button>' +
       '<button type="button" class="ai-btn" id="ai-demo-btn">데모로 보기</button>' +
