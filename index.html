@@ -17996,6 +17996,8 @@ body.menus-hidden #split-compare-toggle { opacity:0; pointer-events:none; }
   #mission-bar.below-stage:not(.hidden) ~ #split-compare-toggle { top:max(170px, calc(var(--mission-bottom, 0px) + 10px)); }
 }
 body.menus-hidden #split-compare-bar { opacity:0; pointer-events:none; }
+/* final61: 백틱 메뉴 숨김 때 슬롯 고정 버튼도 함께 숨긴다 */
+body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
 #split-compare-bar button {
   border:0; border-radius:999px; padding:6px 12px; cursor:pointer;
   background:rgba(255,255,255,.14); color:#fff; font-size:12.5px; font-weight:800;
@@ -18039,7 +18041,7 @@ body.menus-hidden #split-compare-bar { opacity:0; pointer-events:none; }
 <script>
 /* =========================================================
    final55 고도화 모듈 (재배포 필요 기능 제외)
-   final60: 웹캠 분할 비교 바를 토글 버튼으로 필요할 때만 켜고 끄기(기본 숨김). final59: 극단 조합 감사 수정(편집창 단계 추가/창 축소 시 화면 밖 이탈, 미션 하단 이동 시 분할 바 화면 밖 밀림, 백틱 시 편집창 잔류, 드래그 후 빠른 클릭 무시). final58: 미션 바 28pt·드래그 이동(위치 저장)·시작 시 숨김. final57: 집중 벨 [ · 박수 ] 단축키, 미션 바 최대 5단계·가로/세로. final56: 극단 조합 감사 수정 3건 — 효과음 초기화 오류(벨·박수·카운트다운·폭죽 무음),
+   final61: 분할 비교 극단 조합 감사 수정 4건 — 백틱 시 슬롯 버튼 잔류, 배경/슬라이드 전환 시 토글·바 700ms 지연과 빠른 왕복 시 비교 생존(타이밍 의존), 슬롯 버튼 주기 재생성으로 길게 누른 클릭 소실, 미션 편집창이 분할 바를 덮던 겹침. final60: 웹캠 분할 비교 바를 토글 버튼으로 필요할 때만 켜고 끄기(기본 숨김). final59: 극단 조합 감사 수정(편집창 단계 추가/창 축소 시 화면 밖 이탈, 미션 하단 이동 시 분할 바 화면 밖 밀림, 백틱 시 편집창 잔류, 드래그 후 빠른 클릭 무시). final58: 미션 바 28pt·드래그 이동(위치 저장)·시작 시 숨김. final57: 집중 벨 [ · 박수 ] 단축키, 미션 바 최대 5단계·가로/세로. final56: 극단 조합 감사 수정 3건 — 효과음 초기화 오류(벨·박수·카운트다운·폭죽 무음),
    좁은 화면 미션 바↔분할 바 겹침, 소음 위젯이 탐구 단계 배너를 덮던 열림 위치.
    - 🎯 집중 팝오버(포커스/읽기 자/돋보기/레이저/가림막/벨/박수/미션/소음)
    - 가림막 은박지, 타이머 5초 집중·칭찬 폭죽, 비밀 집중왕
@@ -18516,6 +18518,19 @@ body.menus-hidden #split-compare-bar { opacity:0; pointer-events:none; }
       var overlapX = vp.x < stageW() / 2 + 220 && vp.x + vp.w > stageW() / 2 - 220;
       if (overlapY && overlapX && vp.y + vp.h + 10 <= stageH() - 90) bottom = vp.y + vp.h;
     }
+    /* final61: 미션 편집창이 열리면 분할 토글/바가 편집창 아래로 비킨다
+       (편집창이 분할 바 자리를 정확히 덮던 겹침 수정. 화면 안에 들어갈 때만) */
+    if (!missionEditor.classList.contains('hidden')) {
+      var er = missionEditor.getBoundingClientRect(), sr2 = stageContainer.getBoundingClientRect();
+      var eTop = er.top - sr2.top, eBottom = er.bottom - sr2.top;
+      var eLeft = er.left - sr2.left, eRight = er.right - sr2.left;
+      var splitTop2 = (window.innerWidth <= 1180 && missionBar.classList.contains('below-stage')) ? 170 : 124;
+      var curTop = Math.max(splitTop2, bottom + 10);
+      if (eLeft < stageW() / 2 + 220 && eRight > stageW() / 2 - 220 &&
+          eTop < curTop + 44 && eBottom > curTop && eBottom + 10 <= stageH() - 90) {
+        bottom = Math.max(bottom, eBottom);
+      }
+    }
     stageContainer.style.setProperty('--mission-bottom', bottom + 'px');
   }
   function renderMission() {
@@ -18592,8 +18607,9 @@ body.menus-hidden #split-compare-bar { opacity:0; pointer-events:none; }
     missionEditor.style.top = Math.max(8, Math.min(edTop, Math.max(8, stageH() - edH - 8))) + 'px';
     var inp = $('.mission-step-input', missionEditor);
     if (inp) setTimeout(function () { inp.focus(); inp.select(); }, 30);
+    applyMissionPos(); /* final61: 분할 토글/바를 편집창 아래로 */
   }
-  function closeMissionEditor() { missionEditor.classList.add('hidden'); }
+  function closeMissionEditor() { missionEditor.classList.add('hidden'); applyMissionPos(); }
   /* final59: 단계 추가/삭제·창 축소로 편집창이 화면 밖으로 나가면 안으로 당긴다 */
   function clampMissionEditor() {
     if (missionEditor.classList.contains('hidden')) return;
@@ -18602,6 +18618,7 @@ body.menus-hidden #split-compare-bar { opacity:0; pointer-events:none; }
     var top = parseFloat(missionEditor.style.top) || 128;
     missionEditor.style.left = Math.max(edW / 2 + 8, Math.min(cx, Math.max(edW / 2 + 8, stageW() - edW / 2 - 8))) + 'px';
     missionEditor.style.top = Math.max(8, Math.min(top, Math.max(8, stageH() - edH - 8))) + 'px';
+    applyMissionPos(); /* final61: 편집창 크기/위치 변화 시 분할 바 자리 재계산 */
   }
   function commitMission() {
     var steps = $$('.mission-step-input', missionEditor)
@@ -19653,7 +19670,14 @@ body.menus-hidden #split-compare-bar { opacity:0; pointer-events:none; }
     }
     origRenderBgFrame();
   };
+  var lastSplitLayoutKey = '';
   function layoutSplitButtons() {
+    /* final61: 자리·고정 상태가 그대로면 버튼을 다시 만들지 않는다.
+       (주기 재배치가 버튼을 교체해 길게 누른 클릭·키보드 포커스가 사라지던 문제) */
+    var key = split.mode + '|' + stageW() + 'x' + stageH() + '|' +
+      split.slots.map(function (s) { return s && s.frozen ? '1' : '0'; }).join('');
+    if (key === lastSplitLayoutKey && split.btnEls.length === split.mode) return;
+    lastSplitLayoutKey = key;
     split.btnEls.forEach(function (el) { el.remove(); });
     split.btnEls = [];
     if (!split.mode) return;
@@ -19765,14 +19789,42 @@ body.menus-hidden #split-compare-bar { opacity:0; pointer-events:none; }
       showToast(mode + '분할 비교: 각 칸의 📸 고정으로 순간을 붙잡고, 빈 칸은 실시간으로 비춰요.', 2600);
     }
   }
-  /* final60: 웹캠 배경일 때만 토글(또는 열린 바) 표시, 배경이 바뀌면 비교 종료+접힘 */
-  setInterval(function () {
+  /* final60: 웹캠 배경일 때만 토글(또는 열린 바) 표시, 배경이 바뀌면 비교 종료+접힘
+     final61: 700ms 폴링만으로는 진입 시 토글이 늦게 뜨고, 이탈 시 바·슬롯이
+     잠깐 남으며, 빠르게 돌아오면 비교가 살아남아 타이밍마다 동작이 달랐다.
+     배경/슬라이드 전환 지점에서 즉시 동기화하고 폴링은 안전망으로만 둔다. */
+  function syncSplitWithBg() {
     var cam = state.bgMode === 'webcam' && state.currentSlideIdx === -1;
     if (!cam) {
       split.barOpen = false;
       if (split.mode) setSplitMode(0);
     }
     syncSplitBarVisibility();
+  }
+  var origSetBgMode = setBgMode;
+  setBgMode = function (mode) {
+    var r = origSetBgMode(mode);
+    syncSplitWithBg();
+    return r;
+  };
+  if (typeof loadSlideState === 'function') {
+    var origLoadSlideState = loadSlideState;
+    loadSlideState = function (idx) {
+      var r = origLoadSlideState(idx);
+      syncSplitWithBg();
+      return r;
+    };
+  }
+  if (typeof goToSlide === 'function') {
+    var origGoToSlide = goToSlide;
+    goToSlide = function (idx) {
+      var r = origGoToSlide(idx);
+      syncSplitWithBg();
+      return r;
+    };
+  }
+  setInterval(function () {
+    syncSplitWithBg();
     if (split.mode) layoutSplitButtonsThrottled();
   }, 700);
   var lastSplitLayout = 0;
