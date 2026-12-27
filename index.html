@@ -21460,6 +21460,19 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     var title = wrap.querySelector('.ai-obj-title');
     if (title) title.textContent = data.title;
     if (!body) return;
+    /* final68: 대화형 카드는 로그만 갱신해 후속 입력칸(조합 중 포함)을 교체하지 않는다.
+       답이 도착할 때 다음 질문을 쓰고 있어도 입력이 끊기지 않는다. */
+    var existingChatInput = body.querySelector('.ai-chat-row input');
+    var existingLog = body.querySelector('.ai-chat-log');
+    if (existingChatInput && existingLog &&
+        (data.kind === 'debate' || data.kind === 'interview' || data.kind === 'timetravel')) {
+      existingLog.innerHTML = (data.messages || []).map(function (m) {
+        return '<div class="ai-msg ' + (m.role === 'me' ? 'me' : 'ai') + '">' + esc(m.text) + '</div>';
+      }).join('');
+      body.style.height = Math.max(80, (parseFloat(wrap.style.height) || 420) - 52) + 'px';
+      existingLog.scrollTop = existingLog.scrollHeight;
+      return;
+    }
     body.innerHTML = aiBodyHtml(data);
     var headH = 52;
     body.style.height = Math.max(80, (parseFloat(wrap.style.height) || 420) - headH) + 'px';
@@ -21483,6 +21496,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       var q = chatInput ? chatInput.value.trim() : '';
       if (!q || wrap._aiBusy) return;
       wrap._aiBusy = true;
+      if (chatInput) chatInput.value = '';
       data.messages = data.messages || [];
       data.messages.push({ role:'me', text:q });
       renderAiOverlay(wrap);
@@ -22058,12 +22072,24 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       '<span class="ai-card-desc" style="display:block">' + esc(a.desc) + '</span></span>' +
       '<span class="ai-card-arrow">›</span></button>';
   }
-  function renderMain(query, showAll) {
-    view = 'main'; pending = null;
-    var ctxKey = detectContext();
-    lastContextKey = ctxKey;
-    var c = CONTEXTS[ctxKey];
-    var ctx = collectContext('design');
+  /* final68: 검색 입력 중에는 입력칸을 다시 만들지 않는다.
+     기존에는 input 이벤트마다 renderMain이 bodyEl.innerHTML을 교체해
+     한글 IME 조합이 끊기고 자모가 분리됐다(강아지 → ㄱㅏㅇ ㅇㅏㅈㅣ).
+     이제 추천 목록 영역(#ai-results)만 부분 갱신하고,
+     조합 중에는 그 갱신도 compositionend 뒤로 미룬다. */
+  function bindActionCards() {
+    bodyEl.querySelectorAll('[data-ai-action]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var topic = document.getElementById('ai-topic-input').value.trim();
+        var searchText = document.getElementById('ai-search-input').value.trim();
+        runAction(btn.dataset.aiAction, topic || (btn.dataset.aiAction === 'voice' ? searchText : ''));
+      });
+    });
+  }
+  function updateAiResults(query, showAll) {
+    var box = document.getElementById('ai-results');
+    if (!box) return;
+    var c = CONTEXTS[lastContextKey] || CONTEXTS[detectContext()];
     var q = cleanText(query || '', 80).toLowerCase();
     var list;
     if (q) {
@@ -22072,6 +22098,19 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       });
     } else if (showAll) list = ACTIONS;
     else list = c.rec.map(function (id) { return ACTION_BY_ID[id]; });
+    box.innerHTML =
+      '<div class="ai-rec-label">' + (q ? '검색 결과 ' + list.length + '개' : showAll ? '전체 23개 기능' : '지금 추천 4개') + '</div>' +
+      (list.length ? list.map(actionCard).join('')
+        : '<div class="ai-empty">찾는 기능이 없어요.<br>다른 말로 검색하거나 Enter로 명령을 실행해 보세요.</div>') +
+      '<div id="ai-status"></div>';
+    bindActionCards();
+  }
+  function renderMain(query, showAll) {
+    view = 'main'; pending = null;
+    var ctxKey = detectContext();
+    lastContextKey = ctxKey;
+    var c = CONTEXTS[ctxKey];
+    var ctx = collectContext('design');
     var prevTopic = '';
     var oldTopic = document.getElementById('ai-topic-input');
     if (oldTopic) prevTopic = oldTopic.value;
@@ -22093,20 +22132,23 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       '<button type="button" class="ai-mic" id="ai-mic-btn" title="음성으로 말하기">🎙️</button></div>' +
       '<input class="ai-input ai-topic" id="ai-topic-input" type="text" placeholder="주제·요청 (선택) · 예: 분수의 덧셈, 세종대왕" value="' +
       esc(prevTopic) + '" aria-label="주제 또는 요청">' +
-      '<div class="ai-rec-label">' + (q ? '검색 결과 ' + list.length + '개' : showAll ? '전체 23개 기능' : '지금 추천 4개') + '</div>' +
-      (list.length ? list.map(actionCard).join('')
-        : '<div class="ai-empty">찾는 기능이 없어요.<br>다른 말로 검색하거나 Enter로 명령을 실행해 보세요.</div>') +
-      '<div id="ai-status"></div>';
+      '<div id="ai-results"></div>';
     syncMode();
+    updateAiResults(query, showAll);
     var search = document.getElementById('ai-search-input');
-    search.addEventListener('input', function () {
-      var val = search.value;
-      var topicVal = document.getElementById('ai-topic-input').value;
-      renderMain(val, false);
-      var s2 = document.getElementById('ai-search-input');
-      var t2 = document.getElementById('ai-topic-input');
-      if (t2) t2.value = topicVal;
-      if (s2) { s2.focus(); s2.setSelectionRange(val.length, val.length); }
+    var topicEl = document.getElementById('ai-topic-input');
+    [search, topicEl].forEach(function (el) {
+      if (!el) return;
+      el.addEventListener('compositionstart', function () { el.dataset.composing = '1'; });
+      el.addEventListener('compositionend', function () { delete el.dataset.composing; });
+    });
+    search.addEventListener('compositionend', function () {
+      updateAiResults(search.value, false);
+    });
+    search.addEventListener('input', function (e) {
+      /* 조합 중에는 아무것도 다시 그리지 않는다 (입력칸 교체·value 덮어쓰기 금지) */
+      if (search.dataset.composing || e.isComposing) return;
+      updateAiResults(search.value, false);
     });
     search.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' && !e.isComposing) {
@@ -22117,13 +22159,6 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     document.getElementById('ai-mic-btn').addEventListener('click', startVoice);
     var keyOpenBtn = document.getElementById('ai-key-open-btn');
     if (keyOpenBtn) keyOpenBtn.addEventListener('click', function () { renderSettings(); });
-    bodyEl.querySelectorAll('[data-ai-action]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var topic = document.getElementById('ai-topic-input').value.trim();
-        var searchText = document.getElementById('ai-search-input').value.trim();
-        runAction(btn.dataset.aiAction, topic || (btn.dataset.aiAction === 'voice' ? searchText : ''));
-      });
-    });
   }
   function renderSettings() {
     view = 'settings';
@@ -22315,7 +22350,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     rec.onresult = function (e) {
       var text = e.results[0][0].transcript;
       var s = document.getElementById('ai-search-input');
-      if (s) s.value = text;
+      if (s && !s.dataset.composing) s.value = text;
       routeCommand(text);
     };
     rec.onerror = function () {
@@ -22435,7 +22470,10 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
         var key = detectContext();
         if (key !== lastContextKey) {
           var search = document.getElementById('ai-search-input');
-          if (!search || !search.value) renderMain('');
+          var ae = document.activeElement;
+          var typingInPanel = ae && panel.contains(ae) &&
+            (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.dataset.composing);
+          if (!typingInPanel && (!search || !search.value)) renderMain('');
         }
       }
     }, 900);
