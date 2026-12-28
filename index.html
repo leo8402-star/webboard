@@ -2260,7 +2260,12 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
 .ai-obj-sec h4 { font-size: calc(23px * var(--ai-fs)); margin: 0 0 6px; }
 .ai-obj-sec ul { padding-left: 24px; font-size: calc(20px * var(--ai-fs)); line-height: 1.55; }
 .ai-obj-sec li { margin-bottom: 4px; }
-.ai-obj-frame { height: 340px; border-radius: 14px; }
+.ai-obj-frame { height: calc(100% - 2px); min-height: 400px; border-radius: 14px; }
+.ai-obj-body:has(> .ai-obj-frame) { overflow: hidden; }
+.overlay-item[data-kind="ai"] > .overlay-resize-handle { width:26px; height:26px; right:-8px; bottom:-8px; z-index:40; opacity:1; }
+.ai-choice-row { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0; }
+.ai-choice-row button { font-size:calc(19px * var(--ai-fs)); font-weight:800; padding:10px 14px;
+  border-radius:999px; border:2px solid rgba(216,180,254,.6); background:rgba(88,28,135,.55); color:#fff; cursor:pointer; }
 .ai-msg { font-size: calc(20px * var(--ai-fs)); line-height: 1.55; padding: 10px 14px; border-radius: 16px; }
 .ai-chat-row input { font-size: calc(19px * var(--ai-fs)); padding: 11px 12px; border-radius: 12px; }
 .ai-chat-row button { font-size: calc(18px * var(--ai-fs)); padding: 0 18px; border-radius: 12px; }
@@ -4234,11 +4239,11 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
         color: typeof conn.color === 'string' ? conn.color.slice(0, 32) : '#38bdf8',
         neon: !!conn.neon,
         /* final76: 위계·반대 관계선 화살표·라벨이 저장/복원에서 사라지지 않게 보존 */
-        ...(conn.rel === 'hierarchy' || conn.rel === 'opposite'
+        ...(['hierarchy','opposite','same','cause','related'].includes(conn.rel)
           ? { rel: conn.rel,
               label: typeof conn.label === 'string' && conn.label
                 ? conn.label.slice(0, 40)
-                : (conn.rel === 'opposite' ? '반대' : '상위 → 하위') }
+                : ({opposite:'반대',hierarchy:'상위 → 하위',same:'같은 부류',cause:'원인 → 결과',related:'관련'}[conn.rel] || '관련') }
           : {})
       };
     }
@@ -5644,8 +5649,8 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
           connectorLayer.appendChild(neonCore);
         }
 
-        /* final75: 위계=상위→하위 화살표, 반대=양방향 화살표+라벨 */
-        if (conn.rel === 'hierarchy' || conn.rel === 'opposite') {
+        /* final75/78: 위계·원인=화살표, 반대=양방향, 같은 부류·관련=라벨만 */
+        if (['hierarchy','opposite','same','cause','related'].includes(conn.rel)) {
           const mkArrow = (tipX, tipY, fromX, fromY) => {
             const ang = Math.atan2(tipY - fromY, tipX - fromX);
             const len = 20, spread = 0.42;
@@ -5683,17 +5688,19 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
             }
             return best;
           };
-          const tTip = outsideT(rectOf(toEl), 0.5, 1);
-          const tip = bez(tTip != null ? tTip : 0.86);
-          const beforeTip = bez(Math.max(0, (tTip != null ? tTip : 0.86) - 0.08));
-          mkArrow(tip.x, tip.y, beforeTip.x, beforeTip.y);
+          if (conn.rel === 'hierarchy' || conn.rel === 'cause' || conn.rel === 'opposite') {
+            const tTip = outsideT(rectOf(toEl), 0.5, 1);
+            const tip = bez(tTip != null ? tTip : 0.86);
+            const beforeTip = bez(Math.max(0, (tTip != null ? tTip : 0.86) - 0.08));
+            mkArrow(tip.x, tip.y, beforeTip.x, beforeTip.y);
+          }
           if (conn.rel === 'opposite') {
             const tTip2 = outsideT(rectOf(fromEl), 0.5, 0);
             const tip2 = bez(tTip2 != null ? tTip2 : 0.14);
             const beforeTip2 = bez(Math.min(1, (tTip2 != null ? tTip2 : 0.14) + 0.08));
             mkArrow(tip2.x, tip2.y, beforeTip2.x, beforeTip2.y);
           }
-          const labelText = conn.label || (conn.rel === 'opposite' ? '반대' : '상위 → 하위');
+          const labelText = conn.label || ({opposite:'반대',hierarchy:'상위 → 하위',same:'같은 부류',cause:'원인 → 결과',related:'관련'}[conn.rel] || '관련');
           const bg = document.createElementNS(svgNS, 'rect');
           const labelW = Math.max(52, labelText.length * 15 + 18);
           /* 같은 행 카드 사이 라벨은 카드에 가리지 않게 카드 위쪽으로 올린다 */
@@ -5812,8 +5819,8 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
         } else {
           targetCtx.stroke();
         }
-        /* final75: 합성(스캔·녹화)에도 위계·반대 관계 표시 */
-        if (conn.rel === 'hierarchy' || conn.rel === 'opposite') {
+        /* final75/78: 합성(스캔·녹화)에도 관계 표시 */
+        if (['hierarchy','opposite','same','cause','related'].includes(conn.rel)) {
           const bez = t => {
             const u = 1 - t;
             return {
@@ -5834,9 +5841,9 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
             targetCtx.fillStyle = connColor;
             targetCtx.fill();
           };
-          drawArrow(bez(0.86), bez(0.78));
+          if (conn.rel === 'hierarchy' || conn.rel === 'cause' || conn.rel === 'opposite') drawArrow(bez(0.86), bez(0.78));
           if (conn.rel === 'opposite') drawArrow(bez(0.14), bez(0.22));
-          const labelText = conn.label || (conn.rel === 'opposite' ? '반대' : '상위 → 하위');
+          const labelText = conn.label || ({opposite:'반대',hierarchy:'상위 → 하위',same:'같은 부류',cause:'원인 → 결과',related:'관련'}[conn.rel] || '관련');
           const mx = c.midX * sx, my = Math.max(20 * scale, c.midY * sy);
           targetCtx.font = `900 ${Math.max(11, 16 * scale)}px "Malgun Gothic",sans-serif`;
           const tw = targetCtx.measureText(labelText).width;
@@ -15892,11 +15899,11 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
           color: typeof c.color === 'string' ? c.color.slice(0, 32) : '#38bdf8',
           neon: !!c.neon,
           /* final76: 보드 JSON 불러오기에서도 관계선 화살표·라벨 보존 */
-          ...(c.rel === 'hierarchy' || c.rel === 'opposite'
+          ...(['hierarchy','opposite','same','cause','related'].includes(c.rel)
             ? { rel: c.rel,
                 label: typeof c.label === 'string' && c.label
                   ? c.label.slice(0, 40)
-                  : (c.rel === 'opposite' ? '반대' : '상위 → 하위') }
+                  : ({opposite:'반대',hierarchy:'상위 → 하위',same:'같은 부류',cause:'원인 → 결과',related:'관련'}[c.rel] || '관련') }
             : {})
         };
       };
@@ -21082,7 +21089,9 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
   };
   var lastCallStatus = null; /* null=아직 호출 없음, 'ok', 'fail' */
   var lastUsedModel = '';
-  var VISUAL = { scene: 1, evaluate: 1, cleanup: 1, formula: 1, wordproblem: 1, shape: 1, transform: 1 };
+  var VISUAL = { scene: 1, evaluate: 1, cleanup: 1, formula: 1, wordproblem: 1, shape: 1, transform: 1,
+    analysis: 1, keywords: 1, links: 1, summary: 1, thermo: 1, expandq: 1, question: 1,
+    rehearsal: 1, yesterday: 1, levels: 1, nextpage: 1 };
   var ACTIONS = [
     { id:'design', ic:'🧭', name:'수업 한 판 자동 설계', desc:'미션·탐구 질문·문어·QR 구역을 한 번에', kw:'설계 수업준비 도입 전개 정리 미션 차트 qr' },
     { id:'analysis', ic:'🧩', name:'학생 생각 실시간 분석', desc:'QR 카드를 묶고 오개념과 다음 질문 찾기', kw:'학생 의견 분석 묶기 분류 오개념 qr 카드' },
@@ -21294,15 +21303,37 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       var c = el.querySelector('.curtain-editor');
       return cleanText(c ? c.innerText : el.innerText, 500);
     }
-    if (kind === 'ai' && el._aiData) return cleanText(el._aiData.title + ' ' + (el._aiData.summary || ''), 500);
+    if (kind === 'ai' && el._aiData) {
+      var aiSecs = (el._aiData.sections || []).map(function (sec) {
+        return sec.heading + ': ' + (sec.items || []).join(', ');
+      }).join(' / ');
+      return cleanText(el._aiData.title + ' ' + (el._aiData.summary || '') + ' ' + aiSecs, 900);
+    }
     if (kind === 'qrboard' && el._qrData) return 'QR 구역: ' + cleanText(el._qrData.name, 80);
-    if (kind === 'image') return el.dataset.mediaType === 'video' ? '선택한 영상 개체' : '선택한 이미지';
-    var data = null;
-    try {
-      var item = serializeOverlays().filter(function (i) { return i.id === el.dataset.overlayId; })[0];
-      data = item && item.data;
-    } catch (_) {}
-    if (data) return cleanText(JSON.stringify(data).replace(/[{}\[\]"]/g,' '), 700);
+    if (kind === 'image') return el.dataset.mediaType === 'video' ? '영상 개체' : '이미지 개체';
+    /* final78: 차트·IB 개체는 노드 글자만 뽑는다. 선택 바 버튼 글자 등 UI 문구 제외 */
+    var chartData = el._octoData || el._fishData || el._tlData || el._vcData || el._ibData;
+    if (chartData) {
+      var words = [];
+      (function walk(v, depth) {
+        if (depth > 5 || words.length > 40) return;
+        if (typeof v === 'string') {
+          var t = cleanText(v, 120);
+          if (t && !/^(ov_|conn_|#|https?:|data:)/.test(t) && t.length > 1) words.push(t);
+        } else if (Array.isArray(v)) v.forEach(function (x) { walk(x, depth + 1); });
+        else if (v && typeof v === 'object') {
+          ['text','title','label','name','center','heading','question'].forEach(function (k) {
+            if (v[k] != null) walk(v[k], depth + 1);
+          });
+          ['nodes','items','children','rows','cols','sections'].forEach(function (k) {
+            if (v[k] != null) walk(v[k], depth + 1);
+          });
+        }
+      })(chartData, 0);
+      var uniq = [];
+      words.forEach(function (w) { if (uniq.indexOf(w) < 0) uniq.push(w); });
+      return cleanText(uniq.join(' · '), 700);
+    }
     var clone = el.cloneNode(true);
     clone.querySelectorAll('.overlay-card-controls,button').forEach(function (n) { n.remove(); });
     return cleanText(clone.innerText, 400);
@@ -21318,9 +21349,30 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
         })
       };
     });
-    var objects = overlayEls().slice(0, 40).map(function (el) {
-      return { kind: el.dataset.kind, text: overlayText(el) };
+    /* final78: 판서 전체 인식 — 현재 페이지 모든 개체를 id·위치와 함께 보낸다.
+       AI가 기존 글상자 자체를 가리켜 연결·분류할 수 있어야 한다. */
+    var selId0 = state.selectedOverlayId || '';
+    var objects = overlayEls().slice(0, 80).map(function (el) {
+      return { id: el.dataset.overlayId, kind: el.dataset.kind, text: overlayText(el),
+        x: Math.round(parseFloat(el.style.left) || 0), y: Math.round(parseFloat(el.style.top) || 0),
+        w: Math.round(el.offsetWidth || 0), h: Math.round(el.offsetHeight || 0),
+        selected: el.dataset.overlayId === selId0 };
     }).filter(function (o) { return o.text; });
+    var textObjects = objects.filter(function (o) { return o.kind === 'text'; });
+    var chartObjects = objects.filter(function (o) {
+      return ['octopus','fishbone','timeline','qrboard','ib-widget'].indexOf(o.kind) >= 0 ||
+        o.kind.indexOf('vc-') === 0 || o.kind.indexOf('chart') >= 0;
+    });
+    var imageObjects = objects.filter(function (o) { return o.kind === 'image'; });
+    var strokeInfo = { count: (state.strokes || []).length, tools: {}, colors: [] };
+    (state.strokes || []).slice(0, 400).forEach(function (st) {
+      if (!st) return;
+      var tool = st.tool || 'pen';
+      strokeInfo.tools[tool] = (strokeInfo.tools[tool] || 0) + 1;
+      if (st.color && strokeInfo.colors.indexOf(st.color) < 0 && strokeInfo.colors.length < 8) {
+        strokeInfo.colors.push(st.color);
+      }
+    });
     var mission = null;
     try {
       var m = window.__f55 && window.__f55.mission;
@@ -21336,11 +21388,23 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       });
     } catch (_) {}
     var sel = selectedEl();
+    var existingConnectors = (state.connectors || []).slice(0, 60).map(function (c) {
+      return { fromId: c.fromId, toId: c.toId, rel: c.rel || '', label: c.label || '' };
+    });
+    var selectedIds = overlayEls().filter(function (el) {
+      return el.classList.contains('selected') || el.dataset.overlayId === state.selectedOverlayId;
+    }).map(function (el) { return el.dataset.overlayId; });
     return {
       action: actionId,
       background: state.bgMode,
-      selected: sel ? { kind: sel.dataset.kind, text: overlayText(sel) } : null,
+      selected: sel ? { id: sel.dataset.overlayId, kind: sel.dataset.kind, text: overlayText(sel) } : null,
       objects: objects,
+      textObjects: textObjects,
+      chartObjects: chartObjects,
+      imageCount: imageObjects.length,
+      strokes: strokeInfo,
+      connectors: existingConnectors,
+      selectedIds: selectedIds,
       mission: mission,
       qrZones: zones,
       pages: pages,
@@ -21350,7 +21414,9 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
   }
   function contextSummary(ctx, actionId) {
     var bits = [];
-    bits.push('개체 ' + ctx.objects.length + '개');
+    bits.push('현재 페이지 개체 ' + ctx.objects.length + '개(글상자 ' +
+      (ctx.textObjects ? ctx.textObjects.length : 0) + '개·판서 획 ' +
+      (ctx.strokes ? ctx.strokes.count : 0) + '개)');
     var cards = ctx.qrZones.reduce(function (n, z) { return n + z.cards.length; }, 0);
     if (cards) bits.push('QR 카드 ' + cards + '장(이름은 익명 #N으로 바꿔 전송)');
     if (ctx.selected) bits.push('선택 개체 1개');
@@ -21400,7 +21466,11 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       graph: null,
       command: null,
       keywords: [],
-      relations: []
+      relations: [],
+      /* final78: 기존 개체 자체를 잇고 묶기 위한 참조 */
+      objectLinks: [],
+      objectGroups: [],
+      badge: cleanText(r.badge, 180)
     };
     if (Array.isArray(r.sections)) {
       out.sections = r.sections.slice(0, 6).map(function (s) {
@@ -21434,7 +21504,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     }
     if (r.graph && typeof r.graph === 'object') {
       out.graph = {
-        type: ['line','parabola','triangle','rectangle','circle'].indexOf(r.graph.type) >= 0 ? r.graph.type : 'line',
+        type: ['line','parabola','triangle','rectangle','circle','bar'].indexOf(r.graph.type) >= 0 ? r.graph.type : 'line',
         a: clampNum(r.graph.a, -5, 5, 1), b: clampNum(r.graph.b, -10, 10, 0),
         c: clampNum(r.graph.c, -10, 10, 0)
       };
@@ -21448,12 +21518,38 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
         return { name: cleanText(k && k.name, 40), items: strArr(k && k.items, 6, 200) };
       }).filter(function (k) { return k.name; });
     }
+    var REL_TYPES = ['hierarchy','opposite','same','cause','related'];
     if (Array.isArray(r.relations)) {
       out.relations = r.relations.slice(0, 10).map(function (rel) {
         return { from: cleanText(rel && rel.from, 40), to: cleanText(rel && rel.to, 40),
-          type: (rel && rel.type) === 'opposite' ? 'opposite' : 'hierarchy',
+          type: REL_TYPES.indexOf(rel && rel.type) >= 0 ? rel.type : 'related',
           label: cleanText(rel && rel.label, 40) };
       }).filter(function (rel) { return rel.from && rel.to && rel.from !== rel.to; });
+    }
+    if (Array.isArray(r.objectLinks)) {
+      out.objectLinks = r.objectLinks.slice(0, 16).map(function (l) {
+        return { fromId: cleanText(l && l.fromId, 64), toId: cleanText(l && l.toId, 64),
+          fromText: cleanText(l && l.fromText, 160), toText: cleanText(l && l.toText, 160),
+          type: REL_TYPES.indexOf(l && l.type) >= 0 ? l.type : 'related',
+          label: cleanText(l && l.label, 40) };
+      }).filter(function (l) {
+        return (l.fromId || l.fromText) && (l.toId || l.toText) &&
+          !(l.fromId && l.fromId === l.toId);
+      });
+    }
+    if (Array.isArray(r.objectGroups)) {
+      out.objectGroups = r.objectGroups.slice(0, 8).map(function (g) {
+        return { name: cleanText(g && g.name, 40),
+          objectIds: strArr(g && g.objectIds, 30, 64),
+          objectTexts: strArr(g && g.objectTexts, 30, 160) };
+      }).filter(function (g) { return g.name && (g.objectIds.length || g.objectTexts.length); });
+    }
+    /* links(글자 쌍)도 기존 개체 연결 후보로 함께 쓴다 */
+    if (!out.objectLinks.length && out.links.length) {
+      out.objectLinks = out.links.map(function (l) {
+        return { fromId: '', toId: '', fromText: l.from, toText: l.to,
+          type: 'related', label: cleanText(l.reason, 40) || '관련' };
+      });
     }
     if (actionId === 'keywords' && !out.keywords.length && out.sections.length) {
       out.keywords = out.sections.slice(0, 8).map(function (sec) {
@@ -21483,7 +21579,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       if (actionId === 'keywords') {
         out.sections = out.keywords.map(function (k) { return { heading: k.name, items: k.items }; });
       }
-    } else {
+    } else if (actionId === 'keywords') {
       out.relations = [];
     }
     if (!out.summary && out.sections.length) out.summary = out.sections[0].items[0] || '';
@@ -21520,6 +21616,99 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     });
     return out.slice(0, 8);
   }
+
+  /* final78 데모: 기존 글상자 자체를 잇고 묶는 예시 + 주제 맞춤 미니앱 */
+  var DEMO_CATEGORIES = [
+    ['동물', ['참새','오징어','호랑이','강아지','고양이','토끼','물고기','새','개','소','말','돼지','닭','개구리','나비','벌','사자','코끼리','원숭이','곰','여우','늑대','상어','고래','문어','게','새우']],
+    ['식물', ['나무','꽃','풀','잎','씨앗','소나무','장미','해바라기','사과나무']],
+    ['날씨·물', ['비','눈','구름','바람','증발','응결','수증기','물','강','바다','호수']],
+    ['탈것', ['자동차','버스','기차','비행기','배','자전거']],
+    ['음식', ['밥','빵','우유','사과','바나나','김치','떡']]
+  ];
+  function demoCategoryOf(text) {
+    var t = cleanText(text, 80);
+    for (var i = 0; i < DEMO_CATEGORIES.length; i++) {
+      if (DEMO_CATEGORIES[i][1].some(function (w) { return t === w || t.indexOf(w) >= 0; })) {
+        return DEMO_CATEGORIES[i][0];
+      }
+    }
+    return '';
+  }
+  function demoObjectLinks(ctx) {
+    var texts = (ctx.textObjects || []).filter(function (o) { return o.text; });
+    var links = [];
+    for (var i = 0; i < texts.length && links.length < 10; i++) {
+      for (var j = i + 1; j < texts.length && links.length < 10; j++) {
+        var ca = demoCategoryOf(texts[i].text), cb = demoCategoryOf(texts[j].text);
+        if (ca && ca === cb) {
+          links.push({ fromId: texts[i].id, toId: texts[j].id,
+            fromText: texts[i].text, toText: texts[j].text,
+            type: 'same', label: '같은 ' + ca });
+        }
+      }
+    }
+    if (!links.length) {
+      for (var k = 0; k + 1 < texts.length && links.length < 6; k++) {
+        links.push({ fromId: texts[k].id, toId: texts[k + 1].id,
+          fromText: texts[k].text, toText: texts[k + 1].text,
+          type: 'related', label: '관련' });
+      }
+    }
+    return links;
+  }
+  function demoObjectGroups(ctx, kwNames) {
+    var texts = (ctx.textObjects || []).filter(function (o) { return o.text; });
+    var groups = [], used = {};
+    (kwNames || []).forEach(function (name) {
+      var mine = texts.filter(function (o) {
+        return !used[o.id] && (o.text.indexOf(name) >= 0 || demoCategoryOf(o.text) === name ||
+          name.indexOf(demoCategoryOf(o.text)) >= 0 && demoCategoryOf(o.text));
+      });
+      mine.forEach(function (o) { used[o.id] = 1; });
+      if (mine.length) groups.push({ name: name,
+        objectIds: mine.map(function (o) { return o.id; }),
+        objectTexts: mine.map(function (o) { return o.text; }) });
+    });
+    if (!groups.length && texts.length) {
+      var byCat = {};
+      texts.forEach(function (o) {
+        var cat = demoCategoryOf(o.text) || '모아 보기';
+        (byCat[cat] = byCat[cat] || []).push(o);
+      });
+      Object.keys(byCat).slice(0, 6).forEach(function (cat) {
+        groups.push({ name: cat,
+          objectIds: byCat[cat].map(function (o) { return o.id; }),
+          objectTexts: byCat[cat].map(function (o) { return o.text; }) });
+      });
+    }
+    return groups;
+  }
+  function demoMiniappFor(topic, userText) {
+    var t = cleanText((userText || '') + ' ' + (topic || ''), 200);
+    if (/분수/.test(t)) {
+      return { title: '분수 문제 퀴즈', questions: [
+        { q: '1/2 + 1/4 = ?', choices: ['2/6', '3/4', '1/6'], answer: 1,
+          explain: '1/2를 2/4로 바꾸면 2/4 + 1/4 = 3/4예요.' },
+        { q: '피자를 똑같이 8조각으로 나눠 3조각을 먹었어요. 먹은 양은?', choices: ['3/8', '8/3', '3/5'], answer: 0,
+          explain: '전체 8조각 중 3조각이니 3/8이에요.' },
+        { q: '2/3와 크기가 같은 분수는?', choices: ['3/4', '4/6', '2/6'], answer: 1,
+          explain: '분자와 분모에 같은 수 2를 곱하면 4/6, 크기는 같아요.' },
+        { q: '5/6 - 1/6 = ?', choices: ['4/6', '6/6', '4/12'], answer: 0,
+          explain: '분모가 같으면 분자끼리 빼요. 5-1=4, 그래서 4/6예요.' },
+        { q: '가장 큰 분수는?', choices: ['1/2', '1/3', '1/4'], answer: 0,
+          explain: '분자가 같으면 분모가 작을수록 한 조각이 커요.' }
+      ]};
+    }
+    if (/곱셈|구구단/.test(t)) {
+      return { title: '곱셈 퀴즈', questions: [
+        { q: '7 × 8 = ?', choices: ['54', '56', '64'], answer: 1, explain: '7×8=56이에요.' },
+        { q: '9 × 6 = ?', choices: ['54', '56', '45'], answer: 0, explain: '9×6=54예요.' },
+        { q: '사탕이 한 봉지에 6개씩 4봉지 있어요. 모두 몇 개?', choices: ['10개', '20개', '24개'], answer: 2, explain: '6×4=24개예요.' },
+        { q: '8 × 5 = ?', choices: ['35', '40', '45'], answer: 1, explain: '8×5=40이에요.' }
+      ]};
+    }
+    return null;
+  }
   function demoResult(actionId, ctx, userText, manualNames) {
     var topic = topicOf(ctx);
     var cards = [];
@@ -21543,7 +21732,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       thermometer: { score: cards.length ? Math.min(92, 45 + cards.length * 6) : 55,
         label: cards.length >= 5 ? '생각이 활발해요' : '생각이 모이는 중',
         advice: '서로 다른 의견을 한 번 더 들어 보세요.' },
-      miniapp: { title: topic + ' 퀴즈', questions: [
+      miniapp: demoMiniappFor(topic, userText) || { title: topic + ' 퀴즈', questions: [
         { q: topic + '을 탐구할 때 가장 먼저 할 일은?', choices:['궁금한 점 정하기','정답 외우기','그림만 보기'], answer:0, explain:'좋은 질문이 탐구의 출발점이에요.' },
         { q: '내 생각을 설득력 있게 말하려면?', choices:['크게 말하기','근거 들기','빨리 말하기'], answer:1, explain:'근거가 생각을 단단하게 해요.' },
         { q: '친구와 생각이 다를 때 좋은 태도는?', choices:['무시하기','이유 물어보기','자리 피하기'], answer:1, explain:'다른 생각에서 새 질문이 나와요.' }
@@ -21580,15 +21769,21 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       base.question = base.sections[2].items[0];
     }
     if (actionId === 'links') {
-      var texts = ctx.objects.map(function (o) { return o.text; }).filter(Boolean);
-      base.links = [
-        { from: texts[0] || topic, to: texts[1] || '근거', reason:'원인과 근거로 이어져요.' },
-        { from: topic, to: '새 질문', reason:'아직 설명되지 않은 부분이 다음 탐구가 돼요.' }
-      ];
-      base.sections = [{ heading:'찾은 연결', items: base.links.map(function (l) {
-        return l.from + ' ↔ ' + l.to + ' — ' + l.reason; }) }];
+      /* final78: 새 카드를 만들지 않고 기존 글상자 자체를 잇는다 */
+      base.objectLinks = demoObjectLinks(ctx);
+      base.links = base.objectLinks.map(function (l) {
+        return { from: l.fromText, to: l.toText, reason: l.label };
+      });
+      base.summary = base.objectLinks.length
+        ? '칠판에 있는 글상자 ' + (ctx.textObjects || []).length + '개 사이에서 연결 ' +
+          base.objectLinks.length + '개를 찾았어요. 이 페이지에서는 글상자 자체를 선으로 이어요.'
+        : '이을 글상자가 아직 부족해요. 글상자를 2개 이상 적어 두면 그 개체들을 바로 이어요.';
+      base.sections = [{ heading:'찾은 연결', items: base.objectLinks.length
+        ? base.objectLinks.map(function (l) { return l.fromText + ' ↔ ' + l.toText + ' — ' + l.label; })
+        : ['글상자를 2개 이상 만들어 보세요. 예: 참새 · 오징어 · 호랑이'] }];
     }
     if (actionId === 'wordproblem') {
+      base.graph = { type: 'bar', a: 3, b: 5, c: 2 };
       base.sections = [
         { heading:'그림으로', items:['아는 양과 구할 양을 막대 그림으로 나눠 그려 보세요.'] },
         { heading:'표로', items:['조건을 표에 넣으면 관계가 한눈에 보여요.'] },
@@ -21667,6 +21862,42 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
         base.relations.push({ from: kwNames[1], to: kwNames[2], type: 'opposite', label: '반대' });
       }
       base.sections = base.keywords.map(function (k) { return { heading: k.name, items: k.items }; });
+      /* final78: 현 페이지에서는 기존 글상자를 키워드별로 묶어 배치한다 */
+      base.objectGroups = demoObjectGroups(ctx, kwNames);
+      if (base.objectGroups.length) {
+        var groupedNames = base.objectGroups.map(function (g) { return g.name; });
+        /* 실제 묶인 그룹이 키워드와 다르면(동물 등) 키워드 목록도 맞춘다 */
+        if (!manualKw.length && groupedNames.join('|') !== kwNames.join('|')) {
+          base.keywords = base.objectGroups.map(function (g) {
+            return { name: g.name, items: g.objectTexts.slice() };
+          });
+          base.sections = base.keywords.map(function (k) { return { heading: k.name, items: k.items }; });
+          base.relations = [];
+        }
+      }
+      base.objectLinks = demoObjectLinks(ctx);
+    }
+    if (actionId === 'yesterday') {
+      var prevTexts = [];
+      (ctx.pages || []).forEach(function (pg) { (pg.texts || []).forEach(function (t) { prevTexts.push(t); }); });
+      (ctx.textObjects || []).forEach(function (o) { if (o.text) prevTexts.push(o.text); });
+      var uniqPrev = [];
+      prevTexts.forEach(function (t) { if (t && uniqPrev.indexOf(t) < 0) uniqPrev.push(t); });
+      base.miniapp = { title: '지난 칠판 복습 퀴즈', questions: uniqPrev.slice(0, 4).map(function (t, i) {
+        var others = uniqPrev.filter(function (x) { return x !== t; }).slice(0, 2);
+        while (others.length < 2) others.push('아직 배우지 않은 내용 ' + (others.length + 1));
+        var choices = [t].concat(others);
+        var rot = i % 3;
+        choices = choices.slice(rot).concat(choices.slice(0, rot));
+        return { q: '지난 칠판에 있었던 내용은?', choices: choices,
+          answer: choices.indexOf(t), explain: '지난 페이지에 적혀 있던 내용이에요.' };
+      })};
+      if (!base.miniapp.questions.length) base.miniapp = demoMiniappFor(topic, userText) || base.miniapp;
+    }
+    if (STRUCT_ACTIONS[actionId] && actionId !== 'keywords' && actionId !== 'links') {
+      base.badge = ACTION_BY_ID[actionId].name + ': ' +
+        cleanText(base.summary || base.question || topic, 110);
+      if (!base.objectLinks) base.objectLinks = demoObjectLinks(ctx).slice(0, 4);
     }
     if (actionId === 'voice') {
       base.command = parseCommand(userText || topic);
@@ -21678,6 +21909,15 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
   function parseCommand(text) {
     var t = String(text || '');
     var min = t.match(/(\d+)\s*분/);
+    /* final78: "분수 문제 만들어줘"는 그래프가 아니라 풀 수 있는 퀴즈 개체로 */
+    if (/시간여행/.test(t)) return { kind:'action', actionId:'timetravel', text:t };
+    if (/문제|퀴즈|게임|미니앱/.test(t) && !/가림막|은박지/.test(t)) {
+      return { kind:'action', actionId:'miniapp', text:t };
+    }
+    if (/키워드|분류/.test(t)) return { kind:'action', actionId:'keywords', text:t };
+    if (/숨은 연결|연결.*찾|관계.*찾/.test(t)) return { kind:'action', actionId:'links', text:t };
+    if (/토론|반대 의견|찬반/.test(t)) return { kind:'action', actionId:'debate', text:t };
+    if (/수업.*정리|오늘 배운|마무리 정리/.test(t)) return { kind:'action', actionId:'summary', text:t };
     if (/타이머|시간/.test(t)) return { kind:'timer', minutes: min ? Number(min[1]) : 3, text:t };
     if (/문어|마인드맵/.test(t)) return { kind:'octopus', text:t.replace(/문어|마인드맵|만들어|열어|줘/g,'').trim() || '오늘의 탐구' };
     if (/추첨|뽑기/.test(t)) return { kind:'picker', text:t };
@@ -21688,7 +21928,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
         return { kind:'action', actionId:a.id, text:t };
       }
     }
-    return { kind:'timer', minutes:3, text:t };
+    return { kind:'unknown', text:t };
   }
   function commandLabel(cmd) {
     if (!cmd) return '명령 없음';
@@ -21696,6 +21936,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     if (cmd.kind === 'octopus') return '문어 차트 만들기: ' + (cmd.text || '오늘의 탐구');
     if (cmd.kind === 'picker') return '추첨기 열기';
     if (cmd.kind === 'action' && ACTION_BY_ID[cmd.actionId]) return ACTION_BY_ID[cmd.actionId].name + ' 실행';
+    if (cmd.kind === 'unknown') return '이해하지 못한 명령';
     return '타이머 열기';
   }
 
@@ -21796,23 +22037,51 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       '"miniapp":{"title":"게임 제목","questions":[{"q":"문제","choices":["보기"],"answer":0,"explain":"설명"}]},' +
       '"graph":{"type":"line|parabola|triangle|rectangle|circle","a":1,"b":0,"c":0},' +
       '"keywords":[{"name":"키워드","items":["분류된 내용"]}],' +
-      '"relations":[{"from":"키워드","to":"키워드","type":"hierarchy|opposite","label":"관계 이름"}],' +
+      '"relations":[{"from":"키워드","to":"키워드","type":"hierarchy|opposite|same|cause|related","label":"관계 이름"}],' +
+      '"objectLinks":[{"fromId":"기존 개체 id","toId":"기존 개체 id","fromText":"개체 글자","toText":"개체 글자","type":"same|opposite|hierarchy|cause|related","label":"같은 동물처럼 짧은 관계 이름"}],' +
+      '"objectGroups":[{"name":"키워드","objectIds":["기존 개체 id"],"objectTexts":["개체 글자"]}],' +
+      '"badge":"현 페이지에 붙일 한 줄 요약 배지",' +
       '"command":{"kind":"timer|octopus|picker|action","minutes":3,"text":"명령","actionId":"기능 id"}}',
       '기능에 필요 없는 필드는 비워 두세요. 미니앱은 문제 4~6개, 보기 3개씩 만드세요.',
+      '판서 전체 인식: 맥락 JSON의 objects/textObjects/chartObjects/qrZones/pages/strokes를 현재 페이지 전체로 읽으세요. selected는 강조 맥락일 뿐, 선택 개체만 보지 마세요.',
+      '기존 개체 활용: 숨은 연결·키워드 분류·분석처럼 칠판 글을 구조화할 때는 새 글상자를 만들지 말고 objectLinks/objectGroups에 맥락의 기존 개체 id와 글자를 정확히 적으세요. 없는 id를 지어내지 마세요. 예: 참새·오징어·호랑이 글상자가 있으면 그 개체들을 type "same", label "같은 동물"로 이으세요.',
+      '미니앱·게임·퀴즈 요청이면 설명 카드가 아니라 miniapp.questions에 실제로 풀 수 있는 문제를 넣으세요. 정답 answer는 보기 인덱스(0부터)이고 explain에 풀이를 쓰세요.',
       actionId === 'scene'
         ? '장면 이해: 첨부 이미지를 실제로 보고 sections를 "보이는 것", "읽은 글자", "수업 질문 제안" 세 소제목으로 채우세요. 읽은 글자는 보이는 대로 옮기고, 안 보이면 없다고 쓰세요. summary에는 무엇이 보이는지 한두 문장으로 쓰세요.'
         : actionId === 'evaluate'
         ? '학생 학습 자료 평가: QR 카드·선택 개체·첨부 이미지를 근거로 sections를 "잘한 점", "보완할 점", "다음 피드백", "수준 판단 근거"로 채우세요. 학생 실명을 쓰지 말고 익명 #N으로 부르세요. 단정적인 등급 대신 근거를 들어 설명하세요.'
         : actionId === 'expandq'
         ? '질문 확장하기: 하나의 질문을 넓히는 기능입니다. sections를 "사실적 질문", "개념적 질문", "논쟁적 질문"으로 채우고 각 소제목에 서로 다른 갈래의 질문을 2~3개씩 넣으세요. question에는 원래 질문을 그대로 넣으세요.'
+        : actionId === 'links'
+        ? '숨은 연결 발견: 기존 글상자·개체 사이 의미 관계를 objectLinks에 넣으세요. 같은 부류는 type "same", 반대는 "opposite", 위계·상하는 "hierarchy"(상위를 from), 원인과 결과는 "cause"(원인을 from)로 하고 label에 "같은 동물", "반대", "원인 → 결과"처럼 짧게 쓰세요. fromId/toId는 맥락 개체 id를 그대로 쓰고 fromText/toText에 개체 글자를 적으세요. sections에는 찾은 연결을 한 줄씩 적으세요.'
+        : actionId === 'yesterday'
+        ? '어제 칠판 복습: 지난 페이지 글에서 복습 퀴즈를 miniapp.questions에 4~6개 넣으세요. 보기 3개, answer는 정답 인덱스, explain은 짧은 풀이입니다.'
+        : actionId === 'miniapp'
+        ? '즉석 미니앱: 요청 주제에 맞는 퀴즈·게임 문제를 miniapp에 넣으세요. 문제는 4~6개, 보기는 3개, answer는 정답 인덱스, explain은 짧은 풀이입니다. sections는 비워도 됩니다.'
         : actionId === 'keywords'
         ? '키워드 분류: 칠판에 적힌 글(개체 텍스트·QR 카드·판서 페이지 글자)을 읽어 키워드 3~6개를 뽑고, 각 키워드에 관련 내용을 items로 분류해 keywords에 넣으세요. ' +
           ((cleanManualNames(manualNames).length ? cleanManualNames(manualNames) : parseManualKeywords(userText)).length
             ? '선생님이 정한 키워드(' + (cleanManualNames(manualNames).length ? cleanManualNames(manualNames) : parseManualKeywords(userText)).join(', ') + ')를 그대로 써서 분류하세요. 키워드를 새로 만들지 마세요. '
             : '키워드는 글에서 자동으로 생성하세요. ') +
-          'relations에는 키워드 사이 관계를 넣으세요. 위계·상하 관계는 type "hierarchy"로 상위 키워드를 from, 하위 키워드를 to에 넣고, 반대 관계는 type "opposite"로 넣으세요. label에는 "상위 → 하위" 또는 "반대"처럼 짧게 쓰세요. relations의 from/to는 keywords의 name과 정확히 같아야 합니다. sections도 키워드별로 같은 내용으로 채우세요.'
+          'relations에는 키워드 사이 관계를 넣으세요. 위계·상하 관계는 type "hierarchy"로 상위 키워드를 from, 하위 키워드를 to에 넣고, 반대 관계는 type "opposite", 같은 부류는 "same", 원인과 결과는 "cause"로 넣으세요. label에는 짧게 쓰세요. relations의 from/to는 keywords의 name과 정확히 같아야 합니다. sections도 키워드별로 같은 내용으로 채우세요. 또 objectGroups에 각 키워드에 속하는 기존 글상자 개체의 id와 글자를 적으세요. 현 페이지에서는 그 글상자 자체를 키워드별로 묶어 배치합니다.'
         : '',
-      '칠판 맥락 JSON: ' + JSON.stringify(ctx).slice(0, 14000)
+      '칠판 맥락 JSON: ' + (function () {
+        var copy = JSON.parse(JSON.stringify(ctx));
+        var json = JSON.stringify(copy);
+        while (json.length > 14000 && copy.objects && copy.objects.length > 8) {
+          copy.objects = copy.objects.slice(0, Math.floor(copy.objects.length * 0.7));
+          copy.textObjects = (copy.textObjects || []).slice(0, copy.objects.length);
+          json = JSON.stringify(copy);
+        }
+        if (json.length > 14000 && copy.pages) { copy.pages = copy.pages.slice(-3); json = JSON.stringify(copy); }
+        if (json.length > 14000) {
+          copy.qrZones = (copy.qrZones || []).map(function (z) {
+            return { zone: z.zone, cards: (z.cards || []).slice(0, 20) };
+          });
+          json = JSON.stringify(copy);
+        }
+        return json;
+      })()
     ].join('\n');
   }
   var lastImageNote = '';
@@ -21868,8 +22137,9 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
         '”라는 질문 좋네요. 근거를 하나 더 찾아보면 생각이 더 단단해져요. ' +
         'API 키를 넣으면 실제 인물·토론 상대처럼 이어서 답해요.');
     }
+    var boardTexts = (ctx.objects || []).map(function (o) { return o.text; }).filter(Boolean).slice(0, 12).join(' / ');
     var prompt = '초등학교 수업 대화입니다. 역할: ' + (data.persona || ACTION_BY_ID[actionId].name) +
-      '\n주제: ' + data.title + '\n지금까지 대화: ' +
+      '\n주제: ' + data.title + '\n지금 칠판 글: ' + boardTexts + '\n지금까지 대화: ' +
       JSON.stringify((data.messages || []).slice(-8)) +
       '\n학생/교사 질문: ' + question +
       '\n한국어로 3~5문장, 초등학생 눈높이로 답하고 마지막에 생각할 질문 하나를 던지세요. JSON 없이 본문만 출력하세요.';
@@ -21888,25 +22158,29 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     var data = JSON.stringify(mini).replace(/</g, '\\u003c');
     return '<!doctype html><html lang="ko"><head><meta charset="utf-8">' +
       '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'">' +
-      '<style>body{font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;margin:0;padding:20px;background:#f5f3ff;color:#18181b}' +
-      'h1{font-size:28px;margin:0 0 6px}.score{font-size:18px;font-weight:800;color:#7c3aed;margin-bottom:12px}' +
-      '.q{font-size:25px;font-weight:800;line-height:1.45;margin:12px 0}' +
-      'button{display:block;width:100%;text-align:left;font-size:21px;font-weight:700;padding:14px 16px;margin:9px 0;' +
-      'border:2px solid #ddd6fe;border-radius:14px;background:#fff;cursor:pointer}' +
+      '<style>body{font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;margin:0;padding:26px 30px;background:#f5f3ff;color:#18181b;box-sizing:border-box}' +
+      'h1{font-size:34px;margin:0 0 8px}.score{font-size:21px;font-weight:800;color:#7c3aed;margin-bottom:14px}' +
+      '.q{font-size:31px;font-weight:800;line-height:1.45;margin:14px 0}' +
+      'button{display:block;width:100%;text-align:left;font-size:25px;font-weight:700;padding:16px 18px;margin:11px 0;' +
+      'border:2px solid #ddd6fe;border-radius:16px;background:#fff;cursor:pointer}' +
       'button.ok{background:#dcfce7;border-color:#22c55e}button.no{background:#ffe4e6;border-color:#f43f5e}' +
-      '.ex{font-size:19px;line-height:1.55;background:#fff;border-radius:12px;padding:12px 14px}</style></head><body>' +
+      '.ex{font-size:22px;line-height:1.55;background:#fff;border-radius:14px;padding:14px 16px}</style></head><body>' +
       '<h1></h1><div class="score"></div><div id="app"></div><script>' +
       'var M=' + data + ';var i=0,score=0,done=false;' +
       'document.querySelector("h1").textContent=M.title;' +
       'function render(){var app=document.getElementById("app");' +
       'document.querySelector(".score").textContent="문제 "+Math.min(i+1,M.questions.length)+" / "+M.questions.length+" · 점수 "+score;' +
-      'if(i>=M.questions.length){app.innerHTML="<div class=q>끝! 점수는 "+score+"점이에요 🎉</div>";return;}' +
+      'if(i>=M.questions.length){app.innerHTML="<div class=q>끝! 점수는 "+score+" / "+M.questions.length+"점이에요 🎉</div>";' +
+      'var r=document.createElement("button");r.textContent="↻ 다시 하기";' +
+      'r.onclick=function(){i=0;score=0;render();};app.appendChild(r);return;}' +
       'var q=M.questions[i];done=false;app.innerHTML="";var d=document.createElement("div");d.className="q";d.textContent=q.q;app.appendChild(d);' +
       'q.choices.forEach(function(c,idx){var b=document.createElement("button");b.textContent=(idx+1)+". "+c;' +
       'b.onclick=function(){if(done)return;done=true;var ok=idx===q.answer;if(ok)score++;b.className=ok?"ok":"no";' +
+      'document.querySelector(".score").textContent="문제 "+(i+1)+" / "+M.questions.length+" · 점수 "+score;' +
       'var ex=document.createElement("div");ex.className="ex";ex.textContent=(ok?"정답! ":"아쉬워요. ")+(q.explain||"");app.appendChild(ex);' +
       'var n=document.createElement("button");n.textContent=i+1>=M.questions.length?"결과 보기":"다음 문제";' +
       'n.onclick=function(){i++;render();};app.appendChild(n);};app.appendChild(b);});}' +
+      'window.addEventListener("message",function(e){if(e.data&&e.data.aiFontScale){document.body.style.zoom=e.data.aiFontScale;}});' +
       'render();<\/script></body></html>';
   }
   function drawGraph(canvas, g) {
@@ -21915,6 +22189,24 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     var H = canvas.height = 480;
     ctx.clearRect(0, 0, W, H);
     ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+    if (g.type === 'bar') {
+      var vals = [Math.max(0, g.a), Math.max(0, g.b), Math.max(0, g.c)];
+      var maxV = Math.max(1, vals[0], vals[1], vals[2]);
+      var labels2 = ['아는 양', '구할 양', '비교할 양'];
+      var cols2 = ['#38bdf8', '#f472b6', '#4ade80'];
+      var bw = W / 6;
+      vals.forEach(function (v, i) {
+        var bh = (H - 150) * v / maxV;
+        var bx = W * (0.14 + i * 0.28), by = H - 80 - bh;
+        ctx.fillStyle = cols2[i]; ctx.fillRect(bx, by, bw, bh);
+        ctx.fillStyle = '#18181b'; ctx.font = 'bold 34px "Malgun Gothic",sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(String(Math.round(v * 10) / 10), bx + bw / 2, by - 14);
+        ctx.font = 'bold 28px "Malgun Gothic",sans-serif';
+        ctx.fillText(labels2[i], bx + bw / 2, H - 34);
+      });
+      ctx.textAlign = 'left';
+      return;
+    }
     if (g.type === 'triangle' || g.type === 'rectangle' || g.type === 'circle') {
       ctx.strokeStyle = '#7c3aed'; ctx.lineWidth = 7; ctx.fillStyle = 'rgba(192,132,252,.28)';
       var w = Math.max(80, Math.min(W - 120, 180 + g.a * 55));
@@ -21957,6 +22249,11 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       : 'y = ' + g.a.toFixed(1) + 'x + ' + g.b.toFixed(1), 24, 42);
   }
   function aiBodyHtml(data) {
+    /* final78: 미니앱은 설명 글에 밀리지 않게 카드 전체를 게임 화면으로 쓴다 */
+    if ((data.kind === 'miniapp' || data.kind === 'yesterday') && data.miniapp &&
+        data.miniapp.questions && data.miniapp.questions.length) {
+      return '<iframe class="ai-obj-frame" sandbox="allow-scripts" title="AI 미니앱"></iframe>';
+    }
     var h = '';
     if (data.summary) h += '<p class="ai-obj-sum">' + esc(data.summary) + '</p>';
     if (data.kind === 'thermo' && data.thermometer) {
@@ -21966,14 +22263,15 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
         (data.thermometer.advice ? '<br>' + esc(data.thermometer.advice) : '') + '</p>';
     }
     h += sectionsHtml(data.sections);
-    if (data.kind === 'miniapp' && data.miniapp) {
-      h += '<iframe class="ai-obj-frame" sandbox="allow-scripts" title="AI 미니앱"></iframe>';
-    }
-    if ((data.kind === 'formula' || data.kind === 'shape') && data.graph) {
+    if ((data.kind === 'formula' || data.kind === 'shape' || data.kind === 'wordproblem') && data.graph) {
       var g = data.graph;
-      var labels = g.type === 'triangle' || g.type === 'rectangle' || g.type === 'circle'
+      var labels = g.type === 'bar'
+        ? [['a','아는 양',0,10,.5],['b','구할 양',0,10,.5],['c','비교할 양',0,10,.5]]
+        : g.type === 'triangle' || g.type === 'rectangle' || g.type === 'circle'
         ? [['a','가로 크기',-2,4,.1],['b','세로 크기',-4,6,.1]]
-        : [['a', g.type === 'parabola' ? 'a (열림)' : '기울기 a',-5,5,.1],['b', g.type === 'parabola' ? 'b' : '절편 b',-10,10,.5],['c','c',-10,10,.5]];
+        : g.type === 'parabola'
+          ? [['a','a (열림)',-5,5,.1],['b','b',-10,10,.5],['c','c',-10,10,.5]]
+          : [['a','기울기 a',-5,5,.1],['b','절편 b',-10,10,.5]];
       h += '<canvas class="ai-graph-canvas"></canvas>' + labels.map(function (L) {
         return '<div class="ai-slider-row"><label>' + L[1] + '</label>' +
           '<input type="range" data-graph="' + L[0] + '" min="' + L[2] + '" max="' + L[3] +
@@ -21984,6 +22282,10 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       h += '<div class="ai-chat-log">' + (data.messages || []).map(function (m) {
         return '<div class="ai-msg ' + (m.role === 'me' ? 'me' : 'ai') + '">' + esc(m.text) + '</div>';
       }).join('') + '</div>' +
+      (data.kind === 'timetravel' && data.sections && data.sections[0]
+        ? '<div class="ai-choice-row">' + data.sections[0].items.slice(0, 4).map(function (item) {
+            return '<button type="button" data-ai-choice="' + esc(item) + '">' + esc(item) + '</button>';
+          }).join('') + '</div>' : '') +
       '<div class="ai-chat-row"><input type="text" placeholder="질문이나 선택을 입력하세요" aria-label="후속 질문">' +
       '<button type="button" data-ai-send>보내기</button></div>';
     }
@@ -22046,6 +22348,12 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       });
     }
     if (sendBtn) sendBtn.addEventListener('click', send);
+    body.querySelectorAll('[data-ai-choice]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (chatInput) chatInput.value = btn.dataset.aiChoice;
+        send();
+      });
+    });
     if (chatInput) {
       chatInput.addEventListener('keydown', function (e) {
         e.stopPropagation();
@@ -22079,7 +22387,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     wrap.style.setProperty('--ai-fs', wrap._aiData.fontScale);
     wrap.innerHTML =
       '<div class="overlay-card-controls"></div>' +
-      '<div class="ai-obj-head"><span class="ai-obj-badge">AI</span>' +
+      '<div class="ai-obj-head"><span class="ai-obj-badge">' + (data.demo ? 'AI · 데모' : 'AI') + '</span>' +
       '<span class="ai-obj-title"></span></div><div class="ai-obj-body"></div>' +
       '<div class="overlay-resize-handle" title="크기 조절"></div>';
     overlayLayer.appendChild(wrap);
@@ -22105,6 +22413,10 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     wrap.style.setProperty('--ai-fs', d.fontScale);
     var canvas = wrap.querySelector('.ai-graph-canvas');
     if (canvas && d.graph) requestAnimationFrame(function () { drawGraph(canvas, d.graph); });
+    var frame = wrap.querySelector('.ai-obj-frame');
+    if (frame && frame.contentWindow) {
+      try { frame.contentWindow.postMessage({ aiFontScale: d.fontScale }, '*'); } catch (_) {}
+    }
     if (typeof syncPersistentOverlaysFromDom === 'function') syncPersistentOverlaysFromDom();
     if (!skipHistory) pushHistory();
   }
@@ -22123,6 +22435,26 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       return b;
     };
     mk('✨ AI', 'AI로 이어서 만들기', function () { openPanelForObject(wrap); }, 'ai-entry-btn');
+    if (wrap._aiData && (wrap._aiData.kind === 'miniapp' || wrap._aiData.kind === 'yesterday')) {
+      mk('⛶ 전체화면', '미니앱 크게 보기 / 원래 크기', function () {
+        if (wrap.dataset.aiFull === '1') {
+          wrap.style.left = wrap.dataset.aiPrevLeft; wrap.style.top = wrap.dataset.aiPrevTop;
+          wrap.style.width = wrap.dataset.aiPrevW; wrap.style.height = wrap.dataset.aiPrevH;
+          delete wrap.dataset.aiFull;
+        } else {
+          wrap.dataset.aiPrevLeft = wrap.style.left; wrap.dataset.aiPrevTop = wrap.style.top;
+          wrap.dataset.aiPrevW = wrap.style.width; wrap.dataset.aiPrevH = wrap.style.height;
+          wrap.dataset.aiFull = '1';
+          wrap.style.left = '24px'; wrap.style.top = '64px';
+          wrap.style.width = Math.max(640, stageW() - 48) + 'px';
+          wrap.style.height = Math.max(480, stageH() - 175) + 'px';
+        }
+        selectOverlayElement(wrap); renderAiOverlay(wrap);
+        if (typeof syncPersistentOverlaysFromDom === 'function') syncPersistentOverlaysFromDom();
+        if (typeof updateConnectors === 'function') updateConnectors();
+        pushHistory();
+      }, 'ai-full-btn');
+    }
     mk('A-', '글씨 작게 (묶음·다중 선택 시 전체)', function () { aiFontStep(wrap, -0.1); });
     mk('A+', '글씨 크게 (묶음·다중 선택 시 전체)', function () { aiFontStep(wrap, 0.1); });
     mk('✓', '연결 대기/연결', function () { toggleConnectorCheck(wrap.dataset.overlayId); });
@@ -22383,27 +22715,41 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
   /* ---------- 결과 적용: 챗봇이 아니라 칠판 개체로 ---------- */
   function aiDataFrom(actionId, result) {
     return {
-      kind: actionId, title: result.title, summary: result.summary,
+      kind: actionId, title: result.title, summary: result.summary, demo: !!result.demo,
       sections: result.sections, thermometer: result.thermometer,
       miniapp: result.miniapp, graph: result.graph,
       persona: result.persona, messages: result.opening ? [{ role:'ai', text:result.opening }] : []
     };
   }
   function snap12(v) { return Math.round(v / 12) * 12; }
-  function addBuiltInConnector(fromEl, toEl, color, rel, label) {
+  var REL_LABELS = { hierarchy:'상위 → 하위', opposite:'반대', same:'같은 부류',
+    cause:'원인 → 결과', related:'관련' };
+  var REL_COLORS = { hierarchy:'#0ea5e9', opposite:'#f43f5e', same:'#22c55e',
+    cause:'#f59e0b', related:'#a78bfa' };
+  function addBuiltInConnector(fromEl, toEl, color, rel, label, updateExisting) {
     if (!fromEl || !toEl || fromEl === toEl) return null;
     var fromId = fromEl.dataset.overlayId, toId = toEl.dataset.overlayId;
     if (!fromId || !toId) return null;
-    var exists = state.connectors.some(function (c) {
+    var existing = (state.connectors || []).filter(function (c) {
       return (c.fromId === fromId && c.toId === toId) || (c.fromId === toId && c.toId === fromId);
-    });
-    if (exists) return null;
+    })[0];
+    if (existing) {
+      if (!updateExisting) return null;
+      /* final78: 이미 이어진 개체면 새 선을 겹치지 않고 관계 라벨만 갱신.
+         방향이 중요한 관계는 from/to를 결과 방향으로 맞춘다. */
+      if (rel && REL_LABELS[rel]) {
+        existing.fromId = fromId; existing.toId = toId;
+        existing.rel = rel; existing.label = label || REL_LABELS[rel];
+        existing.color = color || REL_COLORS[rel] || existing.color;
+      }
+      if (typeof updateConnectors === 'function') updateConnectors();
+      return existing;
+    }
     var conn = { id: 'conn_' + (state.nextConnectorId++), fromId: fromId, toId: toId,
-      color: color || '#e879f9', neon: false };
-    /* final75: 위계(상위→하위 화살표)·반대(양방향+라벨) 관계선 */
-    if (rel === 'hierarchy' || rel === 'opposite') {
+      color: color || (rel && REL_COLORS[rel]) || '#e879f9', neon: false };
+    if (rel && REL_LABELS[rel]) {
       conn.rel = rel;
-      conn.label = label || (rel === 'opposite' ? '반대' : '상위 → 하위');
+      conn.label = label || REL_LABELS[rel];
     }
     state.connectors.push(conn);
     if (typeof updateConnectors === 'function') updateConnectors();
@@ -22414,8 +22760,9 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     opts = opts || {};
     var width = w || Math.min(680, Math.max(420, stageW() - 470));
     var height = h || 520;
-    var src = opts.noSource ? null : selectedEl();
-    var left, top = 96;
+    var src = opts.noSource ? null
+      : (opts.sourceId ? resolveObjectEl(opts.sourceId, opts.sourceText || '') : selectedEl());
+    var left, top = opts.top != null ? opts.top : 96;
     if (src && src.dataset.kind !== 'ai') {
       var sl = parseFloat(src.style.left) || 0, st = parseFloat(src.style.top) || 0;
       var swd = src.offsetWidth || 0;
@@ -22426,6 +22773,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     } else {
       left = Math.max(24, (stageW() - width) / 2 - 90);
     }
+    if (opts.left != null) left = opts.left;
     var data = aiDataFrom(actionId, result);
     if (opts.fontBoost) data.fontScale = AI_FS_BOOST;
     var el = createAiOverlay(data, {
@@ -22449,6 +22797,173 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     });
     return { nextNodeId: nodes.length + 1, big: 2, sizeDelta: 0, nodes: nodes };
   }
+
+  /* ---------- final78: 현 페이지 구조화 = 기존 자원 활용, 새 내용 카드 금지 ---------- */
+  function currentTextEls() {
+    return overlayEls().filter(function (el) { return el.dataset.kind === 'text'; });
+  }
+  function normKey(v) { return cleanText(v, 200).replace(/[\s·•\-—:：,，.。!?？'"“”‘’()\[\]]/g, '').toLowerCase(); }
+  function resolveObjectEl(id, text, pool) {
+    pool = pool || overlayEls();
+    if (id) {
+      var byIdEl = pool.filter(function (el) { return el.dataset.overlayId === id; })[0];
+      if (byIdEl) return byIdEl;
+    }
+    var key = normKey(text);
+    if (!key) return null;
+    var exact = pool.filter(function (el) { return normKey(overlayText(el)) === key; })[0];
+    if (exact) return exact;
+    return pool.filter(function (el) {
+      var t = normKey(overlayText(el));
+      return t && (t.indexOf(key) >= 0 || key.indexOf(t) >= 0);
+    })[0] || null;
+  }
+  function layoutExistingGrid(els) {
+    var uniq = [];
+    els.forEach(function (el) { if (el && uniq.indexOf(el) < 0) uniq.push(el); });
+    if (!uniq.length) return uniq;
+    var cols = uniq.length <= 3 ? uniq.length : Math.ceil(Math.sqrt(uniq.length));
+    var cellW = Math.max.apply(null, uniq.map(function (el) { return el.offsetWidth || 180; })) + 72;
+    var cellH = Math.max.apply(null, uniq.map(function (el) { return el.offsetHeight || 72; })) + 64;
+    var gridW = cols * cellW - 72;
+    var rows = Math.ceil(uniq.length / cols);
+    var x0 = snap12(Math.max(36, (stageW() - gridW) / 2));
+    var y0 = snap12(Math.max(110, (stageH() - rows * cellH) / 2));
+    uniq.forEach(function (el, i) {
+      var w = el.offsetWidth || 180, h = el.offsetHeight || 72;
+      el.style.left = snap12(x0 + (i % cols) * cellW + (cellW - 72 - w) / 2) + 'px';
+      el.style.top = snap12(y0 + Math.floor(i / cols) * cellH + (cellH - 64 - h) / 2) + 'px';
+    });
+    if (typeof updateConnectors === 'function') updateConnectors();
+    return uniq;
+  }
+  function addObjectLinks(links) {
+    var made = [], involved = [];
+    (links || []).forEach(function (l) {
+      var a = resolveObjectEl(l.fromId, l.fromText);
+      var b = resolveObjectEl(l.toId, l.toText);
+      if (!a || !b || a === b) return;
+      var conn = addBuiltInConnector(a, b, REL_COLORS[l.type] || '#a78bfa',
+        REL_LABELS[l.type] ? l.type : 'related', l.label || REL_LABELS[l.type], true);
+      if (conn) { made.push(conn); involved.push(a); involved.push(b); }
+    });
+    return { connectors: made, involved: involved };
+  }
+  function makeStructBadge(actionId, result, anchorEl) {
+    var icon = (ACTION_BY_ID[actionId] || {}).ic || '✨';
+    var text = cleanText(result.badge || result.summary || result.question || result.title, 170);
+    if (!text) text = ACTION_BY_ID[actionId].name + ' 결과를 확인했어요.';
+    var label = icon + ' ' + text +
+      (result.demo ? ' (데모)' : '') +
+      '\n자세한 구조화는 다음 페이지로 만들 수 있어요.';
+    var ax = anchorEl ? (parseFloat(anchorEl.style.left) || 36) : 36;
+    var ay = anchorEl ? (parseFloat(anchorEl.style.top) || 120) : 120;
+    var ah = anchorEl ? (anchorEl.offsetHeight || 80) : 80;
+    var x = snap12(Math.max(36, Math.min(ax, Math.max(36, stageW() - 620))));
+    var y = ay > 190 ? snap12(ay - 104) : snap12(Math.min(stageH() - 170, ay + ah + 28));
+    var badge = createTextOverlay(x, Math.max(84, y),
+      { text: label, fontSize: 24, skipSync: true, skipFocus: true, color: '#fef9c3' });
+    if (badge) badge.dataset.aiBadge = actionId;
+    return badge;
+  }
+  function applySamePageStruct(actionId, result, ctx) {
+    var texts = currentTextEls();
+    if (actionId === 'links') {
+      var links = (result.objectLinks || []).slice();
+      if (!links.length) links = demoObjectLinks(collectContext('links'));
+      var probe = addObjectLinks(links);
+      if (!probe.connectors.length) {
+        var needBadge = makeStructBadge(actionId, {
+          badge: '숨은 연결: 이을 글상자가 부족해요. 글상자를 2개 이상 적어 두면 그 개체들을 바로 이어요.',
+          demo: result.demo
+        }, texts[0] || selectedEl());
+        if (needBadge) selectOverlayElement(needBadge);
+        return needBadge;
+      }
+      layoutExistingGrid(probe.involved);
+      if (typeof updateConnectors === 'function') updateConnectors();
+      selectOverlayElement(probe.involved[0]);
+      return probe.involved[0];
+    }
+    if (actionId === 'keywords') {
+      var kwNames = (result.keywords || []).map(function (k) { return k.name; });
+      var groups = (result.objectGroups || []).slice();
+      if (!groups.length) groups = demoObjectGroups(collectContext('keywords'), kwNames);
+      /* 그룹 참조를 실제 개체로 풀고, 못 찾은 그룹은 버린다 */
+      var resolved = [], usedIds = {};
+      groups.forEach(function (g) {
+        var els = [];
+        var refs = [];
+        (g.objectIds || []).forEach(function (id, i) {
+          refs.push({ id: id, text: (g.objectTexts || [])[i] || '' });
+        });
+        (g.objectTexts || []).forEach(function (t) { refs.push({ id: '', text: t }); });
+        refs.forEach(function (r) {
+          var el = resolveObjectEl(r.id, r.text, texts);
+          if (el && !usedIds[el.dataset.overlayId] && els.indexOf(el) < 0) {
+            els.push(el); usedIds[el.dataset.overlayId] = 1;
+          }
+        });
+        if (els.length) resolved.push({ name: g.name, els: els });
+      });
+      var rest = texts.filter(function (el) { return !usedIds[el.dataset.overlayId]; });
+      if (rest.length && resolved.length) resolved.push({ name: '기타', els: rest });
+      if (!resolved.length) {
+        var kwBadge = makeStructBadge(actionId, {
+          badge: '키워드 분류: 묶을 글상자가 없어요. 칠판에 글을 적어 두면 그 개체들을 키워드별로 모아 배치해요.',
+          demo: result.demo
+        }, selectedEl());
+        if (kwBadge) selectOverlayElement(kwBadge);
+        return kwBadge;
+      }
+      /* 키워드별 열 배치 + 라벨 1개씩. 내용 카드는 만들지 않는다. */
+      var cols = Math.min(resolved.length, stageW() >= 1500 ? 4 : 3);
+      var colW = Math.floor((stageW() - 96 - (cols - 1) * 48) / cols);
+      var labelEls = {};
+      var colors = ['#7dd3fc', '#86efac', '#fde68a', '#f9a8d4', '#c4b5fd', '#fdba74', '#5eead4', '#fca5a5'];
+      resolved.forEach(function (g, gi) {
+        var col = gi % cols, rowBlock = Math.floor(gi / cols);
+        var x = 48 + col * (colW + 48);
+        var y = 104 + rowBlock * Math.max(300, Math.floor((stageH() - 220) / Math.ceil(resolved.length / cols)));
+        var label = createTextOverlay(snap12(x), snap12(y),
+          { text: '🏷️ ' + g.name, fontSize: 30, skipSync: true, skipFocus: true,
+            color: colors[gi % colors.length] });
+        if (label) { label.dataset.aiKeywordLabel = g.name; labelEls[g.name] = label; }
+        var cy = y + 76;
+        g.els.forEach(function (el) {
+          el.style.left = snap12(x + 12) + 'px';
+          el.style.top = snap12(cy) + 'px';
+          cy += (el.offsetHeight || 64) + 34;
+        });
+      });
+      (result.relations || []).forEach(function (rel) {
+        var a = labelEls[rel.from], b = labelEls[rel.to];
+        if (a && b) addBuiltInConnector(a, b, REL_COLORS[rel.type] || '#a78bfa',
+          REL_LABELS[rel.type] ? rel.type : 'related', rel.label || REL_LABELS[rel.type], true);
+      });
+      addObjectLinks(result.objectLinks || []);
+      if (typeof updateConnectors === 'function') updateConnectors();
+      var firstLabel = labelEls[resolved[0].name];
+      if (firstLabel) selectOverlayElement(firstLabel);
+      return firstLabel || resolved[0].els[0];
+    }
+    /* 분석·온도계·정리·질문류: 기존 개체는 그대로, 최소 배지만 붙인다 */
+    var anchor = null;
+    if (ctx && ctx.selected && ctx.selected.id) {
+      anchor = resolveObjectEl(ctx.selected.id, ctx.selected.text);
+    }
+    if (!anchor) anchor = selectedEl() || texts[0] ||
+      overlayEls().filter(function (el) { return el.dataset.kind === 'qrboard'; })[0] || null;
+    var linked = addObjectLinks(result.objectLinks || []);
+    var badge = makeStructBadge(actionId, result, anchor);
+    if (badge && anchor && anchor !== badge) {
+      addBuiltInConnector(anchor, badge, '#a78bfa', 'related',
+        ACTION_BY_ID[actionId].name, true);
+    }
+    if (badge) selectOverlayElement(badge);
+    return badge || (linked.involved && linked.involved[0]) || anchor;
+  }
+
   function applyResult(actionId, result, ctx, structMode) {
     var specials = [];
     var created = null;
@@ -22460,23 +22975,11 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     var structPageId = null;
     var structSrc = selectedEl();
     if (structSame) {
-      /* 원래 글 상자만 구조화 결과로 교체한다. QR 게시판·차트·이미지·
-         가림막·판서 획은 그대로 남고, Ctrl+Z 한 번으로 원래 글이 돌아온다. */
+      /* final78: 현 페이지에서는 기존 개체를 지우지 않는다.
+         글상자 자체를 잇고·묶고·옮기거나 최소 배지만 붙인다.
+         기준 스냅샷을 맞춰 Ctrl+Z 한 번으로 원래 배치·연결이 돌아온다. */
       if (state.historyIndex < 0) pushHistory();
       else if (typeof syncCurrentHistorySnapshot === 'function') syncCurrentHistorySnapshot();
-      var removeIds = {};
-      overlayEls().filter(function (el) { return el.dataset.kind === 'text'; })
-        .forEach(function (el) { removeIds[el.dataset.overlayId] = true; el.remove(); });
-      if (Object.keys(removeIds).length) {
-        state.connectors = (state.connectors || []).filter(function (c) {
-          return !removeIds[c.fromId] && !removeIds[c.toId];
-        });
-      }
-      if (structSrc && removeIds[structSrc.dataset.overlayId]) structSrc = null;
-      if (state.selectedOverlayId && removeIds[state.selectedOverlayId]) {
-        state.selectedOverlayId = null;
-      }
-      if (typeof updateConnectors === 'function') updateConnectors();
     }
     if (structNext) {
       var srec = createStructPage();
@@ -22484,7 +22987,9 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       structPageId = srec.pageId;
     }
     var fontBoost = structNext ? PT2 : 0;
-    if (actionId === 'design') {
+    if (structSame) {
+      created = applySamePageStruct(actionId, result, ctx);
+    } else if (actionId === 'design') {
       var ms = applyMission(result.missionSteps.length ? result.missionSteps :
         ['궁금한 점 찾기','근거 모으기','생각 나누기','정리하기']);
       if (ms) specials.push(ms);
@@ -22685,7 +23190,14 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       specials.push({ type:'safety' });
       created = null;
     } else if (actionId === 'voice') {
-      var cmd = result.command || { kind:'timer', minutes:3 };
+      var cmd = result.command || { kind:'unknown' };
+      if (cmd.kind === 'unknown') {
+        created = makeStructBadge('voice', {
+          badge: '명령을 이해하지 못했어요. 예: “3분 타이머”, “분수 문제 만들어줘”, “키워드 분류해줘”',
+          demo: result.demo
+        }, selectedEl());
+        if (created) selectOverlayElement(created);
+      } else
       if (cmd.kind === 'timer') {
         if (!state.timerWidget.el) { toggleTimerWidget(); specials.push({ type:'timer' }); }
         var minInput = document.getElementById('timer-min-input');
@@ -22713,12 +23225,31 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       }
     } else if (actionId === 'miniapp') {
       if (!result.miniapp || !result.miniapp.questions.length) {
-        result.miniapp = demoResult('miniapp', ctx, '').miniapp;
+        result.miniapp = demoResult('miniapp', ctx, result.requestText || '').miniapp;
       }
-      created = placeCard(actionId, result, Math.min(680, Math.max(440, stageW() - 470)), 600);
+      /* final78: 교실 TV에서 바로 풀 수 있게 크게. 크기 조절 핸들·전체화면 버튼 포함 */
+      var miniW = Math.round(Math.max(720, Math.min(980, stageW() - 120)));
+      var miniH = Math.round(Math.max(540, Math.min(680, stageH() - 175)));
+      created = placeCard(actionId, result, miniW, miniH, {
+        noSource: true,
+        left: snap12(Math.max(24, (stageW() - miniW) / 2)),
+        top: 64
+      });
+    } else if (actionId === 'wordproblem') {
+      if (!result.graph) result.graph = { type: 'bar', a: 3, b: 5, c: 2 };
+      created = placeCard(actionId, result, Math.min(820, Math.max(560, stageW() - 360)), 620,
+        ctx && ctx.selected && ctx.selected.id
+          ? { sourceId: ctx.selected.id, sourceText: ctx.selected.text } : undefined);
     } else if (actionId === 'formula' || actionId === 'shape') {
       if (!result.graph) result.graph = { type: actionId === 'shape' ? 'triangle' : 'line', a:1, b:1, c:0 };
       created = placeCard(actionId, result, Math.min(680, Math.max(440, stageW() - 470)), 600);
+    } else if (actionId === 'yesterday' && result.miniapp && result.miniapp.questions.length && structMode !== 'same') {
+      var yW = Math.round(Math.max(720, Math.min(980, stageW() - 120)));
+      var yH = Math.round(Math.max(540, Math.min(680, stageH() - 175)));
+      created = placeCard(actionId, result, yW, yH, {
+        noSource: true, left: snap12(Math.max(24, (stageW() - yW) / 2)), top: 64,
+        annPageId: structPageId || undefined, fontBoost: structNext
+      });
     } else if (actionId === 'debate' || actionId === 'interview' || actionId === 'timetravel') {
       if (!result.opening) result.opening = result.summary || '질문을 입력해 대화를 시작하세요.';
       created = placeCard(actionId, result, Math.min(660, Math.max(440, stageW() - 470)), 560);
@@ -22727,7 +23258,8 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
         STRUCT_ACTIONS[actionId]
           ? { fontBoost: structNext, annPageId: structPageId || undefined,
               noSource: structNext || structSame }
-          : undefined);
+          : (ctx && ctx.selected && ctx.selected.id
+              ? { sourceId: ctx.selected.id, sourceText: ctx.selected.text } : undefined));
       /* 바로 구조화: 남겨 둔 원본 개체(차트·QR 등)와는 연결선을 잇는다 */
       if (structSame && structSrc && created && structSrc !== created &&
           structSrc.dataset.kind !== 'ai') {
@@ -22835,7 +23367,8 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       btn.addEventListener('click', function () {
         var topic = document.getElementById('ai-topic-input').value.trim();
         var searchText = document.getElementById('ai-search-input').value.trim();
-        runAction(btn.dataset.aiAction, topic || (btn.dataset.aiAction === 'voice' ? searchText : ''));
+        /* final78: 검색창에 쓴 요청이 카드 클릭 때 버려지지 않게 함께 전달 */
+        runAction(btn.dataset.aiAction, topic || searchText);
       });
     });
     bodyEl.querySelectorAll('[data-ai-check]').forEach(function (btn) {
@@ -23050,13 +23583,50 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
             : '<p class="ai-note">키워드 사이 관계선은 찾지 못했어요.</p>') +
           '</div>'
         : '') +
+      (r.miniapp && r.miniapp.questions && r.miniapp.questions.length
+        ? '<div class="ai-sec"><h4>🎮 칠판에 생길 퀴즈 ' + r.miniapp.questions.length + '문제</h4><ul>' +
+          r.miniapp.questions.map(function (q, qi) {
+            return '<li>' + (qi + 1) + '. ' + esc(q.q) + '<br>보기: ' +
+              q.choices.map(function (c, ci) {
+                return (ci === q.answer ? '✓ ' : '') + esc(c);
+              }).join(' · ') + '</li>';
+          }).join('') + '</ul><p class="ai-note">적용하면 큰 퀴즈 개체가 바로 실행돼요. 크기 조절·전체화면 버튼이 있어요.</p></div>'
+        : '') +
+      (r.thermometer && pending.actionId === 'thermo'
+        ? '<div class="ai-sec"><h4>🌡️ 생각 온도계</h4><ul><li>' + r.thermometer.score + '° · ' +
+          esc(r.thermometer.label) + (r.thermometer.advice ? ' — ' + esc(r.thermometer.advice) : '') + '</li></ul></div>'
+        : '') +
+      (pending.actionId === 'foil'
+        ? '<div class="ai-sec"><h4>🎁 가림막 퀴즈</h4><ul><li>질문: ' + esc(r.foilQuestion || r.question || r.title) +
+          '</li><li>긁으면 나올 답: ' + esc(r.foilAnswer || r.summary) + '</li></ul></div>'
+        : '') +
+      ((r.objectLinks || []).length
+        ? '<div class="ai-sec"><h4>🕸️ 기존 개체 연결 ' + r.objectLinks.length + '개</h4><ul>' +
+          r.objectLinks.map(function (l) {
+            return '<li>' + esc(l.fromText || l.fromId) + ' ↔ ' + esc(l.toText || l.toId) +
+              ' · ' + esc(l.label || REL_LABELS[l.type] || '관련') + '</li>';
+          }).join('') + '</ul></div>'
+        : '') +
+      ((r.objectGroups || []).length
+        ? '<div class="ai-sec"><h4>🏷️ 기존 글상자 묶음</h4><ul>' +
+          r.objectGroups.map(function (g) {
+            return '<li>' + esc(g.name) + ': ' + esc((g.objectTexts || []).join(', ')) + '</li>';
+          }).join('') + '</ul></div>'
+        : '') +
+      (r.opening && ['debate','interview','timetravel'].indexOf(pending.actionId) >= 0
+        ? '<div class="ai-sec"><h4>💬 첫 말</h4><ul><li>' + esc(r.opening) + '</li></ul></div>' : '') +
+      (r.command && pending.actionId === 'voice'
+        ? '<div class="ai-sec"><h4>🎙️ 실행할 명령</h4><ul><li>' + esc(commandLabel(r.command)) + '</li></ul></div>' : '') +
+      (r.graph && ['formula','shape','wordproblem'].indexOf(pending.actionId) >= 0
+        ? '<div class="ai-sec"><h4>📈 조작 개체</h4><ul><li>' + esc(r.graph.type) +
+          ' · a=' + r.graph.a + ', b=' + r.graph.b + ', c=' + r.graph.c + ' (슬라이더로 조절)</li></ul></div>' : '') +
       (pending.note ? '<div class="ai-sec ai-warn"><h4>⚠️ 안내</h4><ul><li>' + esc(pending.note) + '</li></ul></div>' : '') +
       (STRUCT_ACTIONS[pending.actionId]
         ? '<div class="ai-sec"><h4>어디에 구조화할까요?</h4><ul>' +
           '<li><b>다음 페이지에 구조화</b> (기본) · 원래 글은 이 페이지에 그대로 두고, 결과는 새 판서 페이지에 글씨 2pt 크게 만들어져요.</li>' +
-          '<li><b>이 페이지에서 바로 구조화</b> · 글 상자 ' +
+          '<li><b>이 페이지에서 바로 구조화</b> · 새 카드를 만들지 않고 지금 글상자 ' +
           overlayEls().filter(function (el) { return el.dataset.kind === 'text'; }).length +
-          '개를 구조화 결과로 바꿔요. QR 게시판·차트·이미지·가림막·판서 획은 그대로 남아요.</li>' +
+          '개 자체를 잇고·묶고·옮겨요. 분석·정리류는 최소 요약 배지만 붙어요. 원래 글은 지우지 않아요.</li>' +
           '</ul></div>'
         : '<p class="ai-note">적용하면 칠판 개체로 만들어지고, Ctrl+Z로 되돌릴 수 있어요. 원본 개체는 지우지 않아요.</p>') +
       /* final76: 미리보기에도 상태 안내 자리 (키워드 0개·8개 초과 안내가 조용히 사라지지 않게) */
@@ -23080,7 +23650,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
         showToast(structMode === 'next'
           ? '다음 판서 페이지에 구조화했어요. 원래 글은 앞 페이지에 있어요. Ctrl+Z로 되돌릴 수 있어요.'
           : structMode === 'same'
-          ? '이 페이지 글 상자를 구조화 결과로 바꿨어요. Ctrl+Z 한 번으로 원래 글이 돌아와요.'
+          ? '기존 글상자 자체를 구조화했어요. Ctrl+Z 한 번으로 원래 배치·연결이 돌아와요.'
           : 'AI 결과를 칠판에 적용했어요. Ctrl+Z로 되돌릴 수 있어요.', 2200);
       }
     }
@@ -23181,6 +23751,25 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       if (s) s.focus();
       return;
     }
+    /* final78: 재료가 없으면 가짜 결과를 만들지 않고 한국어로 알린다 */
+    var cardTotal = ctx.qrZones.reduce(function (n, z) { return n + z.cards.length; }, 0);
+    var guardMsg = '';
+    if (actionId === 'safety' && !cardTotal) guardMsg = '아직 QR 카드가 없어요. 학생 카드가 쌓인 뒤 다시 눌러 주세요.';
+    else if (actionId === 'evaluate' && !cardTotal && !ctx.selected && !ctx.objects.length && !requestText) {
+      guardMsg = '평가할 자료가 없어요. 학생 작품 이미지나 QR 카드를 준비하거나, 주제·요청 칸에 자료 내용을 적어 주세요.';
+    } else if ((actionId === 'analysis' || actionId === 'thermo') && !cardTotal && !ctx.textObjects.length && !requestText) {
+      guardMsg = '읽을 학생 생각이 아직 없어요. QR 카드를 모으거나 칠판에 글을 적어 둔 뒤 다시 눌러 주세요.';
+    } else if ((actionId === 'links' || actionId === 'keywords') &&
+        ctx.textObjects.length < 2 && !cardTotal &&
+        !cleanManualNames(manualNames).length && !parseManualKeywords(requestText).length) {
+      guardMsg = '구조화할 글이 부족해요. 글상자를 2개 이상 적어 두면 그 개체 자체를 잇고 묶어요. 예: 참새 · 오징어 · 호랑이';
+    }
+    if (guardMsg) {
+      renderMain('');
+      showStatus(guardMsg, true);
+      if (typeof showToast === 'function') showToast(guardMsg, 2800);
+      return;
+    }
     running = true;
     abortCtrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
     var timeout = setTimeout(function () { if (abortCtrl) abortCtrl.abort(); }, 45000);
@@ -23201,6 +23790,24 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     }
     promise.then(function (result) {
       clearTimeout(timeout); running = false;
+      result.requestText = requestText; result.demo = isDemo();
+      if (actionId === 'miniapp' && (!result.miniapp || !result.miniapp.questions.length)) {
+        panel.classList.remove('hidden');
+        renderError(actionId, new Error('퀴즈 문제를 만들지 못했어요. 주제를 조금 더 구체적으로 적어 다시 시도해 주세요. 예: “분수 덧셈 문제 5개”'),
+          ctx, requestText, manualNames);
+        return;
+      }
+      if (actionId === 'thermo' && !result.thermometer) {
+        result.thermometer = { score: 55, label: '생각이 모이는 중',
+          advice: '서로 다른 의견을 한 번 더 들어 보세요.' };
+      }
+      if (actionId === 'links' && !(result.objectLinks || []).length && ctx.textObjects.length >= 2) {
+        result.objectLinks = demoObjectLinks(ctx);
+        if (result.objectLinks.length) {
+          lastImageNote = (lastImageNote ? lastImageNote + ' ' : '') +
+            'AI가 개체 연결을 비워 보내서, 칠판 글상자끼리 기본 연결로 이었어요. 라벨은 눌러서 바꿀 수 있어요.';
+        }
+      }
       pending = { actionId: actionId, result: result, ctx: ctx, userText: requestText, demo: isDemo(),
         manualNames: cleanManualNames(manualNames), kwDraft: kwDraft || '',
         note: lastImageNote || '' };
@@ -23222,7 +23829,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     var t = cleanText(text, 300);
     if (!t) return;
     var cmd = parseCommand(t);
-    if (cmd.kind === 'action' && !/타이머|문어|추첨/.test(t)) {
+    if (cmd.kind === 'action') {
       runAction(cmd.actionId, t);
     } else {
       runAction('voice', t);
