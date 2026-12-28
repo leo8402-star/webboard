@@ -2151,6 +2151,23 @@ body.menus-hidden #ai-panel, body.menus-hidden #ai-cam-btn { display:none !impor
 .ai-note { font-size:12px; line-height:1.6; color:#cbd5e1; }
 .ai-note a { color:#93c5fd; font-weight:800; }
 .ai-empty { text-align:center; color:#cbd5e1; font-size:13.5px; padding:18px 8px; line-height:1.6; }
+/* final75: 추천 카드 체크 선택 + 키워드 분류 */
+.ai-card-row { display:flex; align-items:stretch; gap:6px; margin-bottom:8px; }
+.ai-card-row .ai-card-btn { flex:1; margin-bottom:0; }
+.ai-card-check { flex:none; width:34px; border-radius:13px; cursor:pointer; font-size:17px;
+  border:1px solid rgba(255,255,255,.2); background:rgba(255,255,255,.06); color:#94a3b8; }
+.ai-card-check.on { background:linear-gradient(135deg,#7c3aed,#db2777); color:#fff; border-color:rgba(216,180,254,.7); }
+.ai-check-bar { display:flex; align-items:center; gap:7px; flex-wrap:wrap; margin:2px 0 9px;
+  font-size:12px; font-weight:800; color:#cbd5e1; }
+.ai-check-bar .ai-btn { padding:6px 10px; font-size:12px; border-radius:999px; }
+.ai-kw-chips { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
+.ai-kw-chip { display:inline-flex; align-items:center; gap:5px; border-radius:999px; padding:5px 6px 5px 11px;
+  background:rgba(168,85,247,.25); border:1px solid rgba(216,180,254,.55); color:#fff;
+  font-size:13.5px; font-weight:900; }
+.ai-kw-chip button { border:0; width:20px; height:20px; border-radius:50%; cursor:pointer;
+  background:rgba(255,255,255,.2); color:#fff; font-size:12px; font-weight:900; line-height:1; }
+.ai-kw-add-row { display:flex; gap:7px; margin:8px 0 4px; }
+.ai-kw-add-row .ai-btn { flex:none; }
 
 /* 칠판 위 AI 개체 */
 .overlay-item[data-kind="ai"] {
@@ -4133,7 +4150,14 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
         fromId: conn.fromId,
         toId: conn.toId,
         color: typeof conn.color === 'string' ? conn.color.slice(0, 32) : '#38bdf8',
-        neon: !!conn.neon
+        neon: !!conn.neon,
+        /* final76: 위계·반대 관계선 화살표·라벨이 저장/복원에서 사라지지 않게 보존 */
+        ...(conn.rel === 'hierarchy' || conn.rel === 'opposite'
+          ? { rel: conn.rel,
+              label: typeof conn.label === 'string' && conn.label
+                ? conn.label.slice(0, 40)
+                : (conn.rel === 'opposite' ? '반대' : '상위 → 하위') }
+          : {})
       };
     }
 
@@ -5536,6 +5560,85 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
           connectorLayer.appendChild(neonCore);
         }
 
+        /* final75: 위계=상위→하위 화살표, 반대=양방향 화살표+라벨 */
+        if (conn.rel === 'hierarchy' || conn.rel === 'opposite') {
+          const mkArrow = (tipX, tipY, fromX, fromY) => {
+            const ang = Math.atan2(tipY - fromY, tipX - fromX);
+            const len = 20, spread = 0.42;
+            const a1 = ang + Math.PI - spread, a2 = ang + Math.PI + spread;
+            const arrow = document.createElementNS(svgNS, 'path');
+            arrow.setAttribute('d',
+              `M ${tipX} ${tipY} L ${tipX + len * Math.cos(a1)} ${tipY + len * Math.sin(a1)} ` +
+              `L ${tipX + len * Math.cos(a2)} ${tipY + len * Math.sin(a2)} Z`);
+            arrow.setAttribute('fill', connColor);
+            arrow.setAttribute('stroke', connColor);
+            arrow.setAttribute('stroke-width', '2');
+            arrow.setAttribute('stroke-linejoin', 'round');
+            arrow.setAttribute('class', 'connector-arrow connector-arrow-' + conn.rel);
+            connectorLayer.appendChild(arrow);
+          };
+          /* 끝점 화살표는 도착 개체 가장자리에서 살짝 물러나 보이게 곡선 위 지점에 둔다 */
+          const bez = t => {
+            const u = 1 - t;
+            return {
+              x: u*u*u*curve.x1 + 3*u*u*t*curve.cx1 + 3*u*t*t*curve.cx2 + t*t*t*curve.x2,
+              y: u*u*u*curve.y1 + 3*u*u*t*curve.cy1 + 3*u*t*t*curve.cy2 + t*t*t*curve.y2
+            };
+          };
+          const rectOf = el => ({
+            l: (parseFloat(el.style.left) || 0) - 4, t: (parseFloat(el.style.top) || 0) - 4,
+            r: (parseFloat(el.style.left) || 0) + (el.offsetWidth || 0) + 4,
+            b: (parseFloat(el.style.top) || 0) + (el.offsetHeight || 0) + 4
+          });
+          const outsideT = (rect, fromT, toT) => {
+            let best = null;
+            for (let i = 0; i <= 40; i++) {
+              const t = fromT + (toT - fromT) * (i / 40);
+              const pt = bez(t);
+              if (pt.x < rect.l || pt.x > rect.r || pt.y < rect.t || pt.y > rect.b) best = t;
+            }
+            return best;
+          };
+          const tTip = outsideT(rectOf(toEl), 0.5, 1);
+          const tip = bez(tTip != null ? tTip : 0.86);
+          const beforeTip = bez(Math.max(0, (tTip != null ? tTip : 0.86) - 0.08));
+          mkArrow(tip.x, tip.y, beforeTip.x, beforeTip.y);
+          if (conn.rel === 'opposite') {
+            const tTip2 = outsideT(rectOf(fromEl), 0.5, 0);
+            const tip2 = bez(tTip2 != null ? tTip2 : 0.14);
+            const beforeTip2 = bez(Math.min(1, (tTip2 != null ? tTip2 : 0.14) + 0.08));
+            mkArrow(tip2.x, tip2.y, beforeTip2.x, beforeTip2.y);
+          }
+          const labelText = conn.label || (conn.rel === 'opposite' ? '반대' : '상위 → 하위');
+          const bg = document.createElementNS(svgNS, 'rect');
+          const labelW = Math.max(52, labelText.length * 15 + 18);
+          /* 같은 행 카드 사이 라벨은 카드에 가리지 않게 카드 위쪽으로 올린다 */
+          const fromTop = parseFloat(fromEl.style.top) || 0;
+          const toTop = parseFloat(toEl.style.top) || 0;
+          const labelY = Math.max(24, Math.abs(fromTop - toTop) < 40
+            ? Math.min(fromTop, toTop) - 24 : curve.midY);
+          bg.setAttribute('x', curve.midX - labelW / 2);
+          bg.setAttribute('y', labelY - 17);
+          bg.setAttribute('width', labelW);
+          bg.setAttribute('height', 30);
+          bg.setAttribute('rx', 15);
+          bg.setAttribute('fill', 'rgba(12,20,24,.92)');
+          bg.setAttribute('stroke', connColor);
+          bg.setAttribute('stroke-width', '1.6');
+          bg.setAttribute('class', 'connector-rel-label-bg');
+          connectorLayer.appendChild(bg);
+          const label = document.createElementNS(svgNS, 'text');
+          label.setAttribute('x', curve.midX);
+          label.setAttribute('y', labelY + 6);
+          label.setAttribute('text-anchor', 'middle');
+          label.setAttribute('fill', '#ffffff');
+          label.setAttribute('font-size', '16');
+          label.setAttribute('font-weight', '900');
+          label.setAttribute('class', 'connector-rel-label');
+          label.textContent = labelText;
+          connectorLayer.appendChild(label);
+        }
+
         const hit = document.createElementNS(svgNS, 'path');
         hit.setAttribute('d', curve.d);
         hit.setAttribute('fill', 'none');
@@ -5624,6 +5727,47 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
           }
         } else {
           targetCtx.stroke();
+        }
+        /* final75: 합성(스캔·녹화)에도 위계·반대 관계 표시 */
+        if (conn.rel === 'hierarchy' || conn.rel === 'opposite') {
+          const bez = t => {
+            const u = 1 - t;
+            return {
+              x: (u*u*u*c.x1 + 3*u*u*t*c.cx1 + 3*u*t*t*c.cx2 + t*t*t*c.x2) * sx,
+              y: (u*u*u*c.y1 + 3*u*u*t*c.cy1 + 3*u*t*t*c.cy2 + t*t*t*c.y2) * sy
+            };
+          };
+          const drawArrow = (tip, from) => {
+            const ang = Math.atan2(tip.y - from.y, tip.x - from.x);
+            const len = 20 * scale, spread = 0.42;
+            targetCtx.beginPath();
+            targetCtx.moveTo(tip.x, tip.y);
+            targetCtx.lineTo(tip.x + len * Math.cos(ang + Math.PI - spread),
+              tip.y + len * Math.sin(ang + Math.PI - spread));
+            targetCtx.lineTo(tip.x + len * Math.cos(ang + Math.PI + spread),
+              tip.y + len * Math.sin(ang + Math.PI + spread));
+            targetCtx.closePath();
+            targetCtx.fillStyle = connColor;
+            targetCtx.fill();
+          };
+          drawArrow(bez(0.86), bez(0.78));
+          if (conn.rel === 'opposite') drawArrow(bez(0.14), bez(0.22));
+          const labelText = conn.label || (conn.rel === 'opposite' ? '반대' : '상위 → 하위');
+          const mx = c.midX * sx, my = Math.max(20 * scale, c.midY * sy);
+          targetCtx.font = `900 ${Math.max(11, 16 * scale)}px "Malgun Gothic",sans-serif`;
+          const tw = targetCtx.measureText(labelText).width;
+          targetCtx.fillStyle = 'rgba(12,20,24,.92)';
+          targetCtx.beginPath();
+          targetCtx.roundRect(mx - tw / 2 - 9 * scale, my - 17 * scale,
+            tw + 18 * scale, 30 * scale, 15 * scale);
+          targetCtx.fill();
+          targetCtx.strokeStyle = connColor;
+          targetCtx.lineWidth = Math.max(1, 1.6 * scale);
+          targetCtx.stroke();
+          targetCtx.fillStyle = '#ffffff';
+          targetCtx.textAlign = 'center';
+          targetCtx.textBaseline = 'middle';
+          targetCtx.fillText(labelText, mx, my + 1);
         }
         targetCtx.restore();
       });
@@ -15640,7 +15784,14 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
           fromId: c.fromId,
           toId: c.toId,
           color: typeof c.color === 'string' ? c.color.slice(0, 32) : '#38bdf8',
-          neon: !!c.neon
+          neon: !!c.neon,
+          /* final76: 보드 JSON 불러오기에서도 관계선 화살표·라벨 보존 */
+          ...(c.rel === 'hierarchy' || c.rel === 'opposite'
+            ? { rel: c.rel,
+                label: typeof c.label === 'string' && c.label
+                  ? c.label.slice(0, 40)
+                  : (c.rel === 'opposite' ? '반대' : '상위 → 하위') }
+            : {})
         };
       };
 
@@ -20792,7 +20943,8 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
 
 <script>
 /* ============================================================
-   final64: API 모드 — 독 AI 버튼 1개, 맥락 추천 4개, 전체 25개 검색/음성.
+   final64: API 모드 — 독 AI 버튼 1개, 맥락 추천 4개, 전체 26개 검색/음성.
+   final75: 키워드 분류(자동·수동 키워드, 위계·반대 관계선) + 추천 카드 체크 선택.
    선생님 개인 Gemini 키는 이 기기 localStorage에만 둔다.
    보드 JSON·오늘의 칠판·내보내기에는 키를 넣지 않는다.
    ============================================================ */
@@ -20833,6 +20985,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     { id:'scene', ic:'👀', name:'AI 장면 이해', desc:'실물화상기·웹캠·선택한 이미지에서 보이는 것·읽은 글자·질문 제안', kw:'실물화상기 웹캠 카메라 장면 사진 이미지 이해 작품 학습지' },
     { id:'evaluate', ic:'📝', name:'학생 학습 자료 평가', desc:'잘한 점·보완할 점·다음 피드백 문장', kw:'평가 피드백 학생 작품 학습지 수준 근거' },
     { id:'expandq', ic:'🌿', name:'질문 확장하기', desc:'한 질문을 사실·개념·논쟁 갈래로 넓히기', kw:'질문 확장 넓히기 갈래 탐구 단계' },
+    { id:'keywords', ic:'🏷️', name:'키워드 분류', desc:'적어 놓은 글을 키워드로 묶고 위계·반대 관계 잇기', kw:'키워드 분류 묶기 범주 위계 상위 하위 반대 관계 개념 정리' },
     { id:'miniapp', ic:'🎮', name:'즉석 미니앱 생성', desc:'퀴즈·분류 게임을 칠판 개체로 실행', kw:'미니앱 게임 퀴즈 분류 즉석' },
     { id:'debate', ic:'⚖️', name:'AI 토론 상대', desc:'반대 입장에서 질문하며 토론 이어가기', kw:'토론 찬반 반대 의견 상대' },
     { id:'rehearsal', ic:'🎬', name:'수업 리허설', desc:'학생 예상 반응과 막힐 지점 미리 보기', kw:'리허설 예상 반응 준비 시뮬레이션' },
@@ -20853,13 +21006,45 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
   ];
   var ACTION_BY_ID = {};
   ACTIONS.forEach(function (a) { ACTION_BY_ID[a.id] = a; });
+  /* final75: 추천 카드 체크 선택 — 체크한 기능만 추천·전체 목록에 보인다.
+     처음(null)은 전체 체크 상태. 전부 해제하면 빈 목록 + 초기화 버튼이 남는다(final76).
+     선택은 이 기기에 저장. 검색은 체크와 무관하게 전부 찾을 수 있다. */
+  var CHECKED_LS = 'dample-ai-checked-actions-v1';
+  var checkedIds = null; /* null = 전체 표시 */
+  try {
+    var savedChecked = JSON.parse(localStorage.getItem(CHECKED_LS) || 'null');
+    if (Array.isArray(savedChecked)) {
+      var seenChecked = {};
+      var validChecked = savedChecked.filter(function (id) {
+        if (!ACTION_BY_ID[id] || seenChecked[id]) return false;
+        seenChecked[id] = 1; return true;
+      });
+      checkedIds = validChecked.length >= ACTIONS.length ? null : validChecked;
+    }
+  } catch (_) { checkedIds = null; }
+  function isCheckedAction(id) { return !checkedIds || checkedIds.indexOf(id) >= 0; }
+  function saveChecked() {
+    try {
+      if (checkedIds) localStorage.setItem(CHECKED_LS, JSON.stringify(checkedIds));
+      else localStorage.removeItem(CHECKED_LS);
+    } catch (_) {}
+  }
+  function toggleCheckedAction(id) {
+    if (!ACTION_BY_ID[id]) return;
+    if (!checkedIds) checkedIds = ACTIONS.map(function (a) { return a.id; });
+    var i = checkedIds.indexOf(id);
+    if (i >= 0) checkedIds.splice(i, 1); else checkedIds.push(id);
+    if (checkedIds.length >= ACTIONS.length) checkedIds = null;
+    saveChecked();
+  }
+  function visibleActions() { return ACTIONS.filter(function (a) { return isCheckedAction(a.id); }); }
   var CONTEXTS = {
     empty: { label:'빈 칠판', hint:'수업을 여는 추천이에요', rec:['design','rehearsal','yesterday','debate'] },
-    qr: { label:'QR 카드가 쌓였어요', hint:'학생 생각을 읽는 추천이에요', rec:['analysis','evaluate','thermo','miniapp'] },
+    qr: { label:'QR 카드가 쌓였어요', hint:'학생 생각을 읽는 추천이에요', rec:['analysis','keywords','evaluate','thermo'] },
     object: { label:'개체를 선택했어요', hint:'선택한 개체를 키우는 추천이에요', rec:['transform','expandq','question','foil'] },
     image: { label:'이미지를 선택했어요', hint:'선택한 이미지를 읽는 추천이에요', rec:['scene','evaluate','expandq','transform'] },
     cam: { label:'웹캠·실물화상기 화면', hint:'보이는 장면을 읽는 추천이에요', rec:['scene','evaluate','design','levels'] },
-    end: { label:'칠판에 수업이 쌓였어요', hint:'정리와 다음 걸음 추천이에요', rec:['summary','cleanup','nextpage','miniapp'] }
+    end: { label:'칠판에 수업이 쌓였어요', hint:'정리와 다음 걸음 추천이에요', rec:['keywords','summary','cleanup','nextpage'] }
   };
   var running = false, abortCtrl = null, pending = null, view = 'main';
   var lastContextKey = '', lastRequestInfo = null, specialUndo = [], specialRedo = [];
@@ -21096,7 +21281,9 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       thermometer: null,
       miniapp: null,
       graph: null,
-      command: null
+      command: null,
+      keywords: [],
+      relations: []
     };
     if (Array.isArray(r.sections)) {
       out.sections = r.sections.slice(0, 6).map(function (s) {
@@ -21139,6 +21326,49 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       out.command = { kind: cleanText(r.command.kind, 30), minutes: clampNum(r.command.minutes, 0, 99, 3),
         text: cleanText(r.command.text, 160), actionId: cleanText(r.command.actionId, 30) };
     }
+    if (Array.isArray(r.keywords)) {
+      out.keywords = r.keywords.slice(0, 8).map(function (k) {
+        return { name: cleanText(k && k.name, 40), items: strArr(k && k.items, 6, 200) };
+      }).filter(function (k) { return k.name; });
+    }
+    if (Array.isArray(r.relations)) {
+      out.relations = r.relations.slice(0, 10).map(function (rel) {
+        return { from: cleanText(rel && rel.from, 40), to: cleanText(rel && rel.to, 40),
+          type: (rel && rel.type) === 'opposite' ? 'opposite' : 'hierarchy',
+          label: cleanText(rel && rel.label, 40) };
+      }).filter(function (rel) { return rel.from && rel.to && rel.from !== rel.to; });
+    }
+    if (actionId === 'keywords' && !out.keywords.length && out.sections.length) {
+      out.keywords = out.sections.slice(0, 8).map(function (sec) {
+        return { name: sec.heading, items: sec.items.slice(0, 6) };
+      });
+    }
+    /* final76: 같은 키워드가 두 번 오면 하나로 합치고, 없는 키워드를 가리키거나
+       같은 쌍에 겹친 관계는 미리보기에서부터 빼서 적용 결과와 어긋나지 않게 한다. */
+    if (out.keywords.length) {
+      var kwByName = {}, mergedKw = [];
+      out.keywords.forEach(function (k) {
+        if (kwByName[k.name]) {
+          k.items.forEach(function (item) {
+            if (kwByName[k.name].items.indexOf(item) < 0 &&
+                kwByName[k.name].items.length < 6) kwByName[k.name].items.push(item);
+          });
+        } else { kwByName[k.name] = k; mergedKw.push(k); }
+      });
+      out.keywords = mergedKw;
+      var seenRel = {};
+      out.relations = out.relations.filter(function (rel) {
+        if (!kwByName[rel.from] || !kwByName[rel.to]) return false;
+        var pair = [rel.from, rel.to].sort().join('|');
+        if (seenRel[pair]) return false;
+        seenRel[pair] = 1; return true;
+      });
+      if (actionId === 'keywords') {
+        out.sections = out.keywords.map(function (k) { return { heading: k.name, items: k.items }; });
+      }
+    } else {
+      out.relations = [];
+    }
     if (!out.summary && out.sections.length) out.summary = out.sections[0].items[0] || '';
     if (!out.sections.length && out.summary) {
       out.sections = [{ heading:'핵심', items:[out.summary] }];
@@ -21149,7 +21379,31 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     var n = Number(v);
     return isFinite(n) ? Math.max(lo, Math.min(hi, n)) : dflt;
   }
-  function demoResult(actionId, ctx, userText) {
+  /* final75: 수동 키워드 — 주제·요청 칸에 쉼표로 적으면 그 키워드로 분류.
+     final76: '도로·통로·새키워드'처럼 이름 속 '로/키워드'를 지우지 않는다.
+     앞뒤에 따로 붙은 지시어(예: '동물 키워드로')만 떼고, 1개만 적어도 수동으로 본다. */
+  function parseManualKeywords(text) {
+    var t = String(text || '');
+    if (t.indexOf(',') < 0 && t.indexOf('·') < 0 && t.indexOf('/') < 0) return [];
+    var seen = {}, out = [];
+    t.split(/[,·/]/).forEach(function (part) {
+      var name = cleanText(part
+        .replace(/^\s*(키워드|분류)\s*[:：]?\s*/, '')
+        .replace(/\s+(키워드|분류)(로|으로)?\s*$/, ''), 40);
+      if (name && !seen[name]) { seen[name] = 1; out.push(name); }
+    });
+    return out.slice(0, 8);
+  }
+  function cleanManualNames(names) {
+    if (!Array.isArray(names)) return [];
+    var seen = {}, out = [];
+    names.forEach(function (n) {
+      var name = cleanText(n, 40);
+      if (name && !seen[name]) { seen[name] = 1; out.push(name); }
+    });
+    return out.slice(0, 8);
+  }
+  function demoResult(actionId, ctx, userText, manualNames) {
     var topic = topicOf(ctx);
     var cards = [];
     ctx.qrZones.forEach(function (z) { z.cards.forEach(function (c) { cards.push(c); }); });
@@ -21268,6 +21522,35 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       ];
       base.question = q0;
     }
+    if (actionId === 'keywords') {
+      var manualKw = cleanManualNames(manualNames).length ? cleanManualNames(manualNames) : parseManualKeywords(userText);
+      var boardLines = [];
+      ctx.objects.forEach(function (o) { if (o.text) boardLines.push(o.text); });
+      cardLines.forEach(function (l) { boardLines.push(l); });
+      var kwNames = manualKw.length ? manualKw.slice(0, 8)
+        : ['핵심 개념', '근거', '궁금한 점', '다른 생각'];
+      base.title = '키워드 분류 · ' + topic;
+      base.summary = (manualKw.length
+        ? '선생님이 정한 키워드 ' + kwNames.length + '개로 분류했어요. '
+        : '글에서 키워드 ' + kwNames.length + '개를 자동으로 뽑아 분류했어요. ') +
+        '데모 모드 예시예요. API 키를 넣으면 실제 글 내용으로 분류해요.';
+      base.keywords = kwNames.map(function (name, ki) {
+        var mine = boardLines.filter(function (l) { return l.indexOf(name) >= 0; }).slice(0, 4);
+        return { name: name, items: mine.length ? mine : [
+          name + '와 이어지는 내용을 여기에 모아 보세요.',
+          '근거가 되는 글을 골라 붙여 보세요.' ] };
+      });
+      base.relations = [];
+      if (kwNames.length > 1) {
+        base.relations.push({ from: kwNames[0], to: kwNames[1], type: 'hierarchy', label: '상위 → 하위' });
+      }
+      if (kwNames.length > 3) {
+        base.relations.push({ from: kwNames[2], to: kwNames[3], type: 'opposite', label: '반대' });
+      } else if (kwNames.length > 2) {
+        base.relations.push({ from: kwNames[1], to: kwNames[2], type: 'opposite', label: '반대' });
+      }
+      base.sections = base.keywords.map(function (k) { return { heading: k.name, items: k.items }; });
+    }
     if (actionId === 'voice') {
       base.command = parseCommand(userText || topic);
       base.summary = '명령을 이렇게 이해했어요: ' + commandLabel(base.command);
@@ -21379,7 +21662,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       throw new Error('칠판 화면을 이미지로 만들지 못했어요(외부 이미지 보안 제한일 수 있어요). 글자 맥락만으로 이어서 만들게요.');
     }
   }
-  function buildPrompt(actionId, ctx, userText) {
+  function buildPrompt(actionId, ctx, userText, manualNames) {
     var a = ACTION_BY_ID[actionId];
     return [
       '당신은 한국 초등학교 교사의 수업 칠판 AI입니다. 챗봇 답변이 아니라 칠판 개체로 적용할 구조화 결과를 만드세요.',
@@ -21395,6 +21678,8 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       '"thermometer":{"score":0,"label":"상태","advice":"조언"},' +
       '"miniapp":{"title":"게임 제목","questions":[{"q":"문제","choices":["보기"],"answer":0,"explain":"설명"}]},' +
       '"graph":{"type":"line|parabola|triangle|rectangle|circle","a":1,"b":0,"c":0},' +
+      '"keywords":[{"name":"키워드","items":["분류된 내용"]}],' +
+      '"relations":[{"from":"키워드","to":"키워드","type":"hierarchy|opposite","label":"관계 이름"}],' +
       '"command":{"kind":"timer|octopus|picker|action","minutes":3,"text":"명령","actionId":"기능 id"}}',
       '기능에 필요 없는 필드는 비워 두세요. 미니앱은 문제 4~6개, 보기 3개씩 만드세요.',
       actionId === 'scene'
@@ -21403,13 +21688,19 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
         ? '학생 학습 자료 평가: QR 카드·선택 개체·첨부 이미지를 근거로 sections를 "잘한 점", "보완할 점", "다음 피드백", "수준 판단 근거"로 채우세요. 학생 실명을 쓰지 말고 익명 #N으로 부르세요. 단정적인 등급 대신 근거를 들어 설명하세요.'
         : actionId === 'expandq'
         ? '질문 확장하기: 하나의 질문을 넓히는 기능입니다. sections를 "사실적 질문", "개념적 질문", "논쟁적 질문"으로 채우고 각 소제목에 서로 다른 갈래의 질문을 2~3개씩 넣으세요. question에는 원래 질문을 그대로 넣으세요.'
+        : actionId === 'keywords'
+        ? '키워드 분류: 칠판에 적힌 글(개체 텍스트·QR 카드·판서 페이지 글자)을 읽어 키워드 3~6개를 뽑고, 각 키워드에 관련 내용을 items로 분류해 keywords에 넣으세요. ' +
+          ((cleanManualNames(manualNames).length ? cleanManualNames(manualNames) : parseManualKeywords(userText)).length
+            ? '선생님이 정한 키워드(' + (cleanManualNames(manualNames).length ? cleanManualNames(manualNames) : parseManualKeywords(userText)).join(', ') + ')를 그대로 써서 분류하세요. 키워드를 새로 만들지 마세요. '
+            : '키워드는 글에서 자동으로 생성하세요. ') +
+          'relations에는 키워드 사이 관계를 넣으세요. 위계·상하 관계는 type "hierarchy"로 상위 키워드를 from, 하위 키워드를 to에 넣고, 반대 관계는 type "opposite"로 넣으세요. label에는 "상위 → 하위" 또는 "반대"처럼 짧게 쓰세요. relations의 from/to는 keywords의 name과 정확히 같아야 합니다. sections도 키워드별로 같은 내용으로 채우세요.'
         : '',
       '칠판 맥락 JSON: ' + JSON.stringify(ctx).slice(0, 14000)
     ].join('\n');
   }
   var lastImageNote = '';
-  function callGemini(actionId, ctx, userText, signal) {
-    var parts = [{ text: buildPrompt(actionId, ctx, userText) }];
+  function callGemini(actionId, ctx, userText, signal, manualNames) {
+    var parts = [{ text: buildPrompt(actionId, ctx, userText, manualNames) }];
     lastImageNote = '';
     var capturePromise;
     if (actionId === 'scene') {
@@ -21934,7 +22225,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     };
   }
   function snap12(v) { return Math.round(v / 12) * 12; }
-  function addBuiltInConnector(fromEl, toEl, color) {
+  function addBuiltInConnector(fromEl, toEl, color, rel, label) {
     if (!fromEl || !toEl || fromEl === toEl) return null;
     var fromId = fromEl.dataset.overlayId, toId = toEl.dataset.overlayId;
     if (!fromId || !toId) return null;
@@ -21944,6 +22235,11 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     if (exists) return null;
     var conn = { id: 'conn_' + (state.nextConnectorId++), fromId: fromId, toId: toId,
       color: color || '#e879f9', neon: false };
+    /* final75: 위계(상위→하위 화살표)·반대(양방향+라벨) 관계선 */
+    if (rel === 'hierarchy' || rel === 'opposite') {
+      conn.rel = rel;
+      conn.label = label || (rel === 'opposite' ? '반대' : '상위 → 하위');
+    }
     state.connectors.push(conn);
     if (typeof updateConnectors === 'function') updateConnectors();
     return conn;
@@ -22091,6 +22387,83 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       });
       if (created) selectOverlayElement(created);
       if (typeof updateConnectors === 'function') updateConnectors();
+    } else if (actionId === 'keywords') {
+      var kws = (result.keywords || []).slice(0, 8);
+      if (!kws.length) kws = result.sections.slice(0, 8).map(function (sec) {
+        return { name: sec.heading, items: sec.items };
+      });
+      if (!kws.length) kws = [{ name: result.title, items: [result.summary || '분류할 내용이 없어요.'] }];
+      /* final76: 카드가 화면 아래로 넘어가지 않게 열 수·높이를 화면에 맞춰 고른다.
+         (기존: 1366×768에서 키워드 8개면 마지막 줄이 984px까지 내려가 안 보였다) */
+      var kwSeen = {}, kwMerged = [];
+      kws.forEach(function (k) {
+        if (kwSeen[k.name]) {
+          (k.items || []).forEach(function (item) {
+            if (kwSeen[k.name].items.indexOf(item) < 0 &&
+                kwSeen[k.name].items.length < 6) kwSeen[k.name].items.push(item);
+          });
+        } else { var copy = { name: k.name, items: (k.items || []).slice() }; kwSeen[k.name] = copy; kwMerged.push(copy); }
+      });
+      kws = kwMerged;
+      var kwGap = 56, kwBest = null;
+      for (var kwC = 1; kwC <= Math.min(4, kws.length); kwC++) {
+        var kwR = Math.ceil(kws.length / kwC);
+        var kwCandW = Math.min(360, Math.floor((stageW() - 96 - (kwC - 1) * kwGap) / kwC));
+        var kwCandH = Math.min(300, Math.floor((stageH() - 300 - (kwR - 1) * kwGap) / kwR));
+        var kwScore = Math.min(kwCandW / 320, kwCandH / 240);
+        if (!kwBest || kwScore >= kwBest.score - 0.001) {
+          kwBest = { cols: kwC, rows: kwR, w: kwCandW, h: kwCandH, score: kwScore };
+        }
+      }
+      var kwCols = kwBest.cols;
+      var kwW = Math.max(120, kwBest.w);
+      var kwH = Math.max(96, kwBest.h);
+      var kwGridW = kwCols * kwW + (kwCols - 1) * kwGap;
+      var kwX0 = snap12(Math.max(36, (stageW() - kwGridW) / 2 - 40));
+      kwX0 = Math.min(kwX0, Math.max(12, stageW() - kwGridW - 12));
+      var kwColors = ['#dbeafe', '#dcfce7', '#fef3c7', '#fce7f3', '#e0e7ff', '#ffedd5', '#ccfbf1', '#f3e8ff'];
+      var kwEls = {};
+      kws.forEach(function (k, i) {
+        var x = kwX0 + (i % kwCols) * (kwW + kwGap);
+        var y = 196 + Math.floor(i / kwCols) * (kwH + kwGap);
+        var body = k.items.slice(0, 5).map(function (item) { return '• ' + item; }).join('\n');
+        /* final76: 내용이 길면 글씨를 줄여 카드 안에서 읽히게 하고, 그래도 넘치면 스크롤 */
+        var kwFont = 15;
+        [25, 23, 21, 19, 17, 15].some(function (fs) {
+          var cpl = Math.max(4, Math.floor((kwW - 28) / (fs * 0.92)));
+          var lines = Math.ceil(('🏷️ ' + k.name).length / cpl) +
+            k.items.slice(0, 5).reduce(function (acc, item) {
+              return acc + Math.max(1, Math.ceil(('• ' + item).length / cpl));
+            }, 0);
+          if (lines * fs * 1.28 + 20 <= kwH) { kwFont = fs; return true; }
+          return false;
+        });
+        var card = addCurtainCard({ left: x, top: y, width: kwW, height: kwH,
+          bgColor: kwColors[i % kwColors.length], textColor: '#18181b', fontSize: kwFont,
+          text: '🏷️ ' + k.name + (body ? '\n' + body : ''), skipSync: true });
+        if (card) {
+          var kwEd = card.querySelector('.curtain-editor');
+          if (kwEd) { kwEd.style.overflowY = 'auto'; kwEd.style.maxHeight = '100%'; }
+          kwEls[k.name] = card;
+        }
+      });
+      var kwTitleFont = result.title.length > 56 ? 24 : result.title.length > 38 ? 28 : 36;
+      var kwTitleW = Math.min(stageW() - 72, result.title.length * kwTitleFont * 0.95 + 80);
+      created = createTextOverlay(
+        snap12(Math.max(36, Math.min((stageW() - kwTitleW) / 2 - 40, stageW() - kwTitleW - 36))), 84,
+        { text: '🏷️ ' + result.title, fontSize: kwTitleFont, skipSync: true });
+      kws.forEach(function (k) {
+        if (created && kwEls[k.name]) addBuiltInConnector(created, kwEls[k.name], '#a78bfa');
+      });
+      (result.relations || []).forEach(function (rel) {
+        var aEl = kwEls[rel.from], bEl = kwEls[rel.to];
+        if (aEl && bEl) {
+          addBuiltInConnector(aEl, bEl,
+            rel.type === 'opposite' ? '#f43f5e' : '#0ea5e9', rel.type, rel.label);
+        }
+      });
+      if (created) selectOverlayElement(created);
+      if (typeof updateConnectors === 'function') updateConnectors();
     } else if (actionId === 'safety') {
       var old = document.getElementById('ai-safety-badge');
       if (old) old.remove();
@@ -22183,7 +22556,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       '<button type="button" class="ai-icon-btn" id="ai-close-btn" title="닫기 (Esc)">✕</button></div>' +
       '<div class="ai-body" id="ai-body"></div>' +
       '<div class="ai-foot"><span class="ai-mode" id="ai-mode"></span>' +
-      '<button type="button" class="ai-btn" id="ai-all-btn">전체 25개 기능</button></div>';
+      '<button type="button" class="ai-btn" id="ai-all-btn">전체 26개 기능</button></div>';
     document.body.appendChild(panel);
     bodyEl = panel.querySelector('#ai-body');
     footEl = panel.querySelector('.ai-foot');
@@ -22216,12 +22589,18 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       ? '키 없음 · 데모 모드예요. 눌러서 키를 입력하세요.'
       : (lastCallStatus === 'ok' ? 'API 모드 사용 중' : lastCallStatus === 'fail' ? '키 저장됨 · 마지막 호출 실패' : '키 저장됨 · 아직 호출 전') + ' · 모델 ' + (lastUsedModel || getModel());
   }
-  function actionCard(a) {
-    return '<button type="button" class="ai-card-btn" data-ai-action="' + a.id + '"' +
+  function actionCard(a, withCheck) {
+    var card = '<button type="button" class="ai-card-btn" data-ai-action="' + a.id + '"' +
       (running ? ' disabled' : '') + '><span class="ai-card-ic">' + a.ic + '</span>' +
       '<span><span class="ai-card-name">' + esc(a.name) + '</span>' +
       '<span class="ai-card-desc" style="display:block">' + esc(a.desc) + '</span></span>' +
       '<span class="ai-card-arrow">›</span></button>';
+    if (!withCheck) return card;
+    var on = isCheckedAction(a.id);
+    return '<div class="ai-card-row">' +
+      '<button type="button" class="ai-card-check' + (on ? ' on' : '') + '" data-ai-check="' + a.id +
+      '" title="' + (on ? '체크 해제하면 추천·목록에서 빠져요' : '체크하면 추천·목록에 넣어요') +
+      '" aria-pressed="' + (on ? 'true' : 'false') + '">' + (on ? '☑' : '☐') + '</button>' + card + '</div>';
   }
   /* final68: 검색 입력 중에는 입력칸을 다시 만들지 않는다.
      기존에는 input 이벤트마다 renderMain이 bodyEl.innerHTML을 교체해
@@ -22236,23 +22615,59 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
         runAction(btn.dataset.aiAction, topic || (btn.dataset.aiAction === 'voice' ? searchText : ''));
       });
     });
+    bodyEl.querySelectorAll('[data-ai-check]').forEach(function (btn) {
+      btn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        toggleCheckedAction(btn.dataset.aiCheck);
+        var search = document.getElementById('ai-search-input');
+        updateAiResults(search ? search.value : '', lastShowAll);
+      });
+    });
+    var resetBtn = document.getElementById('ai-check-reset');
+    if (resetBtn) resetBtn.addEventListener('click', function () {
+      checkedIds = null; saveChecked();
+      var search = document.getElementById('ai-search-input');
+      updateAiResults(search ? search.value : '', lastShowAll);
+    });
   }
+  var lastShowAll = false;
   function updateAiResults(query, showAll) {
     var box = document.getElementById('ai-results');
     if (!box) return;
+    lastShowAll = !!showAll;
     var c = CONTEXTS[lastContextKey] || CONTEXTS[detectContext()];
     var q = cleanText(query || '', 80).toLowerCase();
     var list;
     if (q) {
+      /* 검색은 체크 여부와 무관하게 전부 찾는다 */
       list = ACTIONS.filter(function (a) {
         return (a.name + ' ' + a.desc + ' ' + a.kw).toLowerCase().indexOf(q) >= 0;
       });
-    } else if (showAll) list = ACTIONS;
-    else list = c.rec.map(function (id) { return ACTION_BY_ID[id]; });
+    } else if (showAll) list = visibleActions();
+    else {
+      list = c.rec.map(function (id) { return ACTION_BY_ID[id]; })
+        .filter(function (a) { return a && isCheckedAction(a.id); });
+      if (list.length < 4) {
+        visibleActions().forEach(function (a) {
+          if (list.length < 4 && list.indexOf(a) < 0) list.push(a);
+        });
+      }
+      list = list.slice(0, 4);
+    }
+    var checkInfo = checkedIds
+      ? (checkedIds.length
+        ? '☑ 체크한 ' + checkedIds.length + '개만 추천·목록에 보여요. 검색은 전체에서 찾아요.'
+        : '체크한 기능이 없어요. 검색으로 찾거나 체크 초기화로 전체를 볼 수 있어요.')
+      : '카드 왼쪽 ☑를 해제하면 그 기능이 추천·목록에서 빠져요. 검색은 전체에서 찾아요.';
     box.innerHTML =
-      '<div class="ai-rec-label">' + (q ? '검색 결과 ' + list.length + '개' : showAll ? '전체 25개 기능' : '지금 추천 4개') + '</div>' +
-      (list.length ? list.map(actionCard).join('')
-        : '<div class="ai-empty">찾는 기능이 없어요.<br>다른 말로 검색하거나 Enter로 명령을 실행해 보세요.</div>') +
+      '<div class="ai-rec-label">' + (q ? '검색 결과 ' + list.length + '개 (체크와 무관하게 전체 검색)'
+        : showAll ? (checkedIds ? '체크한 기능 ' + list.length + '개 / 전체 26개' : '전체 26개 기능')
+        : '지금 추천 ' + list.length + '개') + '</div>' +
+      '<div class="ai-check-bar"><span>' + checkInfo + '</span>' +
+      (checkedIds ? '<button type="button" class="ai-btn" id="ai-check-reset">체크 초기화 (전체 보기)</button>' : '') +
+      '</div>' +
+      (list.length ? list.map(function (a) { return actionCard(a, true); }).join('')
+        : '<div class="ai-empty">보여줄 기능이 없어요.<br>체크를 초기화하거나 검색해 보세요.</div>') +
       '<div id="ai-status"></div>';
     bindActionCards();
   }
@@ -22391,11 +22806,31 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
         return '<div class="ai-sec"><h4>' + esc(s.heading) + '</h4><ul>' +
           s.items.map(function (i) { return '<li>' + esc(i) + '</li>'; }).join('') + '</ul></div>';
       }).join('') +
-      (r.missionSteps.length ? '<div class="ai-sec"><h4>미션 단계</h4><ul><li>' +
+      (r.missionSteps.length && pending.actionId !== 'keywords' ? '<div class="ai-sec"><h4>미션 단계</h4><ul><li>' +
         esc(r.missionSteps.join(' → ')) + '</li></ul></div>' : '') +
-      (r.question ? '<div class="ai-sec"><h4>탐구 질문</h4><ul><li>' + esc(r.question) + '</li></ul></div>' : '') +
+      (r.question && pending.actionId !== 'keywords' ? '<div class="ai-sec"><h4>탐구 질문</h4><ul><li>' + esc(r.question) + '</li></ul></div>' : '') +
+      (pending.actionId === 'keywords'
+        ? '<div class="ai-sec"><h4>🏷️ 키워드 (빼거나 더한 뒤 다시 분류할 수 있어요)</h4>' +
+          '<div class="ai-kw-chips">' + (r.keywords || []).map(function (k, i) {
+            return '<span class="ai-kw-chip">' + esc(k.name) +
+              '<button type="button" data-kw-remove="' + i + '" title="이 키워드 빼기">✕</button></span>';
+          }).join('') + '</div>' +
+          '<div class="ai-kw-add-row"><input class="ai-input" id="ai-kw-add-input" type="text" ' +
+          'placeholder="키워드 추가 · 쉼표로 여러 개 (최대 8개)" aria-label="키워드 추가" value="' +
+          esc(pending.kwDraft || '') + '">' +
+          '<button type="button" class="ai-btn" id="ai-kw-reclassify">다시 분류</button></div>' +
+          ((r.relations || []).length
+            ? '<ul>' + r.relations.map(function (rel) {
+                return '<li>' + esc(rel.from) + (rel.type === 'opposite' ? ' ↔ ' : ' → ') +
+                  esc(rel.to) + ' · ' + esc(rel.label || (rel.type === 'opposite' ? '반대' : '상위 → 하위')) + '</li>';
+              }).join('') + '</ul>'
+            : '<p class="ai-note">키워드 사이 관계선은 찾지 못했어요.</p>') +
+          '</div>'
+        : '') +
       (pending.note ? '<div class="ai-sec ai-warn"><h4>⚠️ 안내</h4><ul><li>' + esc(pending.note) + '</li></ul></div>' : '') +
       '<p class="ai-note">적용하면 칠판 개체로 만들어지고, Ctrl+Z로 되돌릴 수 있어요. 원본 개체는 지우지 않아요.</p>' +
+      /* final76: 미리보기에도 상태 안내 자리 (키워드 0개·8개 초과 안내가 조용히 사라지지 않게) */
+      '<div id="ai-status"></div>' +
       '<div class="ai-actions"><button type="button" class="ai-btn primary" id="ai-apply-btn">칠판에 적용</button>' +
       '<button type="button" class="ai-btn" id="ai-regen-btn">다시 만들기</button>' +
       '<button type="button" class="ai-btn" id="ai-preview-cancel">취소</button></div></div>';
@@ -22408,11 +22843,54 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       if (typeof showToast === 'function') showToast('AI 결과를 칠판에 적용했어요. Ctrl+Z로 되돌릴 수 있어요.', 1800);
     });
     document.getElementById('ai-regen-btn').addEventListener('click', function () {
-      runAction(pending.actionId, pending.userText, true);
+      runAction(pending.actionId, pending.userText, true, pending.manualNames);
     });
+    if (pending.actionId === 'keywords') {
+      var kwInput = document.getElementById('ai-kw-add-input');
+      if (kwInput) {
+        kwInput.addEventListener('compositionstart', function () { kwInput.dataset.composing = '1'; });
+        kwInput.addEventListener('compositionend', function () { delete kwInput.dataset.composing; });
+      }
+      /* final76: 칩 이름은 문자열로 다시 파싱하지 않고 배열 그대로 넘긴다.
+         (1개만 남으면 자동 분류로 돌아가던 문제, 이름 속 쉼표·'로' 훼손 방지)
+         적어 둔 추가 입력은 칩을 지워도 사라지지 않게 초안으로 보존한다. */
+      bodyEl.querySelectorAll('[data-kw-remove]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var names = (pending.result.keywords || []).map(function (k) { return k.name; });
+          names.splice(Number(btn.dataset.kwRemove), 1);
+          if (!names.length) {
+            showStatus('키워드가 하나는 있어야 해요. 새 키워드를 적고 다시 분류해 주세요.', true);
+            return;
+          }
+          runAction('keywords', names.join(', '), true, names, kwInput ? kwInput.value : '');
+        });
+      });
+      var reBtn = document.getElementById('ai-kw-reclassify');
+      function reclassify() {
+        var names = (pending.result.keywords || []).map(function (k) { return k.name; });
+        var added = kwInput ? kwInput.value.split(/[,·/]/)
+          .map(function (v) { return cleanText(v, 40); }).filter(Boolean) : [];
+        added.forEach(function (n) { if (names.indexOf(n) < 0) names.push(n); });
+        if (!names.length) {
+          showStatus('키워드를 하나 이상 적어 주세요.', true);
+          return;
+        }
+        if (names.length > 8) {
+          showStatus('키워드는 최대 8개까지예요. 지금 ' + names.length + '개라 다시 분류하지 않았어요. 몇 개를 빼 주세요.', true);
+          return;
+        }
+        runAction('keywords', names.join(', '), true, names, '');
+      }
+      if (reBtn) reBtn.addEventListener('click', reclassify);
+      if (kwInput) kwInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && !e.isComposing && !kwInput.dataset.composing) {
+          e.preventDefault(); e.stopPropagation(); reclassify();
+        }
+      });
+    }
     document.getElementById('ai-preview-cancel').addEventListener('click', function () { renderMain(''); });
   }
-  function renderError(actionId, err, ctx, userText) {
+  function renderError(actionId, err, ctx, userText, manualNames) {
     view = 'error';
     bodyEl.innerHTML =
       '<div class="ai-banner err"><b>만들지 못했어요.</b><br>' + esc(err.message || String(err)) +
@@ -22421,16 +22899,16 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       '<div class="ai-actions"><button type="button" class="ai-btn primary" id="ai-retry-btn">다시 시도</button>' +
       '<button type="button" class="ai-btn" id="ai-demo-btn">데모로 보기</button>' +
       '<button type="button" class="ai-btn" id="ai-error-back">돌아가기</button></div>';
-    document.getElementById('ai-retry-btn').addEventListener('click', function () { runAction(actionId, userText, true); });
+    document.getElementById('ai-retry-btn').addEventListener('click', function () { runAction(actionId, userText, true, manualNames); });
     document.getElementById('ai-demo-btn').addEventListener('click', function () {
-      pending = { actionId: actionId, result: demoResult(actionId, ctx, userText), ctx: ctx, userText: userText, demo: true };
+      pending = { actionId: actionId, result: demoResult(actionId, ctx, userText, manualNames), ctx: ctx, userText: userText, manualNames: cleanManualNames(manualNames), demo: true };
       renderPreview();
     });
     document.getElementById('ai-error-back').addEventListener('click', function () { renderMain(''); });
   }
 
   /* ---------- 실행 / 음성 / 명령 ---------- */
-  function runAction(actionId, userText, force) {
+  function runAction(actionId, userText, force, manualNames, kwDraft) {
     if (!ACTION_BY_ID[actionId]) {
       if (typeof showToast === 'function') showToast('알 수 없는 AI 기능이에요. 목록에서 다시 골라 주세요.', 2200);
       return;
@@ -22467,15 +22945,16 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
         imageIncluded: !!VISUAL[actionId],
         promptHasAnon: JSON.stringify(ctx).indexOf('익명 #') >= 0 };
       promise = new Promise(function (resolve) {
-        setTimeout(function () { resolve(demoResult(actionId, ctx, requestText)); }, 60);
+        setTimeout(function () { resolve(demoResult(actionId, ctx, requestText, manualNames)); }, 60);
       });
     } else {
-      promise = callGemini(actionId, ctx, requestText, abortCtrl ? abortCtrl.signal : undefined)
+      promise = callGemini(actionId, ctx, requestText, abortCtrl ? abortCtrl.signal : undefined, manualNames)
         .then(function (raw) { return normalizeResult(raw, actionId, ctx); });
     }
     promise.then(function (result) {
       clearTimeout(timeout); running = false;
       pending = { actionId: actionId, result: result, ctx: ctx, userText: requestText, demo: isDemo(),
+        manualNames: cleanManualNames(manualNames), kwDraft: kwDraft || '',
         note: lastImageNote || '' };
       /* final69: 만드는 동안 패널을 닫았어도 결과가 조용히 사라지지 않게 다시 연다 */
       panel.classList.remove('hidden');
@@ -22488,7 +22967,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
         showStatus('취소했거나 시간이 초과됐어요. 칠판은 바뀌지 않았어요.', true);
         return;
       }
-      renderError(actionId, err, ctx, requestText);
+      renderError(actionId, err, ctx, requestText, manualNames);
     });
   }
   function routeCommand(text) {
@@ -22668,6 +23147,8 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       getPending: function () { return pending; },
       getLastRequest: function () { return lastRequestInfo; },
       isDemo: isDemo,
+      getChecked: function () { return checkedIds ? checkedIds.slice() : null; },
+      toggleChecked: toggleCheckedAction,
       _debug: function () { return { hist: state.historyIndex, special: specialUndo.map(function(r){return [r.type, r._histIdx];}) }; }
     };
   }
