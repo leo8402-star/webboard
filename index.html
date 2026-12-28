@@ -2609,6 +2609,11 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
       </button>
       <div id="view-ai-key-status" style="font-size:11px;font-weight:700;color:rgba(255,255,255,.65);margin-top:5px;line-height:1.45">키 없음 · 데모 모드</div>
     </div>
+    <div class="pt-1 border-t border-white/10">
+      <button id="btn-view-intro" type="button" class="view-ctrl-btn w-full" title="첫 화면 기능 소개 다시 보기">
+        <span>👋 기능 소개 다시 보기</span>
+      </button>
+    </div>
   </div>
 
   <!-- QR 구역 게시판 클릭 메뉴 팝오버 (전자칠판·터치 대응) -->
@@ -22981,4 +22986,107 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
 })();
 </script>
 
+
+<!-- final70: 첫 화면 기능 소개 (반투명 시안) -->
+<style>
+  #intro70-overlay{position:fixed;inset:0;z-index:5300;display:grid;place-items:center;background:rgba(6,32,29,.16);padding:20px;transition:opacity .35s ease;font-family:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;color:#123b36}
+  #intro70-overlay.hide{opacity:0;pointer-events:none}
+  .intro70-card{width:min(1020px,94vw);max-height:94vh;overflow:auto;background:linear-gradient(180deg,rgba(253,252,248,.80),rgba(244,247,242,.80));backdrop-filter:blur(7px) saturate(1.15);-webkit-backdrop-filter:blur(7px) saturate(1.15);border:1px solid rgba(255,255,255,.45);border-radius:28px;padding:clamp(26px,4.2vh,46px) clamp(30px,4vw,56px) clamp(22px,3.4vh,36px);box-shadow:0 30px 80px rgba(0,0,0,.42),0 4px 18px rgba(0,0,0,.25);text-align:center;box-sizing:border-box}
+  .intro70-card *{box-sizing:border-box}
+  .intro70-logo{display:inline-flex;align-items:center;gap:10px;font-size:15px;font-weight:700;letter-spacing:.14em;color:#1c7a6d;text-transform:uppercase}
+  .intro70-logo::before,.intro70-logo::after{content:"";width:34px;height:2px;background:#bcd9d2;border-radius:2px}
+  .intro70-card h1{font-size:clamp(34px,4.6vh,52px);line-height:1.18;letter-spacing:-.03em;margin:14px 0 10px;color:#0e3530;word-break:keep-all;font-weight:800}
+  .intro70-card h1 em{font-style:normal;color:#15957f}
+  .intro70-sub{font-size:clamp(17px,2.2vh,21px);color:#5b726c;word-break:keep-all;margin:0}
+  .intro70-sub strong{color:#0e7a68}
+  .intro70-features{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(12px,2vh,20px);margin:clamp(22px,3.6vh,38px) 0 clamp(20px,3.2vh,34px);text-align:left}
+  .intro70-feat{background:rgba(255,255,255,.68);border:1px solid rgba(226,236,231,.75);border-radius:20px;padding:clamp(16px,2.4vh,24px) 20px;box-shadow:0 3px 12px rgba(18,59,54,.06)}
+  .intro70-feat .ic{width:52px;height:52px;border-radius:16px;font-size:27px;display:grid;place-items:center;margin-bottom:12px}
+  .intro70-feat h2{font-size:clamp(19px,2.5vh,23px);letter-spacing:-.02em;color:#123b36;margin:0 0 5px;font-weight:800}
+  .intro70-feat p{font-size:clamp(15px,2vh,17.5px);line-height:1.45;color:#637a73;word-break:keep-all;margin:0}
+  .intro70-c1{background:#e3f2ec}.intro70-c2{background:#e7e9fb}.intro70-c3{background:#fdeeda}
+  .intro70-c4{background:#fbe7f3}.intro70-c5{background:#e2f0fb}.intro70-c6{background:#fdeaea}
+  .intro70-start{display:inline-block;border:0;cursor:pointer;font:inherit;font-size:clamp(20px,2.7vh,25px);font-weight:800;color:#fff;background:linear-gradient(135deg,#17a58c,#0e7a68);padding:clamp(14px,2.2vh,19px) clamp(44px,6vw,72px);border-radius:999px;box-shadow:0 12px 28px rgba(14,122,104,.38);transition:transform .15s ease,box-shadow .15s ease}
+  .intro70-start:hover{transform:translateY(-2px);box-shadow:0 16px 34px rgba(14,122,104,.45)}
+  .intro70-opts{margin-top:clamp(16px,2.6vh,26px);display:flex;flex-direction:column;gap:8px;align-items:center}
+  .intro70-check{display:inline-flex;align-items:center;gap:10px;cursor:pointer;user-select:none;font-size:clamp(16px,2.1vh,19px);color:#33554e;font-weight:600;padding:8px 14px;border-radius:12px}
+  .intro70-check:hover{background:rgba(238,244,240,.8)}
+  .intro70-check input{width:24px;height:24px;accent-color:#0e7a68;cursor:pointer}
+  .intro70-note{font-size:clamp(14px,1.9vh,16.5px);color:#8aa39b;margin:0}
+  .intro70-note b{color:#5b726c}
+  @media (max-width:900px){.intro70-features{grid-template-columns:repeat(2,1fr)}}
+  @media (max-height:860px){
+    .intro70-card{padding:24px 44px 20px}
+    .intro70-card h1{font-size:36px;margin:10px 0 6px}
+    .intro70-features{margin:20px 0 18px;gap:12px}
+    .intro70-feat{padding:14px 18px}
+    .intro70-feat .ic{width:44px;height:44px;font-size:23px;margin-bottom:8px}
+    .intro70-opts{margin-top:14px}
+  }
+</style>
+<div id="intro70-overlay" class="hide" role="dialog" aria-modal="true" aria-label="DamPle+ Class Studio 소개">
+  <section class="intro70-card">
+    <div class="intro70-logo">DamPle+ Class Studio</div>
+    <h1>순서대로 넘기는 슬라이드가 아니라,<br><em>생각이 자라는 대로</em> 펼쳐지는 수업 보드</h1>
+    <p class="intro70-sub"><strong>개념기반 탐구와 IB 수업에 강한 디지털 칠판</strong> · 판서부터 학생 참여, AI 설계까지</p>
+    <div class="intro70-features">
+      <div class="intro70-feat"><div class="ic intro70-c1">✏️</div><h2>자유 판서 · 연결</h2><p>쓰고, 잇고, 펼치는 비선형 칠판</p></div>
+      <div class="intro70-feat"><div class="ic intro70-c2">🧠</div><h2>사고력 차트</h2><p>문어·피쉬본 등 생각 도구 11종</p></div>
+      <div class="intro70-feat"><div class="ic intro70-c3">📱</div><h2>QR 학생 게시판</h2><p>학생 생각이 카드로 모이는 화면</p></div>
+      <div class="intro70-feat"><div class="ic intro70-c4">✨</div><h2>AI 수업 설계</h2><p>한 판 설계부터 질문 확장까지</p></div>
+      <div class="intro70-feat"><div class="ic intro70-c5">📷</div><h2>실물화상기 · 자료</h2><p>교과서·사진·영상을 바로 불러오기</p></div>
+      <div class="intro70-feat"><div class="ic intro70-c6">⏺️</div><h2>녹화 · 저장</h2><p>수업 화면을 그대로 기록하고 공유</p></div>
+    </div>
+    <button class="intro70-start" id="intro70-start" type="button">수업 시작하기</button>
+    <div class="intro70-opts">
+      <label class="intro70-check"><input type="checkbox" id="intro70-never"> 다시 띄우지 않음</label>
+      <p class="intro70-note">이 소개는 <b>설정(화면조절)</b>에서 언제든 다시 볼 수 있어요.</p>
+    </div>
+  </section>
+</div>
+<script>
+(function () {
+  var LS_KEY = 'dample-intro-hide-v1';
+  var overlay = document.getElementById('intro70-overlay');
+  var startBtn = document.getElementById('intro70-start');
+  var never = document.getElementById('intro70-never');
+  if (!overlay || !startBtn || !never) return;
+  function isHiddenSaved() { try { return localStorage.getItem(LS_KEY) === '1'; } catch (_) { return false; } }
+  function isOpen() { return !overlay.classList.contains('hide'); }
+  function open() {
+    never.checked = isHiddenSaved();
+    overlay.classList.remove('hide');
+    try { startBtn.focus(); } catch (_) {}
+  }
+  function close() {
+    try {
+      if (never.checked) localStorage.setItem(LS_KEY, '1');
+      else localStorage.removeItem(LS_KEY);
+    } catch (_) {}
+    overlay.classList.add('hide');
+  }
+  startBtn.addEventListener('click', function (e) { e.stopPropagation(); close(); });
+  overlay.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+  overlay.addEventListener('click', function (e) { e.stopPropagation(); });
+  overlay.addEventListener('wheel', function (e) { e.stopPropagation(); }, { passive: true });
+  document.addEventListener('keydown', function (e) {
+    if (!isOpen()) return;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); return; }
+    if (e.key === 'Tab' || e.key === 'Enter' || e.key === ' ') return;
+    e.preventDefault(); e.stopPropagation();
+  }, true);
+  var reopenBtn = document.getElementById('btn-view-intro');
+  if (reopenBtn) {
+    reopenBtn.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+    reopenBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var pop = document.getElementById('view-popover');
+      if (pop) pop.classList.add('hidden');
+      open();
+    });
+  }
+  window.__intro70 = { open: open, close: close, isOpen: isOpen };
+  if (!isHiddenSaved()) open();
+})();
+</script>
 </body></html>
