@@ -2635,6 +2635,9 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
       <button id="btn-view-intro" type="button" class="view-ctrl-btn w-full" title="첫 화면 기능 소개 다시 보기">
         <span>👋 기능 소개 다시 보기</span>
       </button>
+      <button id="btn-view-clear-board" type="button" class="view-ctrl-btn w-full" style="margin-top:6px;color:#fda4af;border-color:rgba(244,63,94,.45)" title="모든 판서 페이지와 개체를 한 번에 삭제">
+        <span>🗑 판 전체 삭제</span>
+      </button>
     </div>
   </div>
 
@@ -3098,7 +3101,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
   <div id="clear-confirm-modal" class="fixed inset-0 z-[4600] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 hidden">
     <div class="w-full max-w-sm rounded-2xl bg-zinc-900 border border-zinc-700 p-5 shadow-2xl space-y-4">
       <div class="space-y-1">
-        <h2 class="text-sm font-extrabold text-zinc-100">모두 지우기 확인</h2>
+        <h2 id="clear-confirm-title" class="text-sm font-extrabold text-zinc-100">모두 지우기 확인</h2>
         <p id="clear-confirm-text" class="text-xs text-zinc-300 leading-relaxed">현재 판서 페이지의 획·텍스트·연결선과 공통 개체(카드·이미지·가림막·자료 창)를 모두 지울까요? 다른 판서 페이지는 유지됩니다.</p>
       </div>
       <div class="flex justify-end gap-2">
@@ -3726,6 +3729,21 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
          상태로 맞춰, 실행취소가 다른 페이지의 공통 상태를 되살리지 않게 한다.
        --------------------------------------------------------- */
     const ANN_PAGE_LS_KEY = 'dample-ann-pages-v1';
+    /* final79: 다시 켰을 때 지난 판서가 남아 오류·혼란을 일으키지 않게 한다.
+       - 탭을 닫고 새로 열면(새 세션) 자동 저장된 판서 페이지를 지우고 깨끗하게 시작한다.
+       - 같은 탭에서 새로고침한 경우(sessionStorage 플래그 유지)는 수업 중 실수 복구를 위해 복원한다.
+       - 명시적으로 저장한 보드 파일(.json)은 불러오기로 그대로 쓸 수 있고,
+         설정·API 키·소개 체크·미션 바 등 개인 설정은 건드리지 않는다. */
+    const ANN_SESSION_KEY = 'dample-session-alive-v1';
+    try {
+      if (!sessionStorage.getItem(ANN_SESSION_KEY)) {
+        localStorage.removeItem(ANN_PAGE_LS_KEY);
+        sessionStorage.setItem(ANN_SESSION_KEY, '1');
+      }
+    } catch (_) {
+      /* sessionStorage를 못 쓰는 환경에서는 지난 판서를 남기지 않는 쪽으로 지운다 */
+      try { localStorage.removeItem(ANN_PAGE_LS_KEY); } catch (_) {}
+    }
     let annSaveTimer = null;
     let annSaveWarned = false;
 
@@ -12396,15 +12414,106 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
       scheduleAnnPagesSave();
     }
 
-    function openClearConfirmModal() {
-      const ctx = activeAnnContext();
-      const text = document.getElementById('clear-confirm-text');
-      if (text && ctx) {
-        text.textContent = ctx.annPages.length > 1
-          ? `현재 판서 페이지(${ctx.annPageIdx + 1} / ${ctx.annPages.length})의 획·텍스트·연결선과 공통 개체를 모두 지울까요? 다른 판서 페이지는 유지됩니다.`
-          : '현재 판서 페이지의 획·텍스트·연결선과 공통 개체(카드·이미지·가림막·자료 창)를 모두 지울까요?';
-      }
+    /* final80: 확인 모달을 현재 페이지 비우기 / 판 전체 삭제 두 모드로 쓴다 */
+    let clearConfirmMode = 'page';
+
+    function setClearConfirmModal(title, text, confirmLabel) {
+      const t = document.getElementById('clear-confirm-title');
+      const x = document.getElementById('clear-confirm-text');
+      const b = document.getElementById('btn-clear-confirm');
+      if (t) t.textContent = title;
+      if (x) x.textContent = text;
+      if (b) b.textContent = confirmLabel;
       document.getElementById('clear-confirm-modal').classList.remove('hidden');
+    }
+
+    function openClearConfirmModal() {
+      clearConfirmMode = 'page';
+      const ctx = activeAnnContext();
+      const text = ctx && ctx.annPages.length > 1
+        ? `현재 판서 페이지(${ctx.annPageIdx + 1} / ${ctx.annPages.length})의 획·텍스트·연결선과 공통 개체를 모두 지울까요? 다른 판서 페이지는 유지됩니다.`
+        : '현재 판서 페이지의 획·텍스트·연결선과 공통 개체(카드·이미지·가림막·자료 창)를 모두 지울까요?';
+      setClearConfirmModal('모두 지우기 확인', text, '모두 지우기 (Enter)');
+    }
+
+    function boardHasAnyContent() {
+      if (state.strokes.length > 0 || state.connectors.length > 0
+        || overlayLayer.children.length > 0 || iframeLayer.children.length > 0) return true;
+      const contexts = [state.mainWorkspace, ...(state.slides || [])];
+      return contexts.some(ctx => ctx && Array.isArray(ctx.annPages) && ctx.annPages.some(pg => pg
+        && ((pg.strokes || []).length > 0 || (pg.texts || []).length > 0
+          || (pg.objects || []).length > 0 || (pg.connectors || []).length > 0)));
+    }
+
+    function openClearBoardConfirmModal() {
+      closeAllPopovers();
+      finishActiveTextEditingForAnnPage();
+      syncCurrentAnnPage();
+      if (!boardHasAnyContent()) {
+        showToast('이미 깨끗한 판이에요.', 1400);
+        return;
+      }
+      clearConfirmMode = 'board';
+      const ctx = activeAnnContext();
+      const pageCount = ctx ? ctx.annPages.length : 1;
+      setClearConfirmModal('판 전체 삭제 확인',
+        `판서 페이지 ${pageCount}쪽 전체와 모든 개체(획·글상자·차트·이미지·영상·QR존·AI 개체·연결선·자료 창)를 삭제할까요? 배경과 설정·API 키·미션 바는 유지됩니다. 이 삭제는 Ctrl+Z로 되돌릴 수 없어요.`,
+        '판 전체 삭제 (Enter)');
+    }
+
+    /* final80: 판 전체 삭제 — 모든 페이지·공통 개체를 비우고 첫 페이지로.
+       배경·설정·API 키·미션 바·소개 체크는 건드리지 않는다. 실행취소 불가(확인 문구에 명시). */
+    function clearEntireBoard() {
+      finishActiveTextEditingForAnnPage();
+      state.strokes = [];
+      state.connectors = [];
+      state.pinCounter = 1;
+      state.isDrawing = false;
+      state.currentStroke = null;
+      state.shapeStart = null;
+      state.cropRect = null;
+      state.persistentOverlays = [];
+      overlayLayer.innerHTML = '';
+      iframeLayer.querySelectorAll('.iframe-card').forEach(card => {
+        if (card.dataset.blobUrl) {
+          try { URL.revokeObjectURL(card.dataset.blobUrl); } catch (_) {}
+        }
+      });
+      iframeLayer.innerHTML = '';
+      const contexts = [state.mainWorkspace, ...(state.slides || [])];
+      contexts.forEach(ctx => {
+        if (!ctx) return;
+        ctx.annPages = [makeAnnPage([], [], -1)];
+        ctx.annPageIdx = 0;
+        ctx.strokes = [];
+        ctx.history = [];
+        ctx.historyIndex = -1;
+        if (Array.isArray(ctx.overlays)) ctx.overlays = [];
+        if (Array.isArray(ctx.connectors)) ctx.connectors = [];
+      });
+      state.history = [];
+      state.historyIndex = -1;
+      clearOverlaySelection();
+      clearPendingConnector();
+      clearConnectorSelection();
+      setIframeInteractMode(false);
+      if (state.hideAnnotations) toggleHideAnnotations();
+      redrawStrokes();
+      updateConnectors();
+      fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+      markFxDirty();
+      pushHistory();
+      syncCurrentAnnPage();
+      updateAnnPageUI();
+      scheduleAnnPagesSave();
+      showToast('판을 전체 삭제했어요. 깨끗한 첫 페이지예요.', 1800);
+    }
+
+    function confirmClearModal() {
+      const mode = clearConfirmMode;
+      closeClearConfirmModal();
+      if (mode === 'board') clearEntireBoard();
+      else clearAllDrawings(true);
     }
 
     function closeClearConfirmModal() {
@@ -14814,7 +14923,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
       const clearModal = document.getElementById('clear-confirm-modal');
       if (!clearModal.classList.contains('hidden')) {
         if (e.key === 'Escape') { e.preventDefault(); closeClearConfirmModal(); }
-        else if (e.key === 'Enter') { e.preventDefault(); closeClearConfirmModal(); clearAllDrawings(true); }
+        else if (e.key === 'Enter') { e.preventDefault(); confirmClearModal(); }
         return;
       }
 
@@ -15253,6 +15362,10 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
       document.getElementById('btn-redo').addEventListener('click', redo);
       document.getElementById('btn-hide-ann').addEventListener('click', toggleHideAnnotations);
       document.getElementById('btn-clear-all').addEventListener('click', () => clearAllDrawings());
+      document.getElementById('btn-view-clear-board').addEventListener('click', e => {
+        e.stopPropagation();
+        openClearBoardConfirmModal();
+      });
 
       // 수업 보조 도구
       /* final55: 포커스/레이저/가림막은 🎯 집중 팝오버로 통합 (F/L/M 단축키 유지) */
@@ -15408,10 +15521,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
 
       // 모두 지우기 확인 모달
       document.getElementById('btn-clear-cancel').addEventListener('click', closeClearConfirmModal);
-      document.getElementById('btn-clear-confirm').addEventListener('click', () => {
-        closeClearConfirmModal();
-        clearAllDrawings(true);
-      });
+      document.getElementById('btn-clear-confirm').addEventListener('click', confirmClearModal);
 
       // 스캔 저장 모달
       document.getElementById('btn-scan-close').addEventListener('click', closeScanModal);
