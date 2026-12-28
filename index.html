@@ -3370,7 +3370,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
           <div class="space-y-1.5 text-zinc-300">
             <div class="sc-row flex items-center justify-between gap-2"><span>실행 취소 / 다시 실행</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">Ctrl+Z / Ctrl+Y</kbd></div>
             <div class="sc-row flex items-center justify-between gap-2"><span>선택 개체 복사 / 붙여넣기 / 복제</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">Ctrl+C · V · D</kbd></div>
-            <div class="sc-row flex items-center justify-between gap-2"><span>개체 곡선 연결 (키보드 없이 가능)</span><kbd class="px-1.5 py-0.5 rounded bg-sky-900/60 border border-sky-500/50 font-mono text-[11px] text-sky-200">선택 바 🔗연결 / Tab</kbd></div>
+            <div class="sc-row flex items-center justify-between gap-2"><span>개체 곡선 연결 (키보드 없이 가능)</span><kbd class="px-1.5 py-0.5 rounded bg-sky-900/60 border border-sky-500/50 font-mono text-[11px] text-sky-200">개체 길게 눌러 드래그 / 선택 바 🔗연결 / Tab</kbd></div>
             <div class="sc-row flex items-center justify-between gap-2"><span>개체 위치 잠금 / 해제</span><kbd class="px-1.5 py-0.5 rounded bg-amber-900/50 border border-amber-500/50 font-mono text-[11px] text-amber-200">선택 바 🔒잠금</kbd></div>
             <div class="sc-row flex items-center justify-between gap-2"><span>선택 개체 · 연결선 삭제</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">Delete / Backspace</kbd></div>
             <div class="sc-row flex items-center justify-between gap-2"><span>판서·카드 숨기기 / 보이기</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">H</kbd></div>
@@ -24717,6 +24717,312 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
   }
   window.__intro70 = { open: open, close: close, isOpen: isOpen, fit: fit };
   if (!isHiddenSaved()) open();
+})();
+</script>
+
+<!-- final82: 개체 길게 눌러 드래그 연결 (450ms 길게 누르면 연결 모드, 다른 개체 위에서 놓으면 내장 연결 생성) -->
+<style>
+  .overlay-item { touch-action: none; }
+  .overlay-item.f82-connect-source {
+    outline: 3px solid #38bdf8 !important;
+    outline-offset: 4px;
+    box-shadow: 0 0 0 6px rgba(56, 189, 248, 0.30), 0 18px 40px rgba(0, 0, 0, 0.55) !important;
+  }
+  .overlay-item.f82-connect-target {
+    outline: 3.5px dashed #facc15 !important;
+    outline-offset: 5px;
+    box-shadow: 0 0 0 7px rgba(250, 204, 21, 0.30), 0 18px 40px rgba(0, 0, 0, 0.55) !important;
+  }
+  #f82-link-layer {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    z-index: 1490; pointer-events: none; overflow: visible; display: none;
+  }
+  #f82-connect-hint {
+    position: absolute; z-index: 1495; pointer-events: none; display: none;
+    transform: translate(-50%, -130%);
+    background: rgba(9, 9, 11, 0.92); color: #e0f2fe;
+    border: 1px solid rgba(56, 189, 248, 0.65); border-radius: 999px;
+    padding: 7px 14px; font-size: 14px; font-weight: 800; white-space: nowrap;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+    font-family: "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+  }
+  #f82-connect-hint.on-target { color: #fef9c3; border-color: rgba(250, 204, 21, 0.8); }
+  body.f82-connecting .overlay-card-controls { display: none !important; }
+</style>
+<script>
+(function () {
+  'use strict';
+  if (window.__f82LongConnect) return;
+
+  var LONG_MS = 450;      /* 길게 누르기 판정 시간 */
+  var SLOP_PX = 12;       /* 이보다 먼저 움직이면 일반 이동으로 본다 */
+  var press = null;       /* {pointerId, sourceEl, startX, startY, lastX, lastY, timer, active, cancelled, targetEl, orig} */
+  var suppressClickUntil = 0;
+  var linkLayer = null, linkPath = null, linkDot = null, hintEl = null;
+
+  function ensureUi() {
+    if (linkLayer) return;
+    var NS = 'http://www.w3.org/2000/svg';
+    linkLayer = document.createElementNS(NS, 'svg');
+    linkLayer.id = 'f82-link-layer';
+    linkPath = document.createElementNS(NS, 'path');
+    linkPath.setAttribute('fill', 'none');
+    linkPath.setAttribute('stroke', '#38bdf8');
+    linkPath.setAttribute('stroke-width', '4');
+    linkPath.setAttribute('stroke-linecap', 'round');
+    linkPath.setAttribute('stroke-dasharray', '10 7');
+    linkPath.style.filter = 'drop-shadow(0 0 5px rgba(56,189,248,.85))';
+    linkDot = document.createElementNS(NS, 'circle');
+    linkDot.setAttribute('r', '8');
+    linkDot.setAttribute('fill', '#38bdf8');
+    linkDot.setAttribute('stroke', '#ffffff');
+    linkDot.setAttribute('stroke-width', '2.5');
+    linkLayer.appendChild(linkPath);
+    linkLayer.appendChild(linkDot);
+    stageContainer.appendChild(linkLayer);
+    hintEl = document.createElement('div');
+    hintEl.id = 'f82-connect-hint';
+    hintEl.textContent = '연결할 개체로 드래그하세요 · 빈 곳에 놓으면 취소';
+    stageContainer.appendChild(hintEl);
+  }
+
+  function anyPopoverOpen() {
+    return Array.from(document.querySelectorAll('.dock-popover'))
+      .some(function (p) { return !p.classList.contains('hidden'); });
+  }
+  function introOpen() {
+    return !!(window.__intro70 && window.__intro70.isOpen && window.__intro70.isOpen());
+  }
+  function guardsOk(skipTyping) {
+    if (typeof state === 'undefined') return false;
+    if (state.tool !== 'select') return false;          /* 판서 도구에서는 그리기 우선 */
+    if (state.isDrawing) return false;
+    if (state.pendingConnectorFromId) return false;     /* 선택 바·Tab 연결 모드와 겹치지 않게 */
+    /* 누르는 순간 글상자가 포커스를 받아 편집 상태가 되므로, 활성화 때는 타이핑 검사를 건너뛴다.
+       이미 편집 중이던 경우는 pointerdown의 isInteractive에서 걸러진다. */
+    if (!skipTyping && typeof isTypingContext === 'function' && isTypingContext()) return false;
+    if (typeof isAnyBlockingModalOpen === 'function' && isAnyBlockingModalOpen()) return false;
+    if (anyPopoverOpen() || introOpen()) return false;
+    return true;
+  }
+  function isInteractive(e) {
+    if (!e.target || !e.target.closest) return true;
+    if (e.target.closest('.overlay-card-controls, button, input, select, textarea, label, a, iframe, .overlay-resize-handle, .scratch-canvas, .qrb-card')) return true;
+    var ed = e.target.closest('[contenteditable="true"]');
+    return !!(ed && document.activeElement === ed);     /* 글자 편집 중에는 편집 우선 */
+  }
+  function visible(el) {
+    return !!el && el.isConnected && el.dataset.overlayId &&
+      (typeof isVisibleOverlayEl !== 'function' || isVisibleOverlayEl(el));
+  }
+
+  function clearTimer() {
+    if (press && press.timer) { clearTimeout(press.timer); press.timer = null; }
+  }
+  function hideUi() {
+    document.body.classList.remove('f82-connecting');
+    if (linkLayer) linkLayer.style.display = 'none';
+    if (hintEl) { hintEl.style.display = 'none'; hintEl.classList.remove('on-target'); }
+    overlayLayer.querySelectorAll('.f82-connect-source, .f82-connect-target')
+      .forEach(function (el) { el.classList.remove('f82-connect-source', 'f82-connect-target'); });
+  }
+  function endPress() {
+    clearTimer();
+    hideUi();
+    press = null;
+  }
+
+  function stagePoint(clientX, clientY) {
+    var r = stageContainer.getBoundingClientRect();
+    return { x: clientX - r.left, y: clientY - r.top, w: r.width, h: r.height };
+  }
+  function centerOf(el) {
+    return {
+      x: (parseFloat(el.style.left) || 0) + (el.offsetWidth || 0) / 2,
+      y: (parseFloat(el.style.top) || 0) + (el.offsetHeight || 0) / 2
+    };
+  }
+  function targetAt(clientX, clientY) {
+    var best = null, bestArea = Infinity, bestZ = -Infinity;
+    overlayLayer.querySelectorAll('.overlay-item').forEach(function (el) {
+      if (!visible(el) || el === press.sourceEl) return;
+      var r = el.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      if (clientX < r.left || clientX > r.right || clientY < r.top || clientY > r.bottom) return;
+      var area = r.width * r.height;
+      var z = parseInt(el.style.zIndex, 10) || 0;
+      if (area < bestArea || (area === bestArea && z > bestZ)) {
+        best = el; bestArea = area; bestZ = z;
+      }
+    });
+    return best;
+  }
+  function drawDrag(clientX, clientY) {
+    if (!press || !press.active) return;
+    ensureUi();
+    var pt = stagePoint(clientX, clientY);
+    var from = centerOf(press.sourceEl);
+    var target = targetAt(clientX, clientY);
+    if (press.targetEl && press.targetEl !== target) press.targetEl.classList.remove('f82-connect-target');
+    press.targetEl = target;
+    if (target) target.classList.add('f82-connect-target');
+    var end = target ? centerOf(target) : pt;
+    var dx = end.x - from.x, dy = end.y - from.y;
+    var cx1, cy1, cx2, cy2;
+    if (Math.abs(dx) >= Math.abs(dy)) {
+      var bendX = Math.max(40, Math.abs(dx) * 0.42), dirX = dx >= 0 ? 1 : -1;
+      cx1 = from.x + dirX * bendX; cy1 = from.y;
+      cx2 = end.x - dirX * bendX; cy2 = end.y;
+    } else {
+      var bendY = Math.max(40, Math.abs(dy) * 0.42), dirY = dy >= 0 ? 1 : -1;
+      cx1 = from.x; cy1 = from.y + dirY * bendY;
+      cx2 = end.x; cy2 = end.y - dirY * bendY;
+    }
+    linkPath.setAttribute('d', 'M ' + from.x + ' ' + from.y + ' C ' + cx1 + ' ' + cy1 + ', ' + cx2 + ' ' + cy2 + ', ' + end.x + ' ' + end.y);
+    linkPath.setAttribute('stroke', target ? '#facc15' : '#38bdf8');
+    linkPath.setAttribute('stroke-dasharray', target ? 'none' : '10 7');
+    linkDot.setAttribute('cx', end.x);
+    linkDot.setAttribute('cy', end.y);
+    linkDot.setAttribute('fill', target ? '#facc15' : '#38bdf8');
+    linkLayer.style.display = 'block';
+    hintEl.textContent = target ? '놓으면 연결돼요' : '연결할 개체로 드래그하세요 · 빈 곳에 놓으면 취소';
+    hintEl.classList.toggle('on-target', !!target);
+    var hx = Math.max(150, Math.min(pt.w - 150, pt.x));
+    var hy = Math.max(56, Math.min(pt.h - 16, pt.y));
+    hintEl.style.left = hx + 'px';
+    hintEl.style.top = hy + 'px';
+    hintEl.style.display = 'block';
+  }
+
+  function activate() {
+    if (!press || press.active || press.cancelled) return;
+    press.timer = null;
+    if (!visible(press.sourceEl) || !guardsOk(true)) { endPress(); return; }
+    /* 길게 누르는 동안 조금 밀린 개체(묶음 포함)를 원래 자리로 되돌린다 */
+    var restored = false;
+    press.orig.forEach(function (pos, el) {
+      if (!el.isConnected) return;
+      if ((parseFloat(el.style.left) || 0) !== pos.left || (parseFloat(el.style.top) || 0) !== pos.top) {
+        el.style.left = pos.left + 'px';
+        el.style.top = pos.top + 'px';
+        restored = true;
+      }
+    });
+    if (restored) {
+      if (typeof updateOverlayControlPosition === 'function') updateOverlayControlPosition(press.sourceEl);
+      if (typeof updateConnectors === 'function') updateConnectors(true);
+      if (window.__f67SnapEnd) window.__f67SnapEnd();
+    }
+    press.active = true;
+    var ae = document.activeElement;
+    if (ae && press.sourceEl.contains(ae) && ae.isContentEditable) ae.blur();
+    ensureUi();
+    press.sourceEl.classList.add('f82-connect-source');
+    document.body.classList.add('f82-connecting');
+    if (navigator.vibrate) { try { navigator.vibrate(15); } catch (_) {} }
+    drawDrag(press.lastX, press.lastY);
+  }
+
+  function cancelActive(showMsg) {
+    if (!press) return;
+    press.cancelled = true;
+    press.active = false;
+    clearTimer();
+    hideUi();
+    if (showMsg && typeof showToast === 'function') showToast('연결을 취소했어요.', 1100);
+    /* 포인터를 뗄 때까지 press를 남겨 이동·클릭이 새지 않게 한다 */
+  }
+
+  window.addEventListener('pointerdown', function (e) {
+    if (press) {
+      /* 두 번째 손가락이 닿으면 길게 누르기 판정을 접는다 (핀치 등 기존 동작 우선) */
+      if (!press.active && e.pointerId !== press.pointerId) endPress();
+      return;
+    }
+    if (e.button !== undefined && e.button !== 0) return;
+    if (e.altKey || e.shiftKey || e.ctrlKey || e.metaKey) return; /* Alt 개별·Shift 다중 선택 유지 */
+    if (!guardsOk() || isInteractive(e)) return;
+    var el = e.target.closest ? e.target.closest('.overlay-item') : null;
+    if (!el || !overlayLayer.contains(el) || !visible(el)) return;
+    var orig = new Map();
+    overlayLayer.querySelectorAll('.overlay-item').forEach(function (item) {
+      orig.set(item, { left: parseFloat(item.style.left) || 0, top: parseFloat(item.style.top) || 0 });
+    });
+    press = {
+      pointerId: e.pointerId, sourceEl: el,
+      startX: e.clientX, startY: e.clientY, lastX: e.clientX, lastY: e.clientY,
+      timer: null, active: false, cancelled: false, targetEl: null, orig: orig
+    };
+    press.timer = setTimeout(activate, LONG_MS);
+  }, true);
+
+  window.addEventListener('pointermove', function (e) {
+    if (!press || e.pointerId !== press.pointerId) return;
+    press.lastX = e.clientX; press.lastY = e.clientY;
+    if (press.cancelled) {
+      e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+      return;
+    }
+    if (!press.active) {
+      if (Math.hypot(e.clientX - press.startX, e.clientY - press.startY) > SLOP_PX) {
+        endPress(); /* 먼저 움직였으면 일반 이동 드래그로 넘긴다 */
+      }
+      return;
+    }
+    e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+    drawDrag(e.clientX, e.clientY);
+  }, true);
+
+  function finishPointer(e, isCancel) {
+    if (!press || e.pointerId !== press.pointerId) return;
+    var wasActive = press.active;
+    var wasCancelled = press.cancelled;
+    var sourceEl = press.sourceEl;
+    var targetEl = (!isCancel && wasActive) ? targetAt(e.clientX, e.clientY) : null;
+    if (wasActive || wasCancelled) {
+      e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+      suppressClickUntil = Date.now() + 450;
+    }
+    endPress();
+    if (isCancel || !wasActive) return;
+    if (targetEl && visible(sourceEl) && visible(targetEl)) {
+      /* 기존 내장 연결과 같은 경로: 이동 따라오기·삭제 정리·저장/복원·실행취소 1단계 */
+      state.pendingConnectorFromId = sourceEl.dataset.overlayId;
+      if (typeof syncConnectorPendingUI === 'function') syncConnectorPendingUI();
+      toggleConnectorCheck(targetEl.dataset.overlayId);
+    } else if (typeof showToast === 'function') {
+      showToast('연결을 취소했어요.', 1100);
+    }
+  }
+  window.addEventListener('pointerup', function (e) { finishPointer(e, false); }, true);
+  window.addEventListener('pointercancel', function (e) { finishPointer(e, true); }, true);
+
+  ['click', 'dblclick'].forEach(function (type) {
+    window.addEventListener(type, function (e) {
+      if (Date.now() >= suppressClickUntil) return;
+      if (e.target && e.target.closest && e.target.closest('.overlay-item')) {
+        e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+      }
+    }, true);
+  });
+
+  window.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || !press || !press.active) return;
+    e.preventDefault(); e.stopPropagation();
+    cancelActive(true);
+  }, true);
+
+  window.addEventListener('contextmenu', function (e) {
+    if (press && e.target && e.target.closest && e.target.closest('.overlay-item')) {
+      e.preventDefault();
+    }
+  }, true);
+
+  window.__f82LongConnect = {
+    isActive: function () { return !!(press && press.active); },
+    isPending: function () { return !!press; },
+    cancel: function () { if (press && press.active) cancelActive(false); else endPress(); }
+  };
 })();
 </script>
 </body></html>
