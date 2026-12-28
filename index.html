@@ -3370,7 +3370,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
           <div class="space-y-1.5 text-zinc-300">
             <div class="sc-row flex items-center justify-between gap-2"><span>실행 취소 / 다시 실행</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">Ctrl+Z / Ctrl+Y</kbd></div>
             <div class="sc-row flex items-center justify-between gap-2"><span>선택 개체 복사 / 붙여넣기 / 복제</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">Ctrl+C · V · D</kbd></div>
-            <div class="sc-row flex items-center justify-between gap-2"><span>개체 곡선 연결 (키보드 없이 가능)</span><kbd class="px-1.5 py-0.5 rounded bg-sky-900/60 border border-sky-500/50 font-mono text-[11px] text-sky-200">개체 길게 눌러 드래그 / 선택 바 🔗연결 / Tab</kbd></div>
+            <div class="sc-row flex items-center justify-between gap-2"><span>개체 곡선 연결 (키보드 없이 가능)</span><kbd class="px-1.5 py-0.5 rounded bg-sky-900/60 border border-sky-500/50 font-mono text-[11px] text-sky-200">개체 0.4초 길게 눌러 다른 개체로 드래그 (도구·편집 중 무관) / 선택 바 🔗연결 / Tab</kbd></div>
             <div class="sc-row flex items-center justify-between gap-2"><span>개체 위치 잠금 / 해제</span><kbd class="px-1.5 py-0.5 rounded bg-amber-900/50 border border-amber-500/50 font-mono text-[11px] text-amber-200">선택 바 🔒잠금</kbd></div>
             <div class="sc-row flex items-center justify-between gap-2"><span>선택 개체 · 연결선 삭제</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">Delete / Backspace</kbd></div>
             <div class="sc-row flex items-center justify-between gap-2"><span>판서·카드 숨기기 / 보이기</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">H</kbd></div>
@@ -24720,9 +24720,18 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
 })();
 </script>
 
-<!-- final82: 개체 길게 눌러 드래그 연결 (450ms 길게 누르면 연결 모드, 다른 개체 위에서 놓으면 내장 연결 생성) -->
+<!-- final82: 개체 길게 눌러 드래그 연결 (다른 개체 위에서 놓으면 내장 연결 생성)
+     final84: 길게 누르기가 선택·편집 상태, 글씨/펜 도구, 약간의 흔들림 때문에 실패해
+     일반 이동 드래그가 출발 개체를 대상 개체까지 끌고 가 붙여 버리던 버그 수정.
+     규칙: 개체 어디를 눌러도 400ms 유지하면 무조건 연결 모드(흔들림 40px까지 허용,
+     그 사이 시작된 이동·편집은 취소하고 원래 자리로 복귀). 400ms 전에 40px 넘게
+     움직이면 일반 이동, 짧게 두 번 누르면 글자 편집. 연결 확정 후 두 개체 모두 원래 자리. -->
 <style>
   .overlay-item { touch-action: none; }
+  .overlay-item.f84-pressing {
+    outline: 3px solid rgba(56, 189, 248, 0.55) !important;
+    outline-offset: 4px;
+  }
   .overlay-item.f82-connect-source {
     outline: 3px solid #38bdf8 !important;
     outline-offset: 4px;
@@ -24754,8 +24763,8 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
   'use strict';
   if (window.__f82LongConnect) return;
 
-  var LONG_MS = 450;      /* 길게 누르기 판정 시간 */
-  var SLOP_PX = 12;       /* 이보다 먼저 움직이면 일반 이동으로 본다 */
+  var LONG_MS = 400;      /* final84: 길게 누르기 판정 시간 */
+  var SLOP_PX = 40;       /* final84: 이만큼 흔들려도 길게 누르기로 본다. 넘으면 일반 이동 */
   var press = null;       /* {pointerId, sourceEl, startX, startY, lastX, lastY, timer, active, cancelled, targetEl, orig} */
   var suppressClickUntil = 0;
   var linkLayer = null, linkPath = null, linkDot = null, hintEl = null;
@@ -24793,14 +24802,11 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
   function introOpen() {
     return !!(window.__intro70 && window.__intro70.isOpen && window.__intro70.isOpen());
   }
-  function guardsOk(skipTyping) {
+  function guardsOk() {
     if (typeof state === 'undefined') return false;
-    if (state.tool !== 'select') return false;          /* 판서 도구에서는 그리기 우선 */
-    if (state.isDrawing) return false;
-    if (state.pendingConnectorFromId) return false;     /* 선택 바·Tab 연결 모드와 겹치지 않게 */
-    /* 누르는 순간 글상자가 포커스를 받아 편집 상태가 되므로, 활성화 때는 타이핑 검사를 건너뛴다.
-       이미 편집 중이던 경우는 pointerdown의 isInteractive에서 걸러진다. */
-    if (!skipTyping && typeof isTypingContext === 'function' && isTypingContext()) return false;
+    /* final84: 도구(선택·글씨·펜 등), 선택 여부, 글자 편집 중 여부와 무관하게
+       개체를 오래 누르면 무조건 연결 모드로 들어간다. 모달·팝오버·소개가
+       떠 있을 때만 막는다. */
     if (typeof isAnyBlockingModalOpen === 'function' && isAnyBlockingModalOpen()) return false;
     if (anyPopoverOpen() || introOpen()) return false;
     return true;
@@ -24808,8 +24814,8 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
   function isInteractive(e) {
     if (!e.target || !e.target.closest) return true;
     if (e.target.closest('.overlay-card-controls, button, input, select, textarea, label, a, iframe, .overlay-resize-handle, .scratch-canvas, .qrb-card')) return true;
-    var ed = e.target.closest('[contenteditable="true"]');
-    return !!(ed && document.activeElement === ed);     /* 글자 편집 중에는 편집 우선 */
+    /* final84: 글자 위·편집 중이어도 오래 누르면 연결 모드. 짧은 클릭·두 번 클릭 편집은 그대로다. */
+    return false;
   }
   function visible(el) {
     return !!el && el.isConnected && el.dataset.overlayId &&
@@ -24823,8 +24829,8 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     document.body.classList.remove('f82-connecting');
     if (linkLayer) linkLayer.style.display = 'none';
     if (hintEl) { hintEl.style.display = 'none'; hintEl.classList.remove('on-target'); }
-    overlayLayer.querySelectorAll('.f82-connect-source, .f82-connect-target')
-      .forEach(function (el) { el.classList.remove('f82-connect-source', 'f82-connect-target'); });
+    overlayLayer.querySelectorAll('.f82-connect-source, .f82-connect-target, .f84-pressing')
+      .forEach(function (el) { el.classList.remove('f82-connect-source', 'f82-connect-target', 'f84-pressing'); });
   }
   function endPress() {
     clearTimer();
@@ -24894,20 +24900,9 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     hintEl.style.display = 'block';
   }
 
-  function activate() {
-    if (!press || press.active || press.cancelled) return;
-    press.timer = null;
-    if (!visible(press.sourceEl) || !guardsOk(true)) { endPress(); return; }
-    /* final83: 연결 모드가 켜지면 진행 중이던 일반/묶음 드래그를 종료시켜
-       그 리스너가 다음 드래그까지 남아 개체를 따라오게 하지 않는다 */
-    window.__f83FlushDrag = true;
-    try {
-      window.dispatchEvent(new PointerEvent('pointerup', {
-        pointerId: press.pointerId, clientX: press.lastX, clientY: press.lastY, bubbles: true
-      }));
-    } catch (_) {}
-    window.__f83FlushDrag = false;
-    /* 길게 누르는 동안 조금 밀린 개체(묶음 포함)를 원래 자리로 되돌린다 */
+  /* final84: 연결 드래그 중 어떤 이동 핸들러가 끼어들어도 개체를 원래 자리에 묶어 둔다 */
+  function restoreOrig() {
+    if (!press) return false;
     var restored = false;
     press.orig.forEach(function (pos, el) {
       if (!el.isConnected) return;
@@ -24922,7 +24917,33 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       if (typeof updateConnectors === 'function') updateConnectors(true);
       if (window.__f67SnapEnd) window.__f67SnapEnd();
     }
+    return restored;
+  }
+
+  function activate() {
+    if (!press || press.active || press.cancelled) return;
+    press.timer = null;
+    if (!visible(press.sourceEl) || !guardsOk()) { endPress(); return; }
+    /* final83: 연결 모드가 켜지면 진행 중이던 일반/묶음 드래그를 종료시켜
+       그 리스너가 다음 드래그까지 남아 개체를 따라오게 하지 않는다 */
+    window.__f83FlushDrag = true;
+    try {
+      window.dispatchEvent(new PointerEvent('pointerup', {
+        pointerId: press.pointerId, clientX: press.lastX, clientY: press.lastY, bubbles: true
+      }));
+    } catch (_) {}
+    window.__f83FlushDrag = false;
+    /* 길게 누르는 동안 밀린 개체(묶음 포함)를 원래 자리로 되돌리고,
+       시작됐을지 모를 판서 획·편집·기존 연결 대기를 취소한다 */
+    restoreOrig();
+    if (state.isDrawing || state.currentStroke) {
+      state.isDrawing = false;
+      state.currentStroke = null;
+      if (typeof redrawStrokes === 'function') redrawStrokes();
+    }
+    if (state.pendingConnectorFromId && typeof clearPendingConnector === 'function') clearPendingConnector();
     press.active = true;
+    press.sourceEl.classList.remove('f84-pressing');
     var ae = document.activeElement;
     if (ae && press.sourceEl.contains(ae) && ae.isContentEditable) ae.blur();
     ensureUi();
@@ -24962,6 +24983,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       startX: e.clientX, startY: e.clientY, lastX: e.clientX, lastY: e.clientY,
       timer: null, active: false, cancelled: false, targetEl: null, orig: orig
     };
+    el.classList.add('f84-pressing'); /* 누르고 있음을 바로 보여준다 */
     press.timer = setTimeout(activate, LONG_MS);
   }, true);
 
@@ -24979,6 +25001,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       return;
     }
     e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+    restoreOrig(); /* 이동 핸들러가 먼저 실행됐더라도 개체는 원래 자리 */
     drawDrag(e.clientX, e.clientY);
   }, true);
 
@@ -24993,6 +25016,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
       suppressClickUntil = Date.now() + 450;
     }
+    if (wasActive) restoreOrig(); /* 연결 확정 순간에도 두 개체 모두 원래 자리 */
     endPress();
     if (isCancel || !wasActive) return;
     if (targetEl && visible(sourceEl) && visible(targetEl)) {
