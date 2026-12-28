@@ -3728,11 +3728,19 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
       return cloneOverlays((arr || []).filter(item => item && item.kind === 'text' && String(item.text || '').trim()));
     }
 
-    function makeAnnPage(strokes, history, historyIndex, id, texts, connectors, stageLabel) {
+    /* final77: 구조화 결과 카드(curtain·ai)를 판서 페이지 소속으로 보관한다.
+       텍스트와 같은 페이지 소속이며, 공통 개체(차트·이미지·QR 등)는 그대로 공통이다. */
+    function cloneAnnObjects(arr) {
+      return cloneOverlays((arr || []).filter(item => item &&
+        (item.kind === 'curtain' || item.kind === 'ai')));
+    }
+
+    function makeAnnPage(strokes, history, historyIndex, id, texts, connectors, stageLabel, objects) {
       return {
         id: id || ('ann_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8)),
         strokes: cloneStrokes(strokes || []),
         texts: cloneAnnTexts(texts || []),
+        objects: cloneAnnObjects(objects || []),
         connectors: cloneConnectors(connectors || []),
         history: Array.isArray(history) ? history : [],
         historyIndex: Number.isInteger(historyIndex) ? historyIndex : -1,
@@ -3752,7 +3760,14 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
     }
 
     function isVisibleOverlayEl(el) {
-      return !!el && (el.dataset.kind !== 'text' || isCurrentAnnTextEl(el));
+      if (!el) return false;
+      /* final77: 페이지 소속 개체(텍스트·구조화 카드)는 그 페이지에서만 보인다 */
+      if (el.dataset.annPageId) return el.dataset.annPageId === currentAnnPageId();
+      return el.dataset.kind !== 'text';
+    }
+
+    function isAnnPageEl(el) {
+      return !!el && (el.dataset.kind === 'text' || !!el.dataset.annPageId);
     }
 
     function currentAnnTextItems() {
@@ -3781,7 +3796,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
         ctx.annPages = [makeAnnPage(ctx.strokes || [], ctx.history || [], ctx.historyIndex)];
         ctx.annPageIdx = 0;
       }
-      ctx.annPages = ctx.annPages.map(pg => makeAnnPage(pg && pg.strokes, pg && pg.history, pg && pg.historyIndex, pg && pg.id, pg && pg.texts, pg && pg.connectors, pg && pg.stageLabel));
+      ctx.annPages = ctx.annPages.map(pg => makeAnnPage(pg && pg.strokes, pg && pg.history, pg && pg.historyIndex, pg && pg.id, pg && pg.texts, pg && pg.connectors, pg && pg.stageLabel, pg && pg.objects));
       if (!Number.isInteger(ctx.annPageIdx)) ctx.annPageIdx = 0;
       ctx.annPageIdx = Math.max(0, Math.min(ctx.annPageIdx, ctx.annPages.length - 1));
       return ctx;
@@ -3826,14 +3841,17 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
       if (!ctx) return null;
       const prevPage = ctx.annPages[ctx.annPageIdx];
       const texts = currentAnnTextItems();
-      const textIds = new Set(texts.map(item => item.id));
-      /* 편집 중 빈 상자 등 현재 DOM의 텍스트 id도 페이지 연결선 판정에 포함 */
-      overlayLayer.querySelectorAll('.overlay-item[data-kind="text"]').forEach(el => {
-        if (isCurrentAnnTextEl(el)) textIds.add(el.dataset.overlayId);
+      /* final77: 현재 페이지 소속 구조화 카드도 함께 보관 */
+      const objects = cloneAnnObjects(serializeOverlays().filter(item =>
+        item.kind !== 'text' && prevPage && item.annPageId === prevPage.id));
+      const textIds = new Set([...texts, ...objects].map(item => item.id));
+      /* 편집 중 빈 상자 등 현재 DOM의 페이지 소속 개체 id도 연결선 판정에 포함 */
+      overlayLayer.querySelectorAll('.overlay-item').forEach(el => {
+        if (isAnnPageEl(el) && isVisibleOverlayEl(el)) textIds.add(el.dataset.overlayId);
       });
       const split = splitConnectorsByTextIds(state.connectors, textIds);
       ctx.annPages[ctx.annPageIdx] = makeAnnPage(
-        state.strokes, state.history, state.historyIndex, prevPage && prevPage.id, texts, split.page, prevPage && prevPage.stageLabel);
+        state.strokes, state.history, state.historyIndex, prevPage && prevPage.id, texts, split.page, prevPage && prevPage.stageLabel, objects);
       ctx.strokes = cloneStrokes(state.strokes);
       ctx.history = state.history;
       ctx.historyIndex = state.historyIndex;
@@ -3842,17 +3860,24 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
 
     function mergeCommonIntoAnnSnapshot(snap, common) {
       if (!snap || !common) return snap;
-      const snapTexts = cloneAnnTexts(snap.overlays || []);
-      const snapTextIds = new Set(snapTexts.map(item => item.id));
-      const snapSplit = splitConnectorsByTextIds(snap.connectors || [], snapTextIds);
-      const commonTexts = (common.overlays || []).filter(item => item.kind === 'text');
-      const commonTextIds = new Set(commonTexts.map(item => item.id));
-      const commonSplit = splitConnectorsByTextIds(common.connectors || [], commonTextIds);
+      /* final77: 페이지 소속(텍스트·구조화 카드)은 스냅샷 것을, 공통 개체는 현재 것을 쓴다 */
+      const isPageItem = item => item && (item.kind === 'text' || !!item.annPageId);
+      const snapPageItems = cloneOverlays(
+        [...(snap.overlays || []), ...(snap.persistentOverlays || [])].filter(isPageItem));
+      const snapPageIds = new Set(snapPageItems.map(item => item.id));
+      const snapSplit = splitConnectorsByTextIds(snap.connectors || [], snapPageIds);
+      const commonPageIds = new Set(
+        [...(common.overlays || []), ...(common.persistentOverlays || [])]
+          .filter(isPageItem).map(item => item.id));
+      const commonSplit = splitConnectorsByTextIds(common.connectors || [], commonPageIds);
       snap.overlays = [
-        ...cloneOverlays((common.overlays || []).filter(item => item.kind !== 'text')),
-        ...snapTexts
+        ...cloneOverlays((common.overlays || []).filter(item => !isPageItem(item))),
+        ...snapPageItems.filter(item => !isPersistentOverlayKind(item.kind))
       ];
-      snap.persistentOverlays = cloneOverlays(common.persistentOverlays);
+      snap.persistentOverlays = [
+        ...cloneOverlays((common.persistentOverlays || []).filter(item => !isPageItem(item))),
+        ...snapPageItems.filter(item => isPersistentOverlayKind(item.kind))
+      ];
       snap.connectors = [...commonSplit.common, ...snapSplit.page];
       snap.pinCounter = common.pinCounter;
       return snap;
@@ -3874,10 +3899,11 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
     function annCommonKey(snap) {
       if (!snap) return '';
       try {
-        const textIds = new Set((snap.overlays || []).filter(o => o.kind === 'text').map(o => o.id));
+        const textIds = new Set([...(snap.overlays || []), ...(snap.persistentOverlays || [])]
+          .filter(o => o.kind === 'text' || o.annPageId).map(o => o.id));
         const copy = {
-          overlays: JSON.parse(JSON.stringify((snap.overlays || []).filter(o => o.kind !== 'text'))),
-          persistentOverlays: JSON.parse(JSON.stringify(snap.persistentOverlays || [])),
+          overlays: JSON.parse(JSON.stringify((snap.overlays || []).filter(o => o.kind !== 'text' && !o.annPageId))),
+          persistentOverlays: JSON.parse(JSON.stringify((snap.persistentOverlays || []).filter(o => !o.annPageId))),
           connectors: splitConnectorsByTextIds(snap.connectors || [], textIds).common,
           pinCounter: snap.pinCounter || 1
         };
@@ -3914,21 +3940,43 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
           page.connectors = splitConnectorsByTextIds(state.connectors, domTextIds).page;
         }
       }
-      const commonConnectors = splitConnectorsByTextIds(state.connectors, domTextIds).common;
+      /* final77: 텍스트 + 페이지 소속 구조화 카드가 페이지와 함께 오간다 */
+      const domPageEls = Array.from(overlayLayer.querySelectorAll('.overlay-item'))
+        .filter(el => isAnnPageEl(el));
+      const domPageIds = new Set(domPageEls.map(el => el.dataset.overlayId));
+      const commonConnectors = splitConnectorsByTextIds(state.connectors, domPageIds).common;
 
       ctx.annPageIdx = targetIdx;
 
       if (state.tabConnectCandidateId) clearPendingConnector();
-      /* 선택/연결 대기가 사라질 텍스트를 가리키면 정리 */
-      if (state.selectedOverlayId && domTextIds.has(state.selectedOverlayId)) clearOverlaySelection();
-      if (state.pendingConnectorFromId && domTextIds.has(state.pendingConnectorFromId)) clearPendingConnector();
+      /* 선택/연결 대기가 사라질 페이지 개체를 가리키면 정리 */
+      if (state.selectedOverlayId && domPageIds.has(state.selectedOverlayId)) clearOverlaySelection();
+      if (state.pendingConnectorFromId && domPageIds.has(state.pendingConnectorFromId)) clearPendingConnector();
       clearConnectorSelection();
 
-      domTextEls.forEach(el => el.remove());
+      domPageEls.forEach(el => el.remove());
       (page.texts || []).forEach(item => {
         createTextOverlay(item.left, item.top, { ...item, skipFocus: true, annPageId: page.id });
       });
-      const targetTextIds = new Set((page.texts || []).map(item => item.id));
+      (page.objects || []).forEach(item => {
+        let el = null;
+        if (item.kind === 'curtain') {
+          el = addCurtainCard({ ...item, skipSync: true, annPageId: page.id });
+        } else if (item.kind === 'ai' && typeof window.__f77CreateAiOverlay === 'function') {
+          el = window.__f77CreateAiOverlay(item.data || {}, {
+            id: item.id, left: item.left, top: item.top, width: item.width,
+            height: item.height, zIndex: item.zIndex, locked: item.locked,
+            annPageId: page.id, skipSync: true
+          });
+        }
+        if (el && item.groupId) {
+          el.dataset.groupId = item.groupId;
+          if (item.groupOff) el.dataset.groupOff = 'true';
+        }
+        if (el && item.locked) { el.dataset.locked = 'true'; el.classList.add('overlay-locked'); }
+      });
+      const targetTextIds = new Set(
+        [...(page.texts || []), ...(page.objects || [])].map(item => item.id));
       const visibleIds = new Set(
         Array.from(overlayLayer.querySelectorAll('.overlay-item')).map(el => el.dataset.overlayId));
       state.connectors = [
@@ -3995,7 +4043,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
       }
       if (target >= ctx.annPages.length) {
         /* final32: 빈 마지막 페이지에서 >를 연타해도 빈 페이지가 쌓이지 않게 */
-        if (!ctx.annPages[ctx.annPageIdx].strokes.length && !(ctx.annPages[ctx.annPageIdx].texts || []).length) {
+        if (!ctx.annPages[ctx.annPageIdx].strokes.length && !(ctx.annPages[ctx.annPageIdx].texts || []).length && !(ctx.annPages[ctx.annPageIdx].objects || []).length) {
           showToast('빈 판서 페이지입니다. 먼저 판서해 주세요.', 1400);
           updateAnnPageUI();
           return;
@@ -4020,7 +4068,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
       const ctx = syncCurrentAnnPage();
       if (!ctx) return;
       const label = `${ctx.annPageIdx + 1} / ${ctx.annPages.length}`;
-      if (!window.confirm(`현재 판서 페이지(${label})의 획·텍스트·연결선을 삭제할까요? 배경과 공통 개체는 유지됩니다.`)) return;
+      if (!window.confirm(`현재 판서 페이지(${label})의 획·텍스트·구조화 카드·연결선을 삭제할까요? 배경과 공통 개체는 유지됩니다.`)) return;
       if (ctx.annPages.length <= 1) {
         ctx.annPages = [makeAnnPage([], [], -1)];
         applyAnnPage(ctx, 0);
@@ -4050,6 +4098,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
         pages: ctx.annPages.map(pg => ({
           strokes: annStrokesForStorage(pg.strokes),
           texts: cloneAnnTexts(pg.texts || []),
+          objects: cloneAnnObjects(pg.objects || []),
           connectors: cloneConnectors(pg.connectors || []),
           stageLabel: pg.stageLabel || ''
         }))
@@ -4140,6 +4189,39 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
       };
     }
 
+    /* final77: 저장된 페이지 소속 구조화 카드(curtain·ai) 검증 */
+    function sanitizeStoredObject(item) {
+      if (!item || typeof item !== 'object') return null;
+      if (item.kind !== 'curtain' && item.kind !== 'ai') return null;
+      const num = (v, d) => (typeof v === 'number' && Number.isFinite(v)) ? v : d;
+      const id = typeof item.id === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(item.id)
+        ? item.id : ('ov_' + state.nextOverlayId++);
+      const base = {
+        id,
+        kind: item.kind,
+        left: Math.max(-2000, Math.min(10000, num(item.left, 80))),
+        top: Math.max(-2000, Math.min(10000, num(item.top, 80))),
+        width: Math.max(80, Math.min(4000, num(item.width, 360))),
+        height: Math.max(60, Math.min(3000, num(item.height, 240))),
+        zIndex: Math.max(1, Math.min(100000, num(item.zIndex, 1010))),
+        locked: !!item.locked,
+        ...(typeof item.groupId === 'string' && item.groupId
+          ? { groupId: item.groupId.slice(0, 64), groupOff: !!item.groupOff } : {})
+      };
+      if (item.kind === 'curtain') {
+        return {
+          ...base,
+          bgColor: typeof item.bgColor === 'string' ? item.bgColor.slice(0, 32) : '#dbeafe',
+          textColor: typeof item.textColor === 'string' ? item.textColor.slice(0, 32) : '#18181b',
+          fontSize: Math.max(14, Math.min(96, num(item.fontSize, 25))),
+          text: String(item.text || '').slice(0, 5000)
+        };
+      }
+      let data = {};
+      try { data = JSON.parse(JSON.stringify(item.data || {})); } catch (_) { data = {}; }
+      return { ...base, data };
+    }
+
     function sanitizeStoredConnector(conn, textIds) {
       if (!conn || typeof conn !== 'object') return null;
       const okId = v => typeof v === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(v);
@@ -4170,18 +4252,20 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
           const rawStrokes = Array.isArray(pg) ? pg : (Array.isArray(pg.strokes) ? pg.strokes : []);
           const texts = (Array.isArray(pg) ? [] : (Array.isArray(pg.texts) ? pg.texts : []))
             .map(sanitizeStoredText).filter(Boolean);
-          const textIds = new Set(texts.map(item => item.id));
+          const objects = (Array.isArray(pg) ? [] : (Array.isArray(pg.objects) ? pg.objects : []))
+            .map(sanitizeStoredObject).filter(Boolean);
+          const textIds = new Set([...texts, ...objects].map(item => item.id));
           const connectors = (Array.isArray(pg) ? [] : (Array.isArray(pg.connectors) ? pg.connectors : []))
             .map(conn => sanitizeStoredConnector(conn, textIds)).filter(Boolean);
           const stageLabel = (!Array.isArray(pg) && typeof pg.stageLabel === 'string') ? pg.stageLabel : '';
-          return makeAnnPage(rawStrokes.map(sanitizeStoredStroke).filter(Boolean), [], -1, null, texts, connectors, stageLabel);
+          return makeAnnPage(rawStrokes.map(sanitizeStoredStroke).filter(Boolean), [], -1, null, texts, connectors, stageLabel, objects);
         });
       if (pages.length === 0) return false;
       /* final38(감사 병합): 현재 페이지뿐 아니라 모든 페이지의 텍스트·연결선 id까지 카운터를
          전진시켜, 복원 후 새 공통 개체가 다른 페이지 텍스트와 id가 겹치지 않게 한다.
          손상 저장본의 중복 id는 뒤쪽을 새 id로 재발급한다. */
       pages.forEach(pg => {
-        (pg.texts || []).forEach(t => {
+        [...(pg.texts || []), ...(pg.objects || [])].forEach(t => {
           const m = /^ov_(\d+)$/.exec(t.id || '');
           if (m) state.nextOverlayId = Math.max(state.nextOverlayId, parseInt(m[1], 10) + 1);
         });
@@ -4193,7 +4277,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
       const seenTextIds = new Set();
       const seenConnIds = new Set();
       pages.forEach(pg => {
-        (pg.texts || []).forEach(t => {
+        [...(pg.texts || []), ...(pg.objects || [])].forEach(t => {
           if (seenTextIds.has(t.id)) t.id = 'ov_' + (state.nextOverlayId++);
           seenTextIds.add(t.id);
         });
@@ -6567,11 +6651,12 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
       const top = opts.top ?? Math.round((stageContainer.clientHeight - h) / 2);
       const bgColor = opts.bgColor || '#18181b';
       const textColor = opts.textColor || '#ffffff';
-      const fontSize = Math.max(14, Math.min(96, parseInt(opts.fontSize, 10) || 38));
+      const fontSize = Math.max(14, Math.min(96, parseFloat(opts.fontSize) || 38));
       const wrap = document.createElement('div');
       wrap.className = 'overlay-item shadow-2xl border-2 border-zinc-600 flex items-center justify-center p-2 cursor-move';
       wrap.dataset.overlayId = id;
       wrap.dataset.kind = 'curtain';
+      if (opts.annPageId) wrap.dataset.annPageId = opts.annPageId;
       wrap.dataset.bgColor = bgColor;
       wrap.dataset.textColor = textColor;
       wrap.dataset.fontSize = String(fontSize);
@@ -6786,7 +6871,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
     function createTextOverlay(x, y, opts = {}) {
       const id = opts.id || ('ov_' + state.nextOverlayId++);
       const color = opts.color || '#ffffff'; /* final5: 텍스트 기본 색상 흰색 */
-      const fontSize = Math.max(14, Math.min(96, parseInt(opts.fontSize, 10) || 38));
+      const fontSize = Math.max(14, Math.min(96, parseFloat(opts.fontSize) || 38));
       const bgBox = opts.bgBox !== undefined ? opts.bgBox : true;
 
       const wrap = document.createElement('div');
@@ -12035,7 +12120,8 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
             height: el.offsetHeight,
             bgColor: el.dataset.bgColor || '#18181b',
             textColor: el.dataset.textColor || '#ffffff',
-            fontSize: parseInt(el.dataset.fontSize, 10) || 38,
+            ...(el.dataset.annPageId ? { annPageId: el.dataset.annPageId } : {}),
+            fontSize: parseFloat(el.dataset.fontSize) || 38,
             text: ed ? getEditablePlainText(ed) : ''
           });
         } else if (kind === 'text') {
@@ -12043,7 +12129,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
           list.push({
             ...base,
             color: el.dataset.color || '#ef4444',
-            fontSize: parseInt(el.dataset.fontSize, 10) || 38,
+            fontSize: parseFloat(el.dataset.fontSize) || 38,
             bgBox: el.dataset.bgBox === 'true',
             annPageId: el.dataset.annPageId || currentAnnPageId(),
             text: ed ? getEditablePlainText(ed) : ''
@@ -12223,12 +12309,16 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
     }
 
     function applyAnnPageHistorySnapshot(snap) {
-      /* 공통 개체는 건드리지 않고 현재 페이지의 획·텍스트·연결선만 복원 */
-      const domTextEls = Array.from(overlayLayer.querySelectorAll('.overlay-item[data-kind="text"]'));
+      /* 공통 개체는 건드리지 않고 현재 페이지의 획·텍스트·구조화 카드·연결선만 복원 */
+      const domTextEls = Array.from(overlayLayer.querySelectorAll('.overlay-item'))
+        .filter(el => isAnnPageEl(el));
       const domTextIds = new Set(domTextEls.map(el => el.dataset.overlayId));
       const commonConnectors = splitConnectorsByTextIds(state.connectors, domTextIds).common;
       const snapTexts = cloneAnnTexts(snap.overlays || []);
-      const snapTextIds = new Set(snapTexts.map(item => item.id));
+      const snapObjects = cloneAnnObjects(
+        [...(snap.overlays || []), ...(snap.persistentOverlays || [])]
+          .filter(item => item.annPageId));
+      const snapTextIds = new Set([...snapTexts, ...snapObjects].map(item => item.id));
       const pageConnectors = splitConnectorsByTextIds(snap.connectors || [], snapTextIds).page;
       if (state.selectedOverlayId && domTextIds.has(state.selectedOverlayId)) clearOverlaySelection();
       if (state.pendingConnectorFromId && domTextIds.has(state.pendingConnectorFromId)) clearPendingConnector();
@@ -12236,6 +12326,22 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
       domTextEls.forEach(el => el.remove());
       snapTexts.forEach(item => {
         createTextOverlay(item.left, item.top, { ...item, skipFocus: true, annPageId: currentAnnPageId() });
+      });
+      snapObjects.forEach(item => {
+        let el = null;
+        if (item.kind === 'curtain') {
+          el = addCurtainCard({ ...item, skipSync: true, annPageId: currentAnnPageId() });
+        } else if (item.kind === 'ai' && typeof window.__f77CreateAiOverlay === 'function') {
+          el = window.__f77CreateAiOverlay(item.data || {}, {
+            id: item.id, left: item.left, top: item.top, width: item.width,
+            height: item.height, zIndex: item.zIndex, locked: item.locked,
+            annPageId: currentAnnPageId(), skipSync: true
+          });
+        }
+        if (el && item.groupId) {
+          el.dataset.groupId = item.groupId;
+          if (item.groupOff) el.dataset.groupOff = 'true';
+        }
       });
       const visibleIds = new Set(
         Array.from(overlayLayer.querySelectorAll('.overlay-item')).map(el => el.dataset.overlayId));
@@ -15709,7 +15815,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
           syncCurrentAnnPage();
           syncPersistentOverlaysFromDom();
           const allOverlays = serializeOverlays();
-          const boardOverlays = allOverlays.filter(o => o.kind !== 'text');
+          const boardOverlays = allOverlays.filter(o => o.kind !== 'text' && !o.annPageId);
           const embeddedAssets = {};
           boardOverlays.forEach(item => {
             if (item.kind === 'image' && item.mediaType !== 'video' && item.assetKey) {
@@ -15830,7 +15936,8 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
               null,
               (pg.texts || []).map(sanitizeStoredText).filter(Boolean),
               (pg.connectors || []).map(sanitizeBoardConnector).filter(Boolean),
-              typeof pg.stageLabel === 'string' ? pg.stageLabel : ''
+              typeof pg.stageLabel === 'string' ? pg.stageLabel : '',
+              (pg.objects || []).map(sanitizeStoredObject).filter(Boolean)
             ));
             state.mainWorkspace.annPageIdx = Math.max(0, Math.min(state.mainWorkspace.annPages.length - 1, Number(mw.idx) || 0));
           } else {
@@ -15860,7 +15967,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
               }
             });
           state.connectors = mergedConns;
-          restoreOverlays([...boardOverlays, ...(curPg.texts || [])]);
+          restoreOverlays([...boardOverlays, ...(curPg.texts || []), ...(curPg.objects || []).map(o => ({ ...o, annPageId: curPg.id }))]);
           redrawStrokes();
           updateConnectors();
           updateAnnPageUI();
@@ -21046,6 +21153,16 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     cam: { label:'웹캠·실물화상기 화면', hint:'보이는 장면을 읽는 추천이에요', rec:['scene','evaluate','design','levels'] },
     end: { label:'칠판에 수업이 쌓였어요', hint:'정리와 다음 걸음 추천이에요', rec:['keywords','summary','cleanup','nextpage'] }
   };
+  /* final77: 원래 글과 겹치는 구조화·요약 결과는 적용 방식을 고른다.
+     다음 페이지(기본, 글씨 +2pt) / 이 페이지에서 바로 구조화(글 상자 교체).
+     제외: 개체·수준별 변환·장면 이해·학습 자료 평가(원본 옆에 붙음),
+     토론·인터뷰·시간여행·미니앱·수식·도형·음성(상호작용 개체),
+     수업 설계(새 수업 세팅), 가림막 퀴즈(퀴즈 개체), 안전 코치(배지),
+     다음 페이지 생성·칠판 정리(이미 새 페이지로 감). */
+  var STRUCT_ACTIONS = { keywords:1, analysis:1, thermo:1, links:1, expandq:1,
+    question:1, summary:1, rehearsal:1, yesterday:1 };
+  var PT2 = 2.67; /* 2pt = 2.67px */
+  var AI_FS_BOOST = (20 + PT2) / 20; /* AI 카드 본문 20px 기준 +2pt */
   var running = false, abortCtrl = null, pending = null, view = 'main';
   var lastContextKey = '', lastRequestInfo = null, specialUndo = [], specialRedo = [];
   var panel, bodyEl, footEl, modeEl;
@@ -21950,6 +22067,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     wrap.className = 'overlay-item';
     wrap.dataset.kind = 'ai';
     wrap.dataset.overlayId = id;
+    if (opts.annPageId) wrap.dataset.annPageId = opts.annPageId;
     if (opts.locked) wrap.dataset.locked = 'true';
     wrap.style.left = Math.round(left) + 'px';
     wrap.style.top = Math.round(top) + 'px';
@@ -21979,6 +22097,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     if (!opts.skipSync && typeof syncPersistentOverlaysFromDom === 'function') syncPersistentOverlaysFromDom();
     return wrap;
   }
+  window.__f77CreateAiOverlay = createAiOverlay;
   function aiFontStep(wrap, delta, skipHistory) {
     var d = wrap._aiData || (wrap._aiData = {});
     var cur = d.fontScale > 0 ? d.fontScale : 1;
@@ -22034,6 +22153,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
         height: parseFloat(el.style.height) || el.offsetHeight,
         zIndex: parseInt(el.style.zIndex, 10) || 100,
         locked: el.dataset.locked === 'true',
+        ...(el.dataset.annPageId ? { annPageId: el.dataset.annPageId } : {}),
         data: JSON.parse(JSON.stringify(el._aiData || {}))
       });
     });
@@ -22047,7 +22167,8 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     aiItems.forEach(function (item) {
       createAiOverlay(item.data || {}, {
         id: item.id, left: item.left, top: item.top, width: item.width,
-        height: item.height, zIndex: item.zIndex, locked: item.locked, skipSync: true
+        height: item.height, zIndex: item.zIndex, locked: item.locked,
+        annPageId: item.annPageId, skipSync: true
       });
     });
     decorateEntryPoints();
@@ -22151,8 +22272,44 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     if (typeof scheduleAnnPagesSave === 'function') scheduleAnnPagesSave();
     return { type:'page', prevIdx: prevIdx, pageId: page.id, page: null };
   }
+  /* final77: 구조화 결과를 새 판서 페이지에 만든 경우.
+     실행취소 한 번으로 결과 페이지를 접어 원래 페이지로 돌아가고,
+     다시 실행하면 캡처해 둔 결과 페이지가 그대로 돌아온다. */
+  function createStructPage() {
+    var ctx = activeAnnContext();
+    syncCurrentAnnPage();
+    var prevIdx = ctx.annPageIdx;
+    var prevHistIdx = state.historyIndex;
+    var page = makeAnnPage([], [], -1, null, [], [], '');
+    ctx.annPages.push(page);
+    applyAnnPage(ctx, ctx.annPages.length - 1);
+    if (typeof scheduleAnnPagesSave === 'function') scheduleAnnPagesSave();
+    return { type:'structpage', prevIdx: prevIdx, prevHistIdx: prevHistIdx,
+      pageId: page.id, page: null };
+  }
+  function undoStructPage(rec) {
+    var ctx = activeAnnContext();
+    syncCurrentAnnPage();
+    var idx = ctx.annPages.findIndex(function (pg) { return pg.id === rec.pageId; });
+    if (idx >= 0) { rec.page = ctx.annPages[idx]; ctx.annPages.splice(idx, 1); }
+    applyAnnPage(ctx, Math.min(rec.prevIdx, ctx.annPages.length - 1));
+    rec.prevHistIdx = state.historyIndex;
+    if (typeof scheduleAnnPagesSave === 'function') scheduleAnnPagesSave();
+  }
+  function redoStructPage(rec) {
+    if (!rec.page) return;
+    var ctx = activeAnnContext();
+    syncCurrentAnnPage();
+    var at = Math.min(rec.prevIdx + 1, ctx.annPages.length);
+    ctx.annPages.splice(at, 0, rec.page);
+    applyAnnPage(ctx, at);
+    pushHistory();
+    rec._histIdx = state.historyIndex;
+    if (typeof scheduleAnnPagesSave === 'function') scheduleAnnPagesSave();
+  }
   function undoSpecial(rec) {
     if (!rec) return;
+    if (rec.type === 'structpage') { undoStructPage(rec); return; }
     if (rec.type === 'mission') restoreMission(rec.prev);
     if (rec.type === 'page') {
       var ctx = activeAnnContext();
@@ -22171,6 +22328,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
   }
   function redoSpecial(rec) {
     if (!rec) return;
+    if (rec.type === 'structpage') { redoStructPage(rec); return; }
     if (rec.type === 'mission') restoreMission(rec.next);
     if (rec.type === 'page' && rec.page) {
       var ctx = activeAnnContext();
@@ -22194,8 +22352,11 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
   var origUndo = undo, origRedo = redo;
   undo = function () {
     var rec = specialUndo[specialUndo.length - 1];
-    var isAiStep = rec && rec._histIdx != null && state.historyIndex === rec._histIdx;
-    if (!(isAiStep && rec.type === 'safety')) origUndo();
+    var isStruct = rec && rec.type === 'structpage' &&
+      (function () { try { return currentAnnPageId() === rec.pageId; } catch (_) { return false; } })();
+    var isAiStep = isStruct ||
+      (rec && rec._histIdx != null && state.historyIndex === rec._histIdx);
+    if (!(isAiStep && (rec.type === 'safety' || rec.type === 'structpage'))) origUndo();
     if (isAiStep) {
       specialUndo.pop();
       undoSpecial(rec);
@@ -22205,8 +22366,12 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
   };
   redo = function () {
     var rec = specialRedo[specialRedo.length - 1];
-    var isAiStep = rec && rec._histIdx != null && state.historyIndex === rec._histIdx - 1;
-    if (!(isAiStep && rec.type === 'safety')) origRedo();
+    var isStruct = rec && rec.type === 'structpage' && rec.page &&
+      state.historyIndex === rec.prevHistIdx &&
+      (function () { try { return activeAnnContext().annPageIdx === rec.prevIdx; } catch (_) { return false; } })();
+    var isAiStep = isStruct ||
+      (rec && rec._histIdx != null && state.historyIndex === rec._histIdx - 1);
+    if (!(isAiStep && (rec.type === 'safety' || rec.type === 'structpage'))) origRedo();
     if (isAiStep) {
       specialRedo.pop();
       redoSpecial(rec);
@@ -22245,10 +22410,11 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     return conn;
   }
   window.__aiAddConnector = addBuiltInConnector;
-  function placeCard(actionId, result, w, h) {
+  function placeCard(actionId, result, w, h, opts) {
+    opts = opts || {};
     var width = w || Math.min(680, Math.max(420, stageW() - 470));
     var height = h || 520;
-    var src = selectedEl();
+    var src = opts.noSource ? null : selectedEl();
     var left, top = 96;
     if (src && src.dataset.kind !== 'ai') {
       var sl = parseFloat(src.style.left) || 0, st = parseFloat(src.style.top) || 0;
@@ -22260,9 +22426,12 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     } else {
       left = Math.max(24, (stageW() - width) / 2 - 90);
     }
-    var el = createAiOverlay(aiDataFrom(actionId, result), {
+    var data = aiDataFrom(actionId, result);
+    if (opts.fontBoost) data.fontScale = AI_FS_BOOST;
+    var el = createAiOverlay(data, {
       width: width, height: height,
-      left: snap12(left), top: snap12(top), skipSync: true
+      left: snap12(left), top: snap12(top), skipSync: true,
+      annPageId: opts.annPageId
     });
     if (src && src.dataset.kind !== 'ai') addBuiltInConnector(src, el);
     selectOverlayElement(el);
@@ -22280,11 +22449,41 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     });
     return { nextNodeId: nodes.length + 1, big: 2, sizeDelta: 0, nodes: nodes };
   }
-  function applyResult(actionId, result, ctx) {
+  function applyResult(actionId, result, ctx, structMode) {
     var specials = [];
     var created = null;
     var beforeIds = {};
     overlayLayer.querySelectorAll('.overlay-item').forEach(function (el) { beforeIds[el.dataset.overlayId] = true; });
+    /* final77: 구조화 결과 적용 방식 */
+    var structNext = !!(STRUCT_ACTIONS[actionId] && structMode === 'next');
+    var structSame = !!(STRUCT_ACTIONS[actionId] && structMode === 'same');
+    var structPageId = null;
+    var structSrc = selectedEl();
+    if (structSame) {
+      /* 원래 글 상자만 구조화 결과로 교체한다. QR 게시판·차트·이미지·
+         가림막·판서 획은 그대로 남고, Ctrl+Z 한 번으로 원래 글이 돌아온다. */
+      if (state.historyIndex < 0) pushHistory();
+      else if (typeof syncCurrentHistorySnapshot === 'function') syncCurrentHistorySnapshot();
+      var removeIds = {};
+      overlayEls().filter(function (el) { return el.dataset.kind === 'text'; })
+        .forEach(function (el) { removeIds[el.dataset.overlayId] = true; el.remove(); });
+      if (Object.keys(removeIds).length) {
+        state.connectors = (state.connectors || []).filter(function (c) {
+          return !removeIds[c.fromId] && !removeIds[c.toId];
+        });
+      }
+      if (structSrc && removeIds[structSrc.dataset.overlayId]) structSrc = null;
+      if (state.selectedOverlayId && removeIds[state.selectedOverlayId]) {
+        state.selectedOverlayId = null;
+      }
+      if (typeof updateConnectors === 'function') updateConnectors();
+    }
+    if (structNext) {
+      var srec = createStructPage();
+      specials.push(srec);
+      structPageId = srec.pageId;
+    }
+    var fontBoost = structNext ? PT2 : 0;
     if (actionId === 'design') {
       var ms = applyMission(result.missionSteps.length ? result.missionSteps :
         ['궁금한 점 찾기','근거 모으기','생각 나누기','정리하기']);
@@ -22348,15 +22547,20 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       var nodeW = stageW() >= 1500 ? 330 : 288;
       var cardW = Math.max(400, Math.min(560, stageW() - nodeW * 2 - 180));
       var cardX = snap12((stageW() - cardW) / 2 - 40);
-      created = createAiOverlay(aiDataFrom(actionId, result), {
-        width: cardW, height: 440, left: cardX, top: 96, skipSync: true
+      var linksData = aiDataFrom(actionId, result);
+      if (structNext) linksData.fontScale = AI_FS_BOOST;
+      created = createAiOverlay(linksData, {
+        width: cardW, height: 440, left: cardX, top: 96, skipSync: true,
+        annPageId: structPageId || undefined
       });
       linkRows.forEach(function (link, i) {
         var rowTop = 108 + i * 132;
         var a = addCurtainCard({ left: 36, top: rowTop, width: nodeW, height: 108,
-          bgColor:'#dbeafe', textColor:'#18181b', fontSize:26, text:link.from, skipSync:true });
+          bgColor:'#dbeafe', textColor:'#18181b', fontSize:26 + fontBoost, text:link.from, skipSync:true,
+          annPageId: structPageId || undefined });
         var b = addCurtainCard({ left: Math.max(36, stageW() - nodeW - 36), top: rowTop, width: nodeW, height: 108,
-          bgColor:'#fce7f3', textColor:'#18181b', fontSize:26, text:link.to, skipSync:true });
+          bgColor:'#fce7f3', textColor:'#18181b', fontSize:26 + fontBoost, text:link.to, skipSync:true,
+          annPageId: structPageId || undefined });
         if (a && b) addBuiltInConnector(a, b);
         if (a && created) addBuiltInConnector(a, created, '#38bdf8');
         if (b && created) addBuiltInConnector(created, b, '#38bdf8');
@@ -22364,7 +22568,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       if (created) selectOverlayElement(created);
       if (typeof updateConnectors === 'function') updateConnectors();
     } else if (actionId === 'expandq') {
-      var srcQ = selectedEl();
+      var srcQ = structNext ? null : (structSame ? structSrc : selectedEl());
       var centerText = result.question || result.title;
       var cardW2 = 360, cardH2 = 124, gap2 = 24;
       var cols2 = stageW() >= 1250 ? 3 : 2;
@@ -22376,13 +22580,14 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       var gridW = cols2 * cardW2 + (cols2 - 1) * gap2;
       var startX = snap12(Math.max(36, (stageW() - gridW) / 2 - 40));
       created = createTextOverlay(snap12(Math.max(36, (stageW() - 560) / 2 - 40)), 84,
-        { text: '🌿 ' + centerText, fontSize: 34, skipSync: true });
+        { text: '🌿 ' + centerText, fontSize: 34 + fontBoost, skipSync: true });
       if (srcQ && created && srcQ !== created) addBuiltInConnector(srcQ, created, '#4ade80');
       rows.forEach(function (text, i) {
         var x = startX + (i % cols2) * (cardW2 + gap2);
         var y = 196 + Math.floor(i / cols2) * (cardH2 + gap2);
         var card = addCurtainCard({ left: x, top: y, width: cardW2, height: cardH2,
-          bgColor: '#dcfce7', textColor: '#18181b', fontSize: 25, text: text, skipSync: true });
+          bgColor: '#dcfce7', textColor: '#18181b', fontSize: 25 + fontBoost, text: text, skipSync: true,
+          annPageId: structPageId || undefined });
         if (card && created) addBuiltInConnector(created, card, '#4ade80');
       });
       if (created) selectOverlayElement(created);
@@ -22405,10 +22610,12 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
         } else { var copy = { name: k.name, items: (k.items || []).slice() }; kwSeen[k.name] = copy; kwMerged.push(copy); }
       });
       kws = kwMerged;
-      var kwGap = 56, kwBest = null;
+      /* final77: 다음 페이지(+2pt)에서는 간격을 줄이고 카드를 넓혀
+         커진 글씨가 높이 맞춤 때문에 한 단계 내려가지 않게 한다 */
+      var kwGap = structNext ? 36 : 56, kwBest = null;
       for (var kwC = 1; kwC <= Math.min(4, kws.length); kwC++) {
         var kwR = Math.ceil(kws.length / kwC);
-        var kwCandW = Math.min(360, Math.floor((stageW() - 96 - (kwC - 1) * kwGap) / kwC));
+        var kwCandW = Math.min(structNext ? 400 : 360, Math.floor((stageW() - 96 - (kwC - 1) * kwGap) / kwC));
         var kwCandH = Math.min(300, Math.floor((stageH() - 300 - (kwR - 1) * kwGap) / kwR));
         var kwScore = Math.min(kwCandW / 320, kwCandH / 240);
         if (!kwBest || kwScore >= kwBest.score - 0.001) {
@@ -22428,8 +22635,8 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
         var y = 196 + Math.floor(i / kwCols) * (kwH + kwGap);
         var body = k.items.slice(0, 5).map(function (item) { return '• ' + item; }).join('\n');
         /* final76: 내용이 길면 글씨를 줄여 카드 안에서 읽히게 하고, 그래도 넘치면 스크롤 */
-        var kwFont = 15;
-        [25, 23, 21, 19, 17, 15].some(function (fs) {
+        var kwFont = 15 + fontBoost;
+        [25, 23, 21, 19, 17, 15].map(function (v) { return v + fontBoost; }).some(function (fs) {
           var cpl = Math.max(4, Math.floor((kwW - 28) / (fs * 0.92)));
           var lines = Math.ceil(('🏷️ ' + k.name).length / cpl) +
             k.items.slice(0, 5).reduce(function (acc, item) {
@@ -22440,14 +22647,15 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
         });
         var card = addCurtainCard({ left: x, top: y, width: kwW, height: kwH,
           bgColor: kwColors[i % kwColors.length], textColor: '#18181b', fontSize: kwFont,
-          text: '🏷️ ' + k.name + (body ? '\n' + body : ''), skipSync: true });
+          text: '🏷️ ' + k.name + (body ? '\n' + body : ''), skipSync: true,
+          annPageId: structPageId || undefined });
         if (card) {
           var kwEd = card.querySelector('.curtain-editor');
           if (kwEd) { kwEd.style.overflowY = 'auto'; kwEd.style.maxHeight = '100%'; }
           kwEls[k.name] = card;
         }
       });
-      var kwTitleFont = result.title.length > 56 ? 24 : result.title.length > 38 ? 28 : 36;
+      var kwTitleFont = (result.title.length > 56 ? 24 : result.title.length > 38 ? 28 : 36) + fontBoost;
       var kwTitleW = Math.min(stageW() - 72, result.title.length * kwTitleFont * 0.95 + 80);
       created = createTextOverlay(
         snap12(Math.max(36, Math.min((stageW() - kwTitleW) / 2 - 40, stageW() - kwTitleW - 36))), 84,
@@ -22515,15 +22723,30 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       if (!result.opening) result.opening = result.summary || '질문을 입력해 대화를 시작하세요.';
       created = placeCard(actionId, result, Math.min(660, Math.max(440, stageW() - 470)), 560);
     } else {
-      created = placeCard(actionId, result);
+      created = placeCard(actionId, result, undefined, undefined,
+        STRUCT_ACTIONS[actionId]
+          ? { fontBoost: structNext, annPageId: structPageId || undefined,
+              noSource: structNext || structSame }
+          : undefined);
+      /* 바로 구조화: 남겨 둔 원본 개체(차트·QR 등)와는 연결선을 잇는다 */
+      if (structSame && structSrc && created && structSrc !== created &&
+          structSrc.dataset.kind !== 'ai') {
+        addBuiltInConnector(structSrc, created);
+      }
     }
     /* final67: 이번 생성물 전체를 한 묶음으로 표시 (전체 이동 + 개별 이동) */
     var newEls = Array.from(overlayLayer.querySelectorAll('.overlay-item'))
       .filter(function (el) { return !beforeIds[el.dataset.overlayId]; });
+    /* final77: 다음 페이지 구조화 결과는 전부 그 페이지 소속으로 표시 */
+    if (structNext && structPageId) {
+      newEls.forEach(function (el) { el.dataset.annPageId = structPageId; });
+    }
     if (newEls.length > 1 && window.__f67AssignGroup) window.__f67AssignGroup(newEls);
     if (typeof setTool === 'function') setTool('select');
     if (typeof syncPersistentOverlaysFromDom === 'function') syncPersistentOverlaysFromDom();
     pushHistory();
+    if (structNext && typeof syncCurrentAnnPage === 'function') syncCurrentAnnPage();
+    if (typeof scheduleAnnPagesSave === 'function') scheduleAnnPagesSave();
     if (specials.length) {
       var rec = specials.length === 1 ? specials[0] : { type:'group', items:specials };
       rec._histIdx = state.historyIndex;
@@ -22828,20 +23051,45 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
           '</div>'
         : '') +
       (pending.note ? '<div class="ai-sec ai-warn"><h4>⚠️ 안내</h4><ul><li>' + esc(pending.note) + '</li></ul></div>' : '') +
-      '<p class="ai-note">적용하면 칠판 개체로 만들어지고, Ctrl+Z로 되돌릴 수 있어요. 원본 개체는 지우지 않아요.</p>' +
+      (STRUCT_ACTIONS[pending.actionId]
+        ? '<div class="ai-sec"><h4>어디에 구조화할까요?</h4><ul>' +
+          '<li><b>다음 페이지에 구조화</b> (기본) · 원래 글은 이 페이지에 그대로 두고, 결과는 새 판서 페이지에 글씨 2pt 크게 만들어져요.</li>' +
+          '<li><b>이 페이지에서 바로 구조화</b> · 글 상자 ' +
+          overlayEls().filter(function (el) { return el.dataset.kind === 'text'; }).length +
+          '개를 구조화 결과로 바꿔요. QR 게시판·차트·이미지·가림막·판서 획은 그대로 남아요.</li>' +
+          '</ul></div>'
+        : '<p class="ai-note">적용하면 칠판 개체로 만들어지고, Ctrl+Z로 되돌릴 수 있어요. 원본 개체는 지우지 않아요.</p>') +
       /* final76: 미리보기에도 상태 안내 자리 (키워드 0개·8개 초과 안내가 조용히 사라지지 않게) */
       '<div id="ai-status"></div>' +
-      '<div class="ai-actions"><button type="button" class="ai-btn primary" id="ai-apply-btn">칠판에 적용</button>' +
-      '<button type="button" class="ai-btn" id="ai-regen-btn">다시 만들기</button>' +
-      '<button type="button" class="ai-btn" id="ai-preview-cancel">취소</button></div></div>';
-    document.getElementById('ai-apply-btn').addEventListener('click', function () {
+      (STRUCT_ACTIONS[pending.actionId]
+        ? '<div class="ai-actions">' +
+          '<button type="button" class="ai-btn primary" id="ai-apply-next-btn">다음 페이지에 구조화</button>' +
+          '<button type="button" class="ai-btn" id="ai-apply-same-btn">이 페이지에서 바로 구조화</button>' +
+          '<button type="button" class="ai-btn" id="ai-regen-btn">다시 만들기</button>' +
+          '<button type="button" class="ai-btn" id="ai-preview-cancel">취소</button></div></div>'
+        : '<div class="ai-actions"><button type="button" class="ai-btn primary" id="ai-apply-btn">칠판에 적용</button>' +
+          '<button type="button" class="ai-btn" id="ai-regen-btn">다시 만들기</button>' +
+          '<button type="button" class="ai-btn" id="ai-preview-cancel">취소</button></div></div>');
+    function doApply(structMode) {
       var p = pending;
       pending = null;
-      applyResult(p.actionId, p.result, p.ctx);
+      applyResult(p.actionId, p.result, p.ctx, structMode);
       setTimeout(function () { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); }, 90);
       closePanel();
-      if (typeof showToast === 'function') showToast('AI 결과를 칠판에 적용했어요. Ctrl+Z로 되돌릴 수 있어요.', 1800);
-    });
+      if (typeof showToast === 'function') {
+        showToast(structMode === 'next'
+          ? '다음 판서 페이지에 구조화했어요. 원래 글은 앞 페이지에 있어요. Ctrl+Z로 되돌릴 수 있어요.'
+          : structMode === 'same'
+          ? '이 페이지 글 상자를 구조화 결과로 바꿨어요. Ctrl+Z 한 번으로 원래 글이 돌아와요.'
+          : 'AI 결과를 칠판에 적용했어요. Ctrl+Z로 되돌릴 수 있어요.', 2200);
+      }
+    }
+    var applyBtn = document.getElementById('ai-apply-btn');
+    if (applyBtn) applyBtn.addEventListener('click', function () { doApply(null); });
+    var applyNextBtn = document.getElementById('ai-apply-next-btn');
+    if (applyNextBtn) applyNextBtn.addEventListener('click', function () { doApply('next'); });
+    var applySameBtn = document.getElementById('ai-apply-same-btn');
+    if (applySameBtn) applySameBtn.addEventListener('click', function () { doApply('same'); });
     document.getElementById('ai-regen-btn').addEventListener('click', function () {
       runAction(pending.actionId, pending.userText, true, pending.manualNames);
     });
@@ -23143,7 +23391,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       actions: ACTIONS, detectContext: detectContext, collectContext: collectContext,
       runAction: runAction, openPanel: function () { view = 'main'; openPanel(true); },
       closePanel: closePanel, renderMain: renderMain, renderSettings: renderSettings,
-      applyResult: applyResult, demoResult: demoResult,
+      applyResult: applyResult, demoResult: demoResult, structActions: STRUCT_ACTIONS,
       getPending: function () { return pending; },
       getLastRequest: function () { return lastRequestInfo; },
       isDemo: isDemo,
