@@ -22987,11 +22987,11 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
 </script>
 
 
-<!-- final71: 첫 화면 기능 소개 (반투명 시안, 스크롤 없게 짧게) -->
+<!-- final72: 첫 화면 기능 소개 (반투명 시안, 화면 높이에 맞춰 자동 축소해 스크롤 없음) -->
 <style>
-  #intro70-overlay{position:fixed;inset:0;z-index:5300;display:grid;place-items:center;background:rgba(6,32,29,.16);padding:16px;transition:opacity .35s ease;font-family:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;color:#123b36}
+  #intro70-overlay{position:fixed;inset:0;z-index:5300;display:grid;place-items:center;background:rgba(6,32,29,.16);padding:12px;overflow:hidden;transition:opacity .35s ease;font-family:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;color:#123b36}
   #intro70-overlay.hide{opacity:0;pointer-events:none}
-  .intro70-card{width:min(1020px,94vw);max-height:96vh;overflow:auto;background:linear-gradient(180deg,rgba(253,252,248,.80),rgba(244,247,242,.80));backdrop-filter:blur(7px) saturate(1.15);-webkit-backdrop-filter:blur(7px) saturate(1.15);border:1px solid rgba(255,255,255,.45);border-radius:28px;padding:clamp(20px,3.2vh,34px) clamp(28px,4vw,52px) clamp(16px,2.6vh,26px);box-shadow:0 30px 80px rgba(0,0,0,.42),0 4px 18px rgba(0,0,0,.25);text-align:center;box-sizing:border-box}
+  .intro70-card{width:min(1020px,94vw);overflow:hidden;background:linear-gradient(180deg,rgba(253,252,248,.80),rgba(244,247,242,.80));backdrop-filter:blur(7px) saturate(1.15);-webkit-backdrop-filter:blur(7px) saturate(1.15);border:1px solid rgba(255,255,255,.45);border-radius:28px;padding:clamp(20px,3.2vh,34px) clamp(28px,4vw,52px) clamp(16px,2.6vh,26px);box-shadow:0 30px 80px rgba(0,0,0,.42),0 4px 18px rgba(0,0,0,.25);text-align:center;box-sizing:border-box}
   .intro70-card *{box-sizing:border-box}
   .intro70-logo{display:inline-flex;align-items:center;gap:10px;font-size:15px;font-weight:700;letter-spacing:.14em;color:#1c7a6d;text-transform:uppercase}
   .intro70-logo::before,.intro70-logo::after{content:"";width:34px;height:2px;background:#bcd9d2;border-radius:2px}
@@ -23026,6 +23026,33 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     .intro70-start{font-size:20px;padding:10px 48px}
     .intro70-opts{margin-top:9px}
   }
+  @media (max-height:760px){
+    .intro70-card{padding:14px 36px 11px;border-radius:24px}
+    .intro70-logo{font-size:13px}
+    .intro70-card h1{font-size:29px;margin:5px 0 4px}
+    .intro70-sub{font-size:16px}
+    .intro70-features{margin:11px 0 10px;gap:8px}
+    .intro70-feat{padding:9px 14px;border-radius:15px}
+    .intro70-feat .ic{width:32px;height:32px;font-size:17px;margin-bottom:5px;border-radius:10px}
+    .intro70-feat h2{font-size:18px}
+    .intro70-feat p{font-size:16px;line-height:1.32}
+    .intro70-start{font-size:19px;padding:9px 44px}
+    .intro70-opts{margin-top:7px}
+    .intro70-check{font-size:16px;padding:3px 10px}
+    .intro70-check input{width:20px;height:20px}
+    .intro70-note{font-size:14px}
+  }
+  @media (max-height:640px){
+    .intro70-card{padding:11px 32px 9px}
+    .intro70-card h1{font-size:26px}
+    .intro70-sub{font-size:15px}
+    .intro70-features{margin:9px 0 8px;gap:7px}
+    .intro70-feat{padding:8px 12px}
+    .intro70-feat .ic{width:28px;height:28px;font-size:15px;margin-bottom:4px}
+    .intro70-feat h2{font-size:17px}
+    .intro70-feat p{font-size:15px}
+    .intro70-start{font-size:18px;padding:8px 40px}
+  }
 </style>
 <div id="intro70-overlay" class="hide" role="dialog" aria-modal="true" aria-label="DamPle+ Class Studio 소개">
   <section class="intro70-card">
@@ -23056,11 +23083,24 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
   if (!overlay || !startBtn || !never) return;
   function isHiddenSaved() { try { return localStorage.getItem(LS_KEY) === '1'; } catch (_) { return false; } }
   function isOpen() { return !overlay.classList.contains('hide'); }
+  var card = overlay.querySelector('.intro70-card');
+  function fit() {
+    if (!card || !isOpen()) return;
+    card.style.zoom = '';
+    var w = card.offsetWidth, h = card.offsetHeight;
+    if (!w || !h) return;
+    var s = Math.min(1, (window.innerHeight - 24) / h, (window.innerWidth - 24) / w);
+    if (s < 1) card.style.zoom = String(Math.max(s, 0.5));
+  }
   function open() {
     never.checked = isHiddenSaved();
     overlay.classList.remove('hide');
+    fit();
+    requestAnimationFrame(fit);
     try { startBtn.focus(); } catch (_) {}
   }
+  window.addEventListener('resize', fit);
+  window.addEventListener('load', fit);
   function close() {
     try {
       if (never.checked) localStorage.setItem(LS_KEY, '1');
@@ -23088,7 +23128,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       open();
     });
   }
-  window.__intro70 = { open: open, close: close, isOpen: isOpen };
+  window.__intro70 = { open: open, close: close, isOpen: isOpen, fit: fit };
   if (!isHiddenSaved()) open();
 })();
 </script>
