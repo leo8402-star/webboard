@@ -22987,19 +22987,20 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
 </script>
 
 
-<!-- final72: 첫 화면 기능 소개 (반투명 시안, 화면 높이에 맞춰 자동 축소해 스크롤 없음) -->
+<!-- final73: 첫 화면 기능 소개 (반투명 시안, 화면 높이에 맞춰 자동 축소해 스크롤 없음) -->
 <style>
   #intro70-overlay{position:fixed;inset:0;z-index:5300;display:grid;place-items:center;background:rgba(6,32,29,.16);padding:12px;overflow:hidden;transition:opacity .35s ease;font-family:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;color:#123b36}
   #intro70-overlay.hide{opacity:0;pointer-events:none}
-  .intro70-card{width:min(1020px,94vw);overflow:hidden;background:linear-gradient(180deg,rgba(253,252,248,.80),rgba(244,247,242,.80));backdrop-filter:blur(7px) saturate(1.15);-webkit-backdrop-filter:blur(7px) saturate(1.15);border:1px solid rgba(255,255,255,.45);border-radius:28px;padding:clamp(20px,3.2vh,34px) clamp(28px,4vw,52px) clamp(16px,2.6vh,26px);box-shadow:0 30px 80px rgba(0,0,0,.42),0 4px 18px rgba(0,0,0,.25);text-align:center;box-sizing:border-box}
+  .intro70-card{width:min(980px,94vw);overflow:hidden;background:linear-gradient(180deg,rgba(253,252,248,.80),rgba(244,247,242,.80));backdrop-filter:blur(7px) saturate(1.15);-webkit-backdrop-filter:blur(7px) saturate(1.15);border:1px solid rgba(255,255,255,.45);border-radius:28px;padding:clamp(26px,4vh,42px) clamp(28px,4vw,52px) clamp(20px,3vh,30px);box-shadow:0 30px 80px rgba(0,0,0,.42),0 4px 18px rgba(0,0,0,.25);text-align:center;box-sizing:border-box}
   .intro70-card *{box-sizing:border-box}
   .intro70-logo{display:inline-flex;align-items:center;gap:10px;font-size:15px;font-weight:700;letter-spacing:.14em;color:#1c7a6d;text-transform:uppercase}
   .intro70-logo::before,.intro70-logo::after{content:"";width:34px;height:2px;background:#bcd9d2;border-radius:2px}
-  .intro70-card h1{font-size:clamp(32px,4.2vh,46px);line-height:1.16;letter-spacing:-.03em;margin:10px 0 7px;color:#0e3530;word-break:keep-all;font-weight:800}
+  .intro70-kicker{font-size:clamp(17px,2.1vh,20px);font-weight:600;color:#7d968e;letter-spacing:-.01em;margin:12px 0 0;word-break:keep-all}
+  .intro70-card h1{font-size:clamp(38px,5.2vh,54px);line-height:1.18;letter-spacing:-.03em;margin:6px 0 10px;color:#0e3530;word-break:keep-all;font-weight:800}
   .intro70-card h1 em{font-style:normal;color:#15957f}
   .intro70-sub{font-size:clamp(17px,2.1vh,20px);color:#5b726c;word-break:keep-all;margin:0}
   .intro70-sub strong{color:#0e7a68}
-  .intro70-features{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(10px,1.6vh,16px);margin:clamp(16px,2.8vh,28px) 0 clamp(14px,2.4vh,24px);text-align:left}
+  .intro70-features{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(12px,1.8vh,18px);margin:clamp(20px,3.2vh,32px) 0 clamp(18px,2.8vh,28px);text-align:left}
   .intro70-feat{background:rgba(255,255,255,.68);border:1px solid rgba(226,236,231,.75);border-radius:18px;padding:clamp(12px,1.9vh,18px) 18px;box-shadow:0 3px 12px rgba(18,59,54,.06)}
   .intro70-feat .ic{width:44px;height:44px;border-radius:14px;font-size:23px;display:grid;place-items:center;margin-bottom:8px}
   .intro70-feat h2{font-size:clamp(19px,2.3vh,22px);letter-spacing:-.02em;color:#123b36;margin:0 0 3px;font-weight:800}
@@ -23017,7 +23018,8 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
   @media (max-width:900px){.intro70-features{grid-template-columns:repeat(2,1fr)}}
   @media (max-height:900px){
     .intro70-card{padding:18px 40px 14px}
-    .intro70-card h1{font-size:33px;margin:7px 0 5px}
+    .intro70-card h1{font-size:38px;margin:5px 0 7px}
+    .intro70-kicker{font-size:17px;margin-top:9px}
     .intro70-sub{font-size:17px}
     .intro70-features{margin:14px 0 12px;gap:10px}
     .intro70-feat{padding:11px 16px}
@@ -23029,7 +23031,8 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
   @media (max-height:760px){
     .intro70-card{padding:14px 36px 11px;border-radius:24px}
     .intro70-logo{font-size:13px}
-    .intro70-card h1{font-size:29px;margin:5px 0 4px}
+    .intro70-card h1{font-size:34px;margin:4px 0 6px}
+    .intro70-kicker{font-size:16px;margin-top:7px}
     .intro70-sub{font-size:16px}
     .intro70-features{margin:11px 0 10px;gap:8px}
     .intro70-feat{padding:9px 14px;border-radius:15px}
@@ -23044,8 +23047,9 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
   }
   @media (max-height:640px){
     .intro70-card{padding:11px 32px 9px}
-    .intro70-card h1{font-size:26px}
+    .intro70-card h1{font-size:30px}
     .intro70-sub{font-size:15px}
+    .intro70-kicker{font-size:15px}
     .intro70-features{margin:9px 0 8px;gap:7px}
     .intro70-feat{padding:8px 12px}
     .intro70-feat .ic{width:28px;height:28px;font-size:15px;margin-bottom:4px}
@@ -23057,7 +23061,8 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
 <div id="intro70-overlay" class="hide" role="dialog" aria-modal="true" aria-label="DamPle+ Class Studio 소개">
   <section class="intro70-card">
     <div class="intro70-logo">DamPle+ Class Studio</div>
-    <h1>순서대로 넘기는 슬라이드가 아니라,<br><em>생각이 자라는 대로</em> 펼쳐지는 수업 보드</h1>
+    <p class="intro70-kicker">순서대로 넘기는 슬라이드가 아니라</p>
+    <h1><em>생각이 자라는 대로</em><br>펼쳐지는 수업 보드</h1>
     <p class="intro70-sub"><strong>개념기반 탐구와 IB 수업에 강한 디지털 칠판</strong> · 판서부터 학생 참여, AI 설계까지</p>
     <div class="intro70-features">
       <div class="intro70-feat"><div class="ic intro70-c1">✏️</div><h2>자유 판서 · 연결</h2><p>쓰고, 잇고, 펼치는 비선형 칠판</p></div>
