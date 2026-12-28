@@ -458,6 +458,19 @@
     #iframe-layer.interact-active .iframe-card .iframe-shield {
       display: none;
     }
+    /* final81: 인터넷·화면 공유 창 전체화면/윈도우 전환 */
+    .iframe-card:fullscreen { width:100% !important; height:100% !important; left:0 !important; top:0 !important; border-radius:0; border:0; }
+    .iframe-card.window-maximized { z-index:1450 !important; border-radius:0.5rem; }
+    .iframe-card .iframe-head-btn { padding:2px 7px; border-radius:6px; background:#27272a; color:#e4e4e7; font-size:11px; font-weight:800; line-height:1.5; white-space:nowrap; }
+    .iframe-card .iframe-head-btn:hover { background:#3f3f46; color:#fff; }
+    .iframe-card .iframe-head-btn.fs-btn { background:#7c3aed; color:#fff; }
+    .iframe-card .iframe-head-btn.fs-btn:hover { background:#8b5cf6; }
+    .iframe-card .screen-share-video { width:100%; flex:1; min-height:0; background:#000; object-fit:contain; }
+    .iframe-card > .overlay-resize-handle { right:5px; bottom:5px; width:22px; height:22px; z-index:20; }
+    .iframe-card .web-blocked-note { position:absolute; right:36px; bottom:10px; max-width:calc(100% - 80px); z-index:8; display:flex; align-items:center; gap:8px; padding:9px 11px; border-radius:10px; background:rgba(24,24,27,.94); border:1px solid rgba(251,191,36,.55); color:#fde68a; font-size:12.5px; font-weight:700; line-height:1.45; box-shadow:0 10px 26px rgba(0,0,0,.5); }
+    .iframe-card .web-blocked-note.hidden { display:none; }
+    .iframe-card .web-blocked-note button { flex:none; padding:5px 9px; border-radius:7px; background:#f59e0b; color:#18181b; font-size:12px; font-weight:900; }
+    .iframe-card .web-blocked-note .note-close { background:transparent; color:#fde68a; padding:2px 4px; }
 
     /* 녹화 중에는 옆 불빛만 정적 주황색으로 표시 (깜빡임·알림 없음) */
     #rec-dot.rec-dot-recording {
@@ -2521,7 +2534,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
                   <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><rect x="3" y="3" width="18" height="18" rx="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><path d="M21 15l-5-5L5 21"></path></svg>
                   <span class="dock-lbl">사진·영상</span>
                 </button>
-        <button id="btn-resource-menu" type="button" title="자료 추가 (유튜브 · HTML 학습자료 · 동영상 · 화면 공유)" class="tool-btn">
+        <button id="btn-resource-menu" type="button" title="자료 추가 (인터넷 창 · 유튜브 · HTML 학습자료 · 동영상 · 화면 공유 창)" class="tool-btn">
                   <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="12" cy="12" r="9"></circle><path d="M2 12h20"></path><path d="M12 3a14 14 0 0 1 0 18"></path><path d="M12 3a14 14 0 0 0 0 18"></path></svg>
                   <span class="dock-lbl">자료추가</span>
                 </button>
@@ -2898,6 +2911,9 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
 
   <!-- 자료 추가 팝오버 -->
   <div id="resource-popover" class="dock-popover hidden w-56 space-y-1">
+    <button type="button" id="btn-res-web" class="w-full px-2.5 py-2 rounded-lg hover:bg-purple-600/30 text-xs font-bold text-purple-300 text-left flex items-center gap-2 transition">
+      <span>🌐</span><span>인터넷 창 추가</span>
+    </button>
     <button type="button" id="btn-res-youtube" class="w-full px-2.5 py-2 rounded-lg hover:bg-purple-600/30 text-xs font-bold text-purple-300 text-left flex items-center gap-2 transition">
       <span>▶</span><span>유튜브 영상 창 추가</span>
     </button>
@@ -2908,7 +2924,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
       <span>🎬</span><span>동영상 파일 배경 열기</span>
     </button>
     <button type="button" id="btn-res-screen" class="w-full px-2.5 py-2 rounded-lg hover:bg-zinc-800 text-xs font-semibold text-zinc-100 text-left flex items-center gap-2 transition">
-      <span>🖥</span><span>화면 / 탭 공유 배경</span>
+      <span>🖥</span><span>화면 / 탭 공유 창</span>
     </button>
   </div>
 
@@ -3093,6 +3109,19 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
       <div class="flex justify-end gap-2 pt-1">
         <button id="btn-yt-cancel" type="button" class="px-3.5 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-zinc-300">취소</button>
         <button id="btn-yt-confirm" type="button" class="px-4 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-xs font-bold text-white">추가</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 인터넷 창 입력 모달 (final81) -->
+  <div id="web-modal" class="hidden fixed inset-0 z-[4500] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-2xl bg-zinc-900 border border-zinc-700 p-5 shadow-2xl space-y-3">
+      <h2 class="text-sm font-extrabold text-zinc-100">🌐 인터넷 창 추가</h2>
+      <p class="text-xs text-zinc-400 leading-relaxed">주소(URL)를 붙여넣으면 배경이 아니라 칠판 위 작은 창으로 열립니다. 창의 ⛶ 버튼으로 전체화면↔윈도우 전환이 돼요. 일부 사이트는 창 열기를 막아 빈 화면일 수 있는데, 그때는 창의 「새 탭」으로 여세요.</p>
+      <input id="web-url-input" type="text" placeholder="https://example.com" class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-700 text-xs text-white focus:outline-none focus:border-purple-500">
+      <div class="flex justify-end gap-2 pt-1">
+        <button id="btn-web-cancel" type="button" class="px-3.5 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-zinc-300">취소</button>
+        <button id="btn-web-confirm" type="button" class="px-4 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-xs font-bold text-white">창 열기</button>
       </div>
     </div>
   </div>
@@ -4626,10 +4655,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
       } else {
         webcamRetryOverlay.classList.add('hidden');
       }
-      /* final29: Esc로 웹캠에 잠깐 갔다 오는 동안은 화면공유 스트림을 끊지 않는다 */
-      if (target !== 'screen' && state.screenStream && !(state._escBgToggle && target === 'webcam')) {
-        stopScreenStream();
-      }
+      /* final81: 화면 공유는 배경이 아니라 창 개체라 배경을 바꿔도 끊지 않는다 */
       if (target !== 'video') {
         localVideo.pause();
       }
@@ -4648,16 +4674,18 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
       }
       try {
         const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
-        stopScreenStream();
+        /* final81: 배경으로 깔지 않고 칠판 위 작은 창으로 띄운다 */
+        const old = iframeLayer.querySelector('.iframe-card[data-window-kind="screen"]');
+        if (old) removeIframeCard(old, { skipHistory: true });
         state.screenStream = stream;
         screenVideo.srcObject = stream;
-        await screenVideo.play().catch(() => {});
+        screenVideo.play().catch(() => {});
+        const card = createIframeCard('🖥 화면 공유', '', { windowKind: 'screen', stream, width: 640, height: 400 });
         stream.getVideoTracks()[0].addEventListener('ended', () => {
-          stopScreenStream();
-          if (state.bgMode === 'screen') setBgMode('board');
+          if (card.isConnected) removeIframeCard(card, { skipHistory: true });
+          if (state.screenStream === stream) { state.screenStream = null; screenVideo.srcObject = null; }
         });
-        setBgMode('screen');
-        showToast('화면/탭 공유가 배경으로 연결되었습니다.');
+        showToast('화면 공유 창이 열렸어요. ⛶ 버튼으로 전체화면 전환이 돼요.');
       } catch (err) {
         if (err && err.name === 'NotAllowedError') {
           showToast('화면 공유가 취소되었거나 현재 창 권한으로 제한되었습니다.');
@@ -7226,23 +7254,140 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
       updateIframeModeBar();
     }
 
+    /* final81: 인터넷·유튜브·HTML·화면 공유를 모두 작은 창 개체로.
+       헤더: 새 탭(해당 시) · ⛶ 전체화면↔윈도우 · ✕ 닫기. 판서 도구에서는 창 위에 바로 판서. */
+    function removeIframeCard(card, opts = {}) {
+      if (!card) return;
+      if (document.fullscreenElement === card) document.exitFullscreen().catch(() => {});
+      if (card.dataset.blobUrl) { try { URL.revokeObjectURL(card.dataset.blobUrl); } catch (_) {} }
+      if (card.dataset.windowKind === 'screen' && card._screenStream) {
+        card._screenStream.getTracks().forEach(t => { try { t.stop(); } catch (_) {} });
+        if (state.screenStream === card._screenStream) { state.screenStream = null; screenVideo.srcObject = null; }
+      }
+      card.remove();
+      if (iframeLayer.children.length === 0) setIframeInteractMode(false);
+      else updateIframeModeBar();
+      if (!opts.skipHistory && typeof pushHistory === 'function') pushHistory();
+    }
+
+    function syncIframeFullscreenBtn(card) {
+      const btn = card && card.querySelector('.fs-btn');
+      if (!btn) return;
+      const full = document.fullscreenElement === card || card.classList.contains('window-maximized');
+      btn.textContent = full ? '🗗 윈도우' : '⛶ 전체화면';
+      btn.title = full ? '작은 창으로 돌아가기' : '전체화면으로 열기';
+    }
+
+    async function toggleIframeCardFullscreen(card) {
+      if (!card) return;
+      if (document.fullscreenElement === card) {
+        await document.exitFullscreen().catch(() => {});
+        syncIframeFullscreenBtn(card);
+        return;
+      }
+      if (card.classList.contains('window-maximized')) {
+        const saved = parseSavedPos(card);
+        card.classList.remove('window-maximized');
+        if (saved) {
+          card.style.left = saved.left + 'px'; card.style.top = saved.top + 'px';
+          card.style.width = saved.width + 'px'; card.style.height = saved.height + 'px';
+          delete card.dataset.savedPos;
+        }
+        syncIframeFullscreenBtn(card);
+        return;
+      }
+      let nativeOk = false;
+      if (card.requestFullscreen) {
+        try { await card.requestFullscreen(); nativeOk = document.fullscreenElement === card; } catch (_) {}
+      }
+      if (!nativeOk) {
+        /* 전체화면이 막힌 환경: 칠판 영역을 꽉 채우는 윈도우로 확대 (판서 가능) */
+        card.dataset.savedPos = JSON.stringify({
+          left: Math.round(parseFloat(card.style.left) || 0),
+          top: Math.round(parseFloat(card.style.top) || 0),
+          width: Math.round(card.offsetWidth || parseFloat(card.style.width) || 560),
+          height: Math.round(card.offsetHeight || parseFloat(card.style.height) || 360)
+        });
+        const sw = stageContainer.clientWidth || window.innerWidth;
+        const sh = stageContainer.clientHeight || window.innerHeight;
+        card.classList.add('window-maximized');
+        card.style.left = '8px'; card.style.top = '8px';
+        card.style.width = Math.max(280, sw - 16) + 'px';
+        card.style.height = Math.max(220, sh - 96) + 'px';
+        setIframeInteractMode(true);
+      }
+      syncIframeFullscreenBtn(card);
+    }
+
+    document.addEventListener('fullscreenchange', () => {
+      iframeLayer.querySelectorAll('.iframe-card').forEach(syncIframeFullscreenBtn);
+    });
+
+    function serializeIframeCards() {
+      const list = [];
+      iframeLayer.querySelectorAll('.iframe-card').forEach(card => {
+        const kind = card.dataset.windowKind || 'html';
+        const src = card.dataset.src || '';
+        /* 화면 공유·로컬 HTML(blob)은 저장할 수 없어 제외 */
+        if (kind === 'screen' || card.dataset.blobUrl || !/^https?:\/\//i.test(src)) return;
+        const saved = card.classList.contains('window-maximized') ? parseSavedPos(card) : null;
+        list.push({
+          id: card.dataset.overlayId, title: card.dataset.title || '자료', src,
+          windowKind: kind, openUrl: card.dataset.openUrl || src,
+          left: saved ? saved.left : (parseFloat(card.style.left) || 0),
+          top: saved ? saved.top : (parseFloat(card.style.top) || 0),
+          width: saved ? saved.width : (card.offsetWidth || parseFloat(card.style.width) || 560),
+          height: saved ? saved.height : (card.offsetHeight || parseFloat(card.style.height) || 360)
+        });
+      });
+      return list;
+    }
+
+    function restoreIframeCards(items) {
+      if (!Array.isArray(items)) return;
+      const wanted = new Map(items.filter(it => it && it.id && /^https?:\/\//i.test(it.src || '')).map(it => [it.id, it]));
+      iframeLayer.querySelectorAll('.iframe-card').forEach(card => {
+        const kind = card.dataset.windowKind || 'html';
+        if (kind === 'screen' || card.dataset.blobUrl) return;
+        if (!wanted.has(card.dataset.overlayId)) removeIframeCard(card, { skipHistory: true });
+      });
+      wanted.forEach(it => {
+        const existing = iframeLayer.querySelector('.iframe-card[data-overlay-id="' + it.id + '"]');
+        if (existing) {
+          if (!existing.classList.contains('window-maximized') && document.fullscreenElement !== existing) {
+            existing.style.left = it.left + 'px'; existing.style.top = it.top + 'px';
+            existing.style.width = it.width + 'px'; existing.style.height = it.height + 'px';
+          }
+        } else {
+          createIframeCard(it.title, it.src, { ...it, skipHistory: true, skipInteract: true });
+        }
+      });
+      updateIframeModeBar();
+    }
+
     function createIframeCard(title, src, opts = {}) {
       const id = opts.id || ('if_' + state.nextOverlayId++);
-      const isYoutube = !opts.blobUrl && (title === 'YouTube' || String(src || '').includes('youtube.com/embed/'));
-      const w = opts.width || (isYoutube ? 160 : 560);
-      const h = opts.height || (isYoutube ? 90 : 360);
+      const isYoutube = !opts.blobUrl && (opts.windowKind === 'youtube' || title === 'YouTube' || String(src || '').includes('youtube.com/embed/'));
+      const windowKind = opts.windowKind || (isYoutube ? 'youtube' : (opts.blobUrl ? 'html' : 'web'));
+      const isScreen = windowKind === 'screen';
+      const stageW = stageContainer.clientWidth || window.innerWidth || 1280;
+      const stageH = stageContainer.clientHeight || window.innerHeight || 720;
+      const w = Math.min(opts.width || (isYoutube ? 320 : 640), Math.max(280, stageW - 24));
+      const h = Math.min(opts.height || (isYoutube ? 214 : 420), Math.max(220, stageH - 110));
       const stackPos = (isYoutube && (opts.left == null || opts.top == null))
         ? getNextImageStackPosition(w, h)
         : null;
-      const left = opts.left ?? (stackPos ? stackPos.x : Math.round((stageContainer.clientWidth - w) / 2));
-      const top = opts.top ?? (stackPos ? stackPos.y : Math.round((stageContainer.clientHeight - h) / 2));
+      const left = opts.left ?? (stackPos ? stackPos.x : Math.round((stageW - w) / 2));
+      const top = opts.top ?? (stackPos ? stackPos.y : Math.round(Math.max(70, (stageH - h) / 2)));
 
       const card = document.createElement('div');
       card.className = 'iframe-card';
       card.dataset.overlayId = id;
       card.dataset.kind = 'iframe';
+      card.dataset.windowKind = windowKind;
       card.dataset.title = title;
-      card.dataset.src = src;
+      card.dataset.src = src || '';
+      card.dataset.openUrl = opts.openUrl || src || '';
       if (isYoutube) card.dataset.youtube = 'true';
       if (opts.blobUrl) card.dataset.blobUrl = opts.blobUrl;
       card.style.left = left + 'px';
@@ -7251,70 +7396,83 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
       card.style.height = h + 'px';
 
       const header = document.createElement('div');
-      header.className = isYoutube
-        ? 'h-[24px] px-1.5 bg-zinc-900 border-b border-zinc-800 flex items-center justify-between gap-1 cursor-move shrink-0'
-        : 'h-[34px] px-3 bg-zinc-900 border-b border-zinc-800 flex items-center justify-between gap-2 cursor-move shrink-0';
+      header.className = 'h-[34px] px-2.5 bg-zinc-900 border-b border-zinc-800 flex items-center justify-between gap-1.5 cursor-move shrink-0';
       const titleSpan = document.createElement('span');
-      titleSpan.className = isYoutube
-        ? 'text-[10px] font-bold text-zinc-200 truncate min-w-0'
-        : 'text-xs font-bold text-zinc-200 truncate';
+      titleSpan.className = 'text-xs font-bold text-zinc-200 truncate min-w-0';
       titleSpan.textContent = title;
-      const closeBtn = document.createElement('button');
-      closeBtn.type = 'button';
-      closeBtn.className = isYoutube
-        ? 'px-1 py-0.5 rounded hover:bg-rose-600 text-[10px] font-bold text-zinc-400 hover:text-white leading-none'
-        : 'px-1.5 py-0.5 rounded hover:bg-rose-600 text-xs font-bold text-zinc-400 hover:text-white';
-      closeBtn.textContent = '✕';
+      titleSpan.title = card.dataset.openUrl || title;
       header.appendChild(titleSpan);
 
-      let toggleCenterBtn = null;
-      if (isYoutube) {
-        const actions = document.createElement('div');
-        actions.className = 'flex items-center gap-1 shrink-0';
-        toggleCenterBtn = document.createElement('button');
-        toggleCenterBtn.type = 'button';
-        toggleCenterBtn.title = '화면 중앙에 크게 열기';
-        toggleCenterBtn.className = 'px-1.5 py-0.5 rounded bg-purple-600 hover:bg-purple-500 text-[10px] font-bold text-white leading-none transition';
-        toggleCenterBtn.textContent = '중앙';
-        toggleCenterBtn.onpointerdown = e => {
-          e.stopPropagation();
-          soloCtrlActive = false;
-        };
-        actions.appendChild(toggleCenterBtn);
-        actions.appendChild(closeBtn);
-        header.appendChild(actions);
-      } else {
-        header.appendChild(closeBtn);
+      const actions = document.createElement('div');
+      actions.className = 'flex items-center gap-1 shrink-0';
+      const mkBtn = (label, titleText, cls) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.textContent = label; b.title = titleText;
+        b.className = 'iframe-head-btn' + (cls ? ' ' + cls : '');
+        b.onpointerdown = e => { e.stopPropagation(); soloCtrlActive = false; };
+        actions.appendChild(b);
+        return b;
+      };
+      if (!isScreen && card.dataset.openUrl) {
+        const openBtn = mkBtn('새 탭', '새 탭에서 열기 (창이 빈 화면일 때)');
+        openBtn.onclick = e => { e.stopPropagation(); window.open(card.dataset.openUrl, '_blank', 'noopener'); };
       }
-
-      closeBtn.onpointerdown = e => {
-        e.stopPropagation();
-        soloCtrlActive = false;
-      };
-      closeBtn.onclick = e => {
-        e.stopPropagation();
-        if (card.dataset.blobUrl) {
-          try { URL.revokeObjectURL(card.dataset.blobUrl); } catch (_) {}
-        }
-        card.remove();
-        if (iframeLayer.children.length === 0) setIframeInteractMode(false);
-        else updateIframeModeBar();
-      };
+      const fsBtn = mkBtn('⛶ 전체화면', '전체화면으로 열기', 'fs-btn');
+      fsBtn.onclick = e => { e.stopPropagation(); toggleIframeCardFullscreen(card); };
+      const closeBtn = mkBtn('✕', '창 닫기');
+      closeBtn.onclick = e => { e.stopPropagation(); removeIframeCard(card); };
+      header.appendChild(actions);
       card.appendChild(header);
 
-      const iframe = document.createElement('iframe');
-      if (opts.blobUrl) {
-        iframe.setAttribute('sandbox', 'allow-scripts allow-forms allow-popups allow-modals allow-downloads');
+      if (isScreen) {
+        const video = document.createElement('video');
+        video.className = 'screen-share-video';
+        video.autoplay = true; video.playsInline = true; video.muted = true;
+        video.srcObject = opts.stream || null;
+        card._screenStream = opts.stream || null;
+        card.appendChild(video);
+        video.play().catch(() => {});
+      } else {
+        const iframe = document.createElement('iframe');
+        if (opts.blobUrl) {
+          iframe.setAttribute('sandbox', 'allow-scripts allow-forms allow-popups allow-modals allow-downloads');
+        }
+        iframe.src = src;
+        iframe.className = 'w-full flex-1 bg-white border-0';
+        iframe.style.minHeight = '0';
+        iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen';
+        iframe.allowFullscreen = true;
+        card.appendChild(iframe);
+
+        if (windowKind === 'web') {
+          const note = document.createElement('div');
+          note.className = 'web-blocked-note';
+          const noteText = document.createElement('span');
+          noteText.textContent = '화면이 비어 있으면 창 열기가 막힌 사이트예요.';
+          const noteOpen = document.createElement('button');
+          noteOpen.type = 'button'; noteOpen.textContent = '새 탭으로 열기';
+          noteOpen.onclick = e => { e.stopPropagation(); window.open(card.dataset.openUrl, '_blank', 'noopener'); };
+          const noteClose = document.createElement('button');
+          noteClose.type = 'button'; noteClose.textContent = '✕'; noteClose.className = 'note-close'; noteClose.title = '안내 닫기';
+          noteClose.onclick = e => { e.stopPropagation(); note.remove(); };
+          note.append(noteText, noteOpen, noteClose);
+          card.appendChild(note);
+          let loaded = false;
+          iframe.addEventListener('load', () => {
+            loaded = true;
+            let blocked = false;
+            try {
+              const href = iframe.contentWindow && iframe.contentWindow.location.href;
+              blocked = !href || href === 'about:blank';
+            } catch (_) { blocked = false; /* 다른 사이트가 실제로 열림 */ }
+            if (!blocked && iframe.contentWindow && (() => { try { return iframe.contentWindow.location.origin === location.origin; } catch (_) { return false; } })()) note.classList.add('hidden');
+          });
+          setTimeout(() => { if (!loaded && card.isConnected) note.classList.remove('hidden'); }, 6000);
+        }
       }
-      iframe.src = src;
-      iframe.className = 'w-full flex-1 bg-white border-0';
-      iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen';
-      iframe.allowFullscreen = true;
-      card.appendChild(iframe);
 
       const shield = document.createElement('div');
       shield.className = 'iframe-shield';
-      if (isYoutube) shield.style.top = '24px';
       card.appendChild(shield);
 
       const resizeHandle = document.createElement('div');
@@ -7322,78 +7480,18 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
       resizeHandle.style.opacity = '0.9';
       card.appendChild(resizeHandle);
 
-      if (isYoutube && toggleCenterBtn) {
-        const setYoutubeHeaderCompact = compact => {
-          header.className = compact
-            ? 'h-[24px] px-1.5 bg-zinc-900 border-b border-zinc-800 flex items-center justify-between gap-1 cursor-move shrink-0'
-            : 'h-[34px] px-3 bg-zinc-900 border-b border-zinc-800 flex items-center justify-between gap-2 cursor-move shrink-0';
-          titleSpan.className = compact
-            ? 'text-[10px] font-bold text-zinc-200 truncate min-w-0'
-            : 'text-xs font-bold text-zinc-200 truncate min-w-0';
-          shield.style.top = compact ? '24px' : '34px';
-        };
-
-        toggleCenterBtn.onclick = e => {
-          e.stopPropagation();
-          const saved = parseSavedPos(card);
-          if (!saved) {
-            const curLeft = Math.round(parseFloat(card.style.left) || 0);
-            const curTop = Math.round(parseFloat(card.style.top) || 0);
-            const curW = Math.round(card.offsetWidth || parseFloat(card.style.width) || 160);
-            const curH = Math.round(card.offsetHeight || parseFloat(card.style.height) || 90);
-            card.dataset.savedPos = JSON.stringify({ left: curLeft, top: curTop, width: curW, height: curH });
-
-            const sw = stageContainer.clientWidth || window.innerWidth;
-            const sh = stageContainer.clientHeight || window.innerHeight;
-            const expandedHeaderH = 34;
-            const availW = Math.max(280, Math.min(780, Math.round(sw * 0.7)));
-            const availH = Math.max(200, sh - 120);
-            let videoW = availW;
-            let videoH = Math.round((videoW * 9) / 16);
-            if (videoH + expandedHeaderH > availH) {
-              videoH = Math.max(160, availH - expandedHeaderH);
-              videoW = Math.round((videoH * 16) / 9);
-            }
-            const targetW = Math.round(videoW);
-            const targetH = Math.round(videoH + expandedHeaderH);
-            const targetLeft = Math.round(Math.max(12, (sw - targetW) / 2));
-            const targetTop = Math.round(Math.max(16, (sh - 76 - targetH) / 2));
-
-            card.style.left = targetLeft + 'px';
-            card.style.top = targetTop + 'px';
-            card.style.width = targetW + 'px';
-            card.style.height = targetH + 'px';
-            setYoutubeHeaderCompact(false);
-            toggleCenterBtn.textContent = '복귀';
-            toggleCenterBtn.title = '원래 자리로 복귀';
-            setIframeInteractMode(true);
-          } else {
-            card.style.left = saved.left + 'px';
-            card.style.top = saved.top + 'px';
-            card.style.width = saved.width + 'px';
-            card.style.height = saved.height + 'px';
-            delete card.dataset.savedPos;
-            setYoutubeHeaderCompact(saved.width <= 200 || saved.height <= 120);
-            toggleCenterBtn.textContent = '중앙';
-            toggleCenterBtn.title = '화면 중앙에 크게 열기';
-            setIframeInteractMode(false);
-          }
-        };
-      }
-
       makeDraggableAndResizable(card, {
-        minW: isYoutube ? 88 : 260,
-        minH: isYoutube ? 54 : 180,
+        minW: isYoutube ? 160 : 300,
+        minH: isYoutube ? 120 : 220,
         handleEl: header,
-        resizeHandle
+        resizeHandle,
+        onCommit: () => { if (typeof pushHistory === 'function') pushHistory(); }
       });
 
       iframeLayer.appendChild(card);
-      if (isYoutube) {
-        setIframeInteractMode(false);
-      } else {
-        setIframeInteractMode(true);
-      }
+      if (!opts.skipInteract) setIframeInteractMode(true);
+      else updateIframeModeBar();
+      if (!opts.skipHistory && typeof pushHistory === 'function') pushHistory();
       return card;
     }
 
@@ -12259,7 +12357,8 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
         overlays: cloneOverlays(scopedOverlays),
         persistentOverlays: cloneOverlays(persistentOverlays),
         connectors: cloneConnectors(state.connectors),
-        pinCounter: state.pinCounter
+        pinCounter: state.pinCounter,
+        iframeCards: serializeIframeCards()
       };
     }
 
@@ -12270,6 +12369,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
       if ((a.overlays || []).length !== (b.overlays || []).length) return false;
       if ((a.persistentOverlays || []).length !== (b.persistentOverlays || []).length) return false;
       if ((a.connectors || []).length !== (b.connectors || []).length) return false;
+      if ((a.iframeCards || []).length !== (b.iframeCards || []).length) return false;
       try {
         /* final8: zIndex(선택 순서)만 바뀐 스냅샷은 같은 상태로 본다 — 무의미한 실행취소 단계 방지 */
         const stripZ = snap => {
@@ -12329,6 +12429,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
         : getPersistentOverlays();
       state.persistentOverlays = cloneOverlays(restoredPersistent);
       restoreOverlays([...restoredPersistent, ...(snap.overlays || [])]);
+      if (Array.isArray(snap.iframeCards)) restoreIframeCards(snap.iframeCards);
       redrawStrokes();
       markFxDirty();
     }
@@ -12474,11 +12575,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
       state.cropRect = null;
       state.persistentOverlays = [];
       overlayLayer.innerHTML = '';
-      iframeLayer.querySelectorAll('.iframe-card').forEach(card => {
-        if (card.dataset.blobUrl) {
-          try { URL.revokeObjectURL(card.dataset.blobUrl); } catch (_) {}
-        }
-      });
+      Array.from(iframeLayer.querySelectorAll('.iframe-card')).forEach(card => removeIframeCard(card, { skipHistory: true }));
       iframeLayer.innerHTML = '';
       const contexts = [state.mainWorkspace, ...(state.slides || [])];
       contexts.forEach(ctx => {
@@ -12542,11 +12639,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
       Array.from(overlayLayer.children).forEach(el => {
         if (!(el.dataset && el.dataset.kind === 'text' && !isCurrentAnnTextEl(el))) el.remove();
       });
-      iframeLayer.querySelectorAll('.iframe-card').forEach(card => {
-        if (card.dataset.blobUrl) {
-          try { URL.revokeObjectURL(card.dataset.blobUrl); } catch (_) {}
-        }
-      });
+      Array.from(iframeLayer.querySelectorAll('.iframe-card')).forEach(card => removeIframeCard(card, { skipHistory: true }));
       iframeLayer.innerHTML = '';
       clearOverlaySelection();
       clearPendingConnector();
@@ -12963,7 +13056,12 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
     stageContainer.addEventListener('pointerdown', e => {
       soloCtrlActive = false;
       if (state.isDrawing && drawingPointerId !== null && e.pointerId !== drawingPointerId) return;
-      if (e.target.closest('#bottom-dock, #custom-bg-pager, #slide-nav-bar, #slide-arrow-prev, #slide-arrow-next, #btn-ann-prev, #btn-ann-next, #ann-page-bar, #iframe-mode-bar, #webcam-retry-overlay, #connector-controls, .overlay-item, .iframe-card, .lesson-widget')) return;
+      if (e.target.closest('#bottom-dock, #custom-bg-pager, #slide-nav-bar, #slide-arrow-prev, #slide-arrow-next, #btn-ann-prev, #btn-ann-next, #ann-page-bar, #iframe-mode-bar, #webcam-retry-overlay, #connector-controls, .overlay-item, .lesson-widget')) return;
+      /* final81: 판서 도구에서는 인터넷·공유 창 본문 위에 바로 판서 (헤더·버튼·핸들은 제외) */
+      const iframeCardEl = e.target.closest('.iframe-card');
+      if (iframeCardEl && (state.tool === 'select' || state.iframeInteractMode
+          || e.target.closest('button, .overlay-resize-handle') || e.target === iframeCardEl.firstElementChild
+          || (iframeCardEl.firstElementChild && iframeCardEl.firstElementChild.contains(e.target)))) return;
       if (state.iframeInteractMode) return;
       /* final31: 글씨 편집 중 빈 곳 클릭은 상자 확정만 하고 새 상자를 열지 않는다.
          글씨 도구는 유지되므로 빈 곳을 한 번 더 누르면 그때 새 상자가 열린다. */
@@ -15208,6 +15306,12 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
         if (!wasOpen) positionPopoverBelow(pop, e.currentTarget);
       });
 
+      document.getElementById('btn-res-web').addEventListener('click', () => {
+        closeAllPopovers();
+        document.getElementById('web-modal').classList.remove('hidden');
+        setTimeout(() => document.getElementById('web-url-input').focus(), 20);
+      });
+
       document.getElementById('btn-res-youtube').addEventListener('click', () => {
         closeAllPopovers();
         document.getElementById('youtube-modal').classList.remove('hidden');
@@ -15516,6 +15620,33 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
         if (e.key === 'Enter') {
           e.preventDefault();
           document.getElementById('btn-yt-confirm').click();
+        }
+      });
+
+      // 인터넷 창 모달 (final81)
+      document.getElementById('btn-web-cancel').addEventListener('click', () => {
+        document.getElementById('web-modal').classList.add('hidden');
+      });
+      document.getElementById('btn-web-confirm').addEventListener('click', () => {
+        const input = document.getElementById('web-url-input');
+        let raw = (input.value || '').trim();
+        if (raw && !/^[a-z][a-z0-9+.-]*:/i.test(raw)) raw = 'https://' + raw;
+        let parsed = null;
+        try { parsed = new URL(raw); } catch (_) {}
+        if (!parsed || !/^https?:$/.test(parsed.protocol)) {
+          showToast('유효한 인터넷 주소(URL)를 입력해 주세요.');
+          return;
+        }
+        const embed = extractYoutubeEmbed(parsed.href);
+        if (embed) createIframeCard('YouTube', embed, { windowKind: 'youtube', openUrl: parsed.href });
+        else createIframeCard('🌐 ' + parsed.hostname, parsed.href, { windowKind: 'web', openUrl: parsed.href });
+        input.value = '';
+        document.getElementById('web-modal').classList.add('hidden');
+      });
+      document.getElementById('web-url-input').addEventListener('keydown', e => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          document.getElementById('btn-web-confirm').click();
         }
       });
 
@@ -15960,6 +16091,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
             boardOverlays,
             persistentOverlays: boardOverlays,
             connectors: cloneConnectors(state.connectors || []),
+            iframeCards: serializeIframeCards(),
             assets: embeddedAssets
           };
           const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
@@ -16085,6 +16217,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
             });
           state.connectors = mergedConns;
           restoreOverlays([...boardOverlays, ...(curPg.texts || []), ...(curPg.objects || []).map(o => ({ ...o, annPageId: curPg.id }))]);
+          restoreIframeCards(Array.isArray(parsed.iframeCards) ? parsed.iframeCards : []);
           redrawStrokes();
           updateConnectors();
           updateAnnPageUI();
@@ -17019,7 +17152,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
         return false;
       }
       function isBlockingModalOpenNow() {
-        return ['clear-confirm-modal', 'youtube-modal', 'scan-modal', 'shortcut-modal'].some(function (id) {
+        return ['clear-confirm-modal', 'youtube-modal', 'web-modal', 'scan-modal', 'shortcut-modal'].some(function (id) {
           var m = document.getElementById(id);
           return m && !m.classList.contains('hidden');
         });
@@ -17065,7 +17198,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
         return false;
       }
       function modalOpen() {
-        return ['clear-confirm-modal','youtube-modal','scan-modal','shortcut-modal'].some(function (id) {
+        return ['clear-confirm-modal','youtube-modal','web-modal','scan-modal','shortcut-modal'].some(function (id) {
           var m = document.getElementById(id);
           return m && !m.classList.contains('hidden');
         });
@@ -17136,6 +17269,8 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
         return {
           title: card.dataset.title || '자료',
           src: card.dataset.src || '',
+          windowKind: card.dataset.windowKind || undefined,
+          openUrl: card.dataset.openUrl || undefined,
           blobUrl: card.dataset.blobUrl || undefined,
           left: parseFloat(card.style.left) || 0,
           top: parseFloat(card.style.top) || 0,
@@ -17146,7 +17281,8 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
         var off = 24 * (step || 1);
         var pos = clampPos(info.left + off, info.top + off, info.width, info.height);
         var card = createIframeCard(info.title, info.src, {
-          left: pos.left, top: pos.top, width: info.width, height: info.height, blobUrl: info.blobUrl
+          left: pos.left, top: pos.top, width: info.width, height: info.height, blobUrl: info.blobUrl,
+          windowKind: info.windowKind, openUrl: info.openUrl
         });
         lastIframeCard = card;
         return card;
@@ -17254,7 +17390,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
           }
         });
         root.querySelectorAll('.iframe-card').forEach(function (card) {
-          if (card.dataset.copyBtnAdded) return;
+          if (card.dataset.copyBtnAdded || card.dataset.windowKind === 'screen') return;
           var header = card.firstElementChild;
           if (!header) return;
           card.dataset.copyBtnAdded = '1';
@@ -17262,7 +17398,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
             duplicateIframe(iframeInfo(card), 1);
             showToast('개체를 복제했습니다.', 1200);
           }, 'px-1.5 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 text-[10px] font-bold text-zinc-200 leading-none transition shrink-0');
-          header.insertBefore(btn, header.lastElementChild);
+          var act = header.lastElementChild; if (act) act.insertBefore(btn, act.firstChild); else header.appendChild(btn);
         });
       }
       document.addEventListener('pointerdown', function (e) {
