@@ -23046,6 +23046,12 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
         height: Math.max(1, Math.min(4096, Math.round(Number(r.generatedImage.height) || 768))),
         demo: !!r.generatedImage.demo,
         model: cleanText(r.generatedImage.model, 80),
+        /* final93: 실제로 보낸 영어 프롬프트와 시드(미리보기 표시·다시 만들기) */
+        prompt: cleanText(r.generatedImage.prompt, 400),
+        seed: Math.max(0, Math.round(Number(r.generatedImage.seed) || 0)),
+        /* final94: 고른 뜻(미리보기 표시·다시 만들기 유지) */
+        meaningKo: cleanText(r.generatedImage.meaningKo, 60),
+        meaningEn: cleanText(r.generatedImage.meaningEn, 120),
         /* final92: 찾은 이미지의 출처·라이선스 */
         found: !!r.generatedImage.found,
         attribution: cleanText(r.generatedImage.attribution, 300),
@@ -23701,7 +23707,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       'API 키를 넣으면 실제 이미지가 만들어져요</text></svg>';
     return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   }
-  function imageResult(subject, style, src, width, height, demo, model) {
+  function imageResult(subject, style, src, width, height, demo, model, promptInfo) {
     return {
       title: subject + (style === 'photo' ? ' · 실사 이미지' : ' · 그림 이미지'),
       summary: demo
@@ -23710,7 +23716,11 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
         : (style === 'photo' ? '실사' : '그림') + ' 이미지로 만들었어요.',
       sections: [],
       generatedImage: { src: src, subject: subject, style: style,
-        width: width, height: height, demo: !!demo, model: model || '' }
+        width: width, height: height, demo: !!demo, model: model || '',
+        prompt: promptInfo && promptInfo.prompt ? promptInfo.prompt : '',
+        seed: promptInfo && promptInfo.seed ? promptInfo.seed : 0,
+        meaningKo: promptInfo && promptInfo.meaning ? promptInfo.meaning.ko : '',
+        meaningEn: promptInfo && promptInfo.meaning ? promptInfo.meaning.en : '' }
     };
   }
 
@@ -23763,12 +23773,183 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       }, { once: true });
     });
   }
-  function callFreeImageOnce(subject, style, signal) {
-    var prompt = subject + (style === 'photo'
-      ? ', photorealistic photograph, natural light, bright, centered, no text, no watermark'
-      : ", warm friendly children's book illustration, bright colors, centered, no text, no watermark");
+  /* final93: 무료 이미지 서비스는 한국어 주제를 못 알아들어 엉뚱한 그림을
+     만든다('토끼' -> 소녀와 강아지). 주제를 영어 프롬프트로 바꿔 보낸다.
+     Gemini 키가 있으면 텍스트 모델(무료 가능)로 짧게 변환하고, 없거나
+     실패하면 내장 한영 사전(KO_EN_IMAGE 확장)으로 바꾼다. */
+  var KO_EN_MOD = { '빨간':'red','파란':'blue','노란':'yellow','초록':'green','분홍':'pink',
+    '보라':'purple','하얀':'white','검은':'black','주황':'orange','귀여운':'cute',
+    '작은':'small','큰':'big','웃는':'smiling','자는':'sleeping','뛰는':'running',
+    '나는':'flying','헤엄치는':'swimming','먹는':'eating','앉은':'sitting',
+    '서 있는':'standing','아기':'baby','새끼':'baby','왕':'king','공주':'princess',
+    '우주':'space','바다':'ocean','숲':'forest','마을':'village','도시':'city',
+    '학교':'school','집':'house','정원':'garden','공원':'park','산':'mountain',
+    '강':'river','하늘':'sky','밤':'night','아침':'morning','겨울':'winter',
+    '여름':'summer','봄':'spring','가을':'autumn','눈':'snow','비':'rain' };
+  function englishSubjectFromDict(subject) {
+    var t = ' ' + cleanText(subject, 120) + ' ';
+    var dict = {};
+    Object.keys(KO_EN_IMAGE).forEach(function (k) { dict[k] = KO_EN_IMAGE[k]; });
+    Object.keys(KO_EN_MOD).forEach(function (k) { if (!dict[k]) dict[k] = KO_EN_MOD[k]; });
+    var keys = Object.keys(dict).sort(function (a, b) { return b.length - a.length; });
+    var found = [];
+    keys.forEach(function (k) {
+      if (t.indexOf(k) >= 0) {
+        found.push({ at: t.indexOf(k), en: dict[k] });
+        t = t.split(k).join(' ');
+      }
+    });
+    found.sort(function (a, b) { return a.at - b.at; });
+    var words = [];
+    found.forEach(function (f) { if (words.indexOf(f.en) < 0) words.push(f.en); });
+    /* 사전에 없는 영어 단어는 그대로 살린다 */
+    var latin = t.match(/[A-Za-z][A-Za-z0-9-]*/g) || [];
+    latin.forEach(function (w) { if (words.indexOf(w.toLowerCase()) < 0) words.push(w.toLowerCase()); });
+    return words.join(' ');
+  }
+  function buildEnglishImagePrompt(subjectEn, style) {
+    var subj = cleanText(subjectEn, 160) || 'a friendly animal';
+    var head = /^(a|an|the)\s/i.test(subj) ? subj : 'a ' + subj;
+    return head + ', centered, large in the frame, simple clean background, ' +
+      (style === 'photo'
+        ? 'photorealistic photograph, natural light, bright and clear'
+        : "warm friendly children's book illustration, bright colors, clear shapes") +
+      ', safe for elementary school students, no people unless asked, no text, no letters, no watermark, no logo';
+  }
+  /* final94: 뜻 고르기 — '배'처럼 뜻이 여럿인 한국어 입력은 생성 전에
+     뜻 후보를 보여주고 고르게 한다. 키가 있으면 Gemini 텍스트 모델로
+     후보를 만들고, 없으면 내장 동음이의 사전으로 찾는다. 뜻이 하나면
+     묻지 않고 바로 진행한다. */
+  var KO_HOMONYM = {
+    '배': [{ ko:'먹는 배(과일)', en:'a pear fruit' }, { ko:'타는 배(선박)', en:'a boat on the sea' }, { ko:'몸의 배', en:'a human belly' }],
+    '밤': [{ ko:'밤(어두운 시간)', en:'a starry night sky' }, { ko:'밤(먹는 열매)', en:'chestnuts' }],
+    '말': [{ ko:'말(동물)', en:'a horse' }, { ko:'말(하는 이야기)', en:'speech bubbles with words' }],
+    '눈': [{ ko:'눈(하늘에서 내리는)', en:'falling snow' }, { ko:'눈(보는 기관)', en:'a human eye' }],
+    '다리': [{ ko:'다리(건너는)', en:'a bridge over a river' }, { ko:'다리(몸의)', en:'human legs' }],
+    '새': [{ ko:'새(동물)', en:'a bird' }, { ko:'새것(새 물건)', en:'a brand new shiny object' }],
+    '차': [{ ko:'차(자동차)', en:'a car' }, { ko:'차(마시는)', en:'a cup of tea' }],
+    '공': [{ ko:'공(놀이 공)', en:'a ball' }, { ko:'공(빈 곳)', en:'an empty space' }],
+    '김': [{ ko:'김(먹는)', en:'seaweed sheets' }, { ko:'김(수증기)', en:'rising steam' }],
+    '달': [{ ko:'달(하늘의)', en:'the moon' }, { ko:'달(한 달)', en:'a calendar page' }],
+    '별': [{ ko:'별(하늘의)', en:'a shining star' }, { ko:'별(특별한)', en:'a special golden star badge' }],
+    '손': [{ ko:'손(몸의)', en:'a human hand' }, { ko:'손(손님)', en:'a guest visiting a house' }],
+    '발': [{ ko:'발(몸의)', en:'a human foot' }, { ko:'발(커튼)', en:'a bamboo blind curtain' }],
+    '문': [{ ko:'문(여닫는)', en:'a door' }, { ko:'문(글·문장)', en:'an open book with sentences' }],
+    '등': [{ ko:'등(몸의)', en:'a human back' }, { ko:'등(불 켜는)', en:'a glowing lantern' }],
+    '점': [{ ko:'점(작은 표시)', en:'a small dot' }, { ko:'점(가게)', en:'a small shop' }],
+    '형': [{ ko:'형(형제)', en:'an older brother' }, { ko:'형(모양)', en:'colorful geometric shapes' }],
+    '이': [{ ko:'이(치아)', en:'white teeth' }, { ko:'이(벌레)', en:'a tiny louse insect' }],
+    '팔': [{ ko:'팔(몸의)', en:'a human arm' }, { ko:'팔(숫자 8)', en:'the number eight' }],
+    '사과': [{ ko:'사과(과일)', en:'an apple' }, { ko:'사과(미안해요)', en:'a child saying sorry and bowing' }],
+    '가지': [{ ko:'가지(채소)', en:'an eggplant' }, { ko:'가지(나뭇가지)', en:'a tree branch' }],
+    '오리': [{ ko:'오리(동물)', en:'a duck' }, { ko:'오리(접은 종이)', en:'folded paper' }],
+    '거울': [{ ko:'거울(보는)', en:'a mirror' }],
+    '수도': [{ ko:'수도(나라의 중심 도시)', en:'a capital city' }, { ko:'수도(물 나오는)', en:'a water tap faucet' }],
+    '기사': [{ ko:'기사(말 타는)', en:'a knight on a horse' }, { ko:'기사(뉴스)', en:'a newspaper article' }],
+    '선물': [{ ko:'선물(주는 것)', en:'a wrapped gift box' }],
+    '연': [{ ko:'연(날리는)', en:'a kite flying in the sky' }, { ko:'연(꽃)', en:'a lotus flower' }],
+    '굴': [{ ko:'굴(먹는)', en:'oysters' }, { ko:'굴(동굴)', en:'a cave entrance' }],
+    '절': [{ ko:'절(건물)', en:'a Buddhist temple' }, { ko:'절(인사)', en:'a child bowing politely' }],
+    '장미': [{ ko:'장미(꽃)', en:'a red rose' }],
+    '감': [{ ko:'감(과일)', en:'a persimmon fruit' }, { ko:'감(느낌)', en:'a feeling of intuition' }],
+    '밤하늘': [{ ko:'밤하늘', en:'a starry night sky' }]
+  };
+  function homonymCandidates(subject) {
+    var subj = cleanText(subject, 120);
+    if (KO_HOMONYM[subj] && KO_HOMONYM[subj].length > 1) return KO_HOMONYM[subj];
+    return null;
+  }
+  function fetchMeaningCandidates(subject, signal) {
+    var local = homonymCandidates(subject);
+    if (!getKey()) return Promise.resolve(local);
+    var body = {
+      contents: [{ role: 'user', parts: [{ text:
+        'The Korean word "' + cleanText(subject, 60) + '" may have several meanings. ' +
+        'If it has more than one common meaning that could be drawn as a picture, ' +
+        'reply ONLY with a JSON array like [{"ko":"먹는 배(과일)","en":"a pear fruit"}] ' +
+        'with 2-4 items. ko is a short Korean label explaining the meaning, en is a short ' +
+        'English noun phrase for an image generator. If only one meaning, reply [].' }] }],
+      generationConfig: { temperature: 0.2, maxOutputTokens: 300 }
+    };
+    return fetch('https://generativelanguage.googleapis.com/v1beta/models/' +
+      encodeURIComponent(getModel()) + ':generateContent', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': getKey() },
+      body: JSON.stringify(body), signal: signal
+    }).then(function (res) { if (!res.ok) return local; return res.json(); })
+    .then(function (data) {
+      if (!data || !data.candidates) return local;
+      var text = '';
+      try { (data.candidates[0].content.parts || []).forEach(function (pt) { if (pt.text) text += pt.text; }); } catch (_) {}
+      var m = text.match(/\[[\s\S]*\]/);
+      if (!m) return local;
+      var arr = null;
+      try { arr = JSON.parse(m[0]); } catch (_) { return local; }
+      if (!Array.isArray(arr)) return local;
+      var out = arr.filter(function (x) {
+        return x && typeof x.ko === 'string' && typeof x.en === 'string' &&
+          /[A-Za-z]/.test(x.en) && !/[\uac00-\ud7a3]/.test(x.en);
+      }).slice(0, 4).map(function (x) {
+        return { ko: cleanText(x.ko, 40), en: cleanText(x.en, 80) };
+      });
+      return out.length > 1 ? out : local;
+    }).catch(function (err) {
+      if (err && err.name === 'AbortError') throw err;
+      return local;
+    });
+  }
+  function translateImagePrompt(subject, style, signal, meaning) {
+    var subj = cleanText(subject, 120);
+    if (meaning && meaning.en) {
+      return Promise.resolve({ prompt: buildEnglishImagePrompt(meaning.en, style), via: 'meaning' });
+    }
+    if (!/[\uac00-\ud7a3]/.test(subj)) {
+      return Promise.resolve({ prompt: buildEnglishImagePrompt(subj, style), via: 'english' });
+    }
+    var dictPrompt = function () {
+      return { prompt: buildEnglishImagePrompt(englishSubjectFromDict(subj), style), via: 'dict' };
+    };
+    if (!getKey()) return Promise.resolve(dictPrompt());
+    var body = {
+      contents: [{ role: 'user', parts: [{ text:
+        'Translate this Korean image subject into a short English noun phrase for an image generator. ' +
+        'Keep the main subject first and exact (for example \uD1A0\uB07C -> rabbit). ' +
+        'Reply with ONLY the English phrase, no quotes, no explanation, at most 12 words.\nSubject: ' + subj }] }],
+      generationConfig: { temperature: 0.2, maxOutputTokens: 60 }
+    };
+    /* 변환은 가벼운 단일 호출만. 실패하면 바로 사전으로 넘어간다 */
+    return fetch('https://generativelanguage.googleapis.com/v1beta/models/' +
+      encodeURIComponent(getModel()) + ':generateContent', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': getKey() },
+      body: JSON.stringify(body), signal: signal
+    }).then(function (res) {
+      if (!res.ok) return dictPrompt();
+      return res.json();
+    }).then(function (data) {
+      if (!data || !data.candidates) return dictPrompt();
+      var text = '';
+      try {
+        (data.candidates[0].content.parts || []).forEach(function (pt) {
+          if (pt.text) text += pt.text;
+        });
+      } catch (_) {}
+      text = cleanText(text.replace(/["'`]/g, ' '), 160);
+      if (!text || /[\uac00-\ud7a3]/.test(text) || !/[A-Za-z]/.test(text)) return dictPrompt();
+      return { prompt: buildEnglishImagePrompt(text, style), via: 'gemini-text' };
+    }).catch(function (err) {
+      if (err && err.name === 'AbortError') throw err;
+      return dictPrompt();
+    });
+  }
+  function callFreeImageOnce(subject, style, signal, promptInfo) {
+    var prompt = promptInfo && promptInfo.prompt
+      ? promptInfo.prompt
+      : buildEnglishImagePrompt(englishSubjectFromDict(subject) || subject, style);
+    var seed = promptInfo && promptInfo.seed
+      ? promptInfo.seed : Math.floor(Math.random() * 1e9);
     var url = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt) +
-      '?width=1024&height=768&nologo=true&seed=' + Math.floor(Math.random() * 1e9);
+      '?width=1024&height=768&nologo=true&seed=' + seed;
     var fetchPromise = fetch(url, { signal: signal }).then(function (res) {
       if (!res.ok) throw new Error('free image http ' + res.status);
       return res.blob();
@@ -23792,7 +23973,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
             src = cv.toDataURL('image/jpeg', 0.9);
           } catch (_) { /* 변환이 막히면 주소 그대로 쓴다 */ }
           URL.revokeObjectURL(objUrl);
-          resolve({ src: src, model: '무료 이미지 서비스(Pollinations)' });
+          resolve({ src: src, model: '무료 이미지 서비스(Pollinations)', prompt: prompt, seed: seed });
         };
         img.onerror = function () {
           URL.revokeObjectURL(objUrl);
@@ -23805,10 +23986,14 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       throw new Error('timeout');
     })]);
   }
-  function callFreeImage(subject, style, signal) {
+  var lastFreeImageAt = 0;
+  function callFreeImage(subject, style, signal, promptInfo) {
     var delays = [2500, 5000];
+    var baseSeed = promptInfo && promptInfo.seed
+      ? promptInfo.seed : Math.floor(Math.random() * 1e9);
     function attempt(n) {
-      return callFreeImageOnce(subject, style, signal).catch(function (err) {
+      var info = { prompt: promptInfo && promptInfo.prompt, seed: baseSeed + n * 7919 };
+      return callFreeImageOnce(subject, style, signal, info).catch(function (err) {
         if (err && err.name === 'AbortError') throw err;
         if (n < delays.length) {
           return abortableDelay(delays[n], signal).then(function () {
@@ -23825,16 +24010,21 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
         throw err;
       });
     }
+    /* final94: 무료 서비스는 보장 한도가 없어 연속 호출하면 더 잘 막힌다.
+       직전 호출과 5초 미만이면 간격을 두고 시작한다. */
+    var waitMs = Math.max(0, 5000 - (Date.now() - lastFreeImageAt));
+    lastFreeImageAt = Date.now() + waitMs;
+    if (waitMs > 0) {
+      return abortableDelay(waitMs, signal).then(function () { return attempt(0); });
+    }
     return attempt(0);
   }
-  function callGeminiImage(subject, style, signal) {
+  function callGeminiImage(subject, style, signal, seed, meaning) {
+    var useSeed = seed || Math.floor(Math.random() * 1e9);
+    return translateImagePrompt(subject, style, signal, meaning).then(function (tr) {
+    var enPrompt = tr.prompt;
     var prompt = 'Create one image for a Korean elementary school classroom board. ' +
-      'Subject: "' + subject + '". ' +
-      (style === 'photo'
-        ? 'Style: photorealistic photograph, natural light, clear and bright, the subject large and centered.'
-        : 'Style: warm, friendly children\'s book illustration, clear shapes, bright colors, the subject large and centered.') +
-      ' Safe and appropriate for elementary school students. ' +
-      'No text, no letters, no watermark, no logo in the image.';
+      'Image prompt: "' + enPrompt + '".';
     var body = {
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
       generationConfig: {
@@ -23864,7 +24054,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
             }
             var err = koreanGeminiError(res.status, msg, attempt > 0);
             if (err.isQuota) {
-              return callFreeImage(subject, style, signal).then(function (free) {
+              return callFreeImage(subject, style, signal, { prompt: enPrompt, seed: useSeed }).then(function (free) {
                 lastCallStatus = 'ok'; lastUsedModel = free.model;
                 return free;
               }, function (freeErr) {
@@ -23908,15 +24098,17 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     return tryNext().then(function (got) {
       return new Promise(function (resolve) {
         var img = new Image();
+        var info = { prompt: got.prompt || enPrompt, seed: got.seed || useSeed, meaning: meaning || null };
         img.onload = function () {
           resolve(imageResult(subject, style, got.src,
-            img.naturalWidth || 1024, img.naturalHeight || 768, false, got.model));
+            img.naturalWidth || 1024, img.naturalHeight || 768, false, got.model, info));
         };
         img.onerror = function () {
-          resolve(imageResult(subject, style, got.src, 1024, 768, false, got.model));
+          resolve(imageResult(subject, style, got.src, 1024, 768, false, got.model, info));
         };
         img.src = got.src;
       });
+    });
     });
   }
   /* ---------- final92: 이미지 찾기 ----------
@@ -23936,7 +24128,39 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     '캥거루':'kangaroo','하마':'hippopotamus','악어':'crocodile','개구리':'frog','거북이':'turtle',
     '뱀':'snake','독수리':'eagle','부엉이':'owl','참새':'sparrow','잠자리':'dragonfly','개미':'ant',
     '거미':'spider','달팽이':'snail','무지개':'rainbow','화산':'volcano','섬':'island','숲':'forest',
-    '사막':'desert','겨울':'winter','가을':'autumn leaves','북극곰':'polar bear','조개':'seashell' };
+    '사막':'desert','겨울':'winter','가을':'autumn leaves','북극곰':'polar bear','조개':'seashell',
+    '다람쥐':'squirrel','너구리':'raccoon','고슴도치':'hedgehog','두더지':'mole','박쥐':'bat',
+    '올빼미':'owl','제비':'swallow','까치':'magpie','비둘기':'pigeon','공작':'peacock',
+    '플라밍고':'flamingo','타조':'ostrich','고래':'whale','상어':'shark','문어':'octopus',
+    '오징어':'squid','해파리':'jellyfish','불가사리':'starfish','게':'crab','새우':'shrimp',
+    '금붕어':'goldfish','병아리':'chick','송아지':'calf','망아지':'foal','양':'sheep',
+    '염소':'goat','낙타':'camel','얼룩말':'zebra','치타':'cheetah','표범':'leopard',
+    '판다곰':'panda bear','코알라':'koala','수달':'otter','비버':'beaver','청설모':'squirrel',
+    '메뚜기':'grasshopper','매미':'cicada','무당벌레':'ladybug','나방':'moth','지렁이':'earthworm',
+    '해바라기':'sunflower','장미':'rose','튤립':'tulip','벚꽃':'cherry blossom','소나무':'pine tree',
+    '사과나무':'apple tree','포도나무':'grapevine','호박':'pumpkin','고구마':'sweet potato',
+    '오이':'cucumber','토마토':'tomato','가지':'eggplant','고추':'chili pepper','양파':'onion',
+    '마늘':'garlic','배추':'cabbage','상추':'lettuce','콩':'beans','완두콩':'peas',
+    '케이크':'cake','아이스크림':'ice cream','사탕':'candy','초콜릿':'chocolate','피자':'pizza',
+    '햄버거':'hamburger','김밥':'kimbap','떡':'rice cake','계란':'egg','치즈':'cheese',
+    '연필':'pencil','지우개':'eraser','가방':'school bag','우산':'umbrella','모자':'hat',
+    '신발':'shoes','안경':'glasses','시계':'clock','열쇠':'key','풍선':'balloon',
+    '연':'kite','팽이':'spinning top','공':'ball','인형':'doll','로봇':'robot',
+    '배':'ship','잠수함':'submarine','헬리콥터':'helicopter','버스':'bus','트럭':'truck',
+    '소방차':'fire truck','경찰차':'police car','구급차':'ambulance','다리':'bridge','등대':'lighthouse',
+    '성':'castle','궁전':'palace','절':'temple','시장':'market','공원':'park',
+    '놀이터':'playground','수영장':'swimming pool','도서관':'library','병원':'hospital','농장':'farm',
+    '밭':'field','논':'rice field','계곡':'valley','폭포':'waterfall','호수':'lake',
+    '연못':'pond','동굴':'cave','바위':'rock','모래':'sand','파도':'wave',
+    '번개':'lightning','태풍':'typhoon','안개':'fog','이슬':'dew','서리':'frost',
+    '행성':'planet','달님':'moon','해님':'sun','은하수':'milky way','망원경':'telescope',
+    '선생님':'teacher','학생':'student','친구':'friend','가족':'family','아기':'baby',
+    '할머니':'grandmother','할아버지':'grandfather','경찰관':'police officer','소방관':'firefighter',
+    '의사':'doctor','농부':'farmer','어부':'fisherman','요리사':'chef','화가':'painter',
+    '가수':'singer','선수':'athlete','과학자':'scientist','우주인':'astronaut','왕자':'prince',
+    '공주':'princess','기사':'knight','마법사':'wizard','요정':'fairy','인어':'mermaid',
+    '유니콘':'unicorn','용':'dragon','봉황':'phoenix','해태':'haetae','도깨비':'goblin',
+    '한복':'hanbok','태극기':'Korean flag','경복궁':'Gyeongbokgung palace','한옥':'hanok house' };
   function imageSearchTerms(query) {
     var terms = [query];
     Object.keys(KO_EN_IMAGE).forEach(function (k) {
@@ -24319,8 +24543,15 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       var imgSubject = imageSubjectOf(userText, ctx);
       var imgStyle = (textImageChoice && textImageChoice.style) ||
         (parseImageRequest(userText || '') || {}).style || 'illustration';
+      var imgMeaning = (textImageChoice && textImageChoice.meaning) || null;
       var made = imageResult(imgSubject, imgStyle,
-        demoImageDataUrl(imgSubject, imgStyle), 1024, 768, true, '');
+        demoImageDataUrl(imgSubject, imgStyle), 1024, 768, true, '',
+        { prompt: buildEnglishImagePrompt(
+            imgMeaning && imgMeaning.en ? imgMeaning.en
+            : /[\uac00-\ud7a3]/.test(imgSubject)
+              ? englishSubjectFromDict(imgSubject) : imgSubject, imgStyle),
+          seed: (textImageChoice && textImageChoice.seed) || 0,
+          meaning: imgMeaning });
       base.title = made.title;
       base.summary = made.summary;
       base.sections = [];
@@ -26678,7 +26909,8 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       '<p class="ai-note">' + (isDemo()
         ? '지금은 데모 모드라 자리표시 그림으로 흐름만 보여드려요. API 키를 넣으면 실제 이미지가 만들어져요.'
         : '이미지 생성은 텍스트보다 사용량이 클 수 있고, 무료 등급 키는 이미지 한도가 0이라 안 될 수 있어요. 그때는 무료 이미지 서비스로 다시 시도해요(만들 것 문구만 전송). 붐빔 안내 그림이 오면 걸러 내고 재시도해 칠판에 올리지 않아요. 만든 이미지는 보드 JSON 저장 시 파일 안에 함께 들어가요.') +
-      '</p><div id="ai-status"></div>' +
+      '</p><p class="ai-note">무료 이미지 서비스는 보장된 한도가 없어요. 붐비면 막히거나 안내 그림만 올 수 있어요. 연속으로 만들 때는 잠깐 간격을 두면 성공률이 올라가요(앱이 자동으로 간격을 둬요).</p>' +
+      '<div id="ai-meaning-pick"></div><div id="ai-status"></div>' +
       '<div class="ai-actions"><button type="button" class="ai-btn primary" id="ai-img-make">이미지 만들기</button>' +
       '<button type="button" class="ai-btn" id="ai-img-cancel">취소</button></div></div>';
     var subjectEl = document.getElementById('ai-img-subject');
@@ -26692,6 +26924,28 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
         });
       });
     });
+    var meaningBusy = false;
+    function startMake(subj, meaning) {
+      textImageChoice = { subject: subj, style: curStyle, meaning: meaning || null };
+      runAction('textimage', subj, true);
+    }
+    function showMeaningPicker(subj, candidates) {
+      var box = document.getElementById('ai-meaning-pick');
+      if (!box) { startMake(subj, null); return; }
+      box.innerHTML = '<p class="ai-note" style="margin-top:10px">“' + esc(subj) +
+        '”는 뜻이 여럿이에요. 어떤 뜻으로 만들까요?</p>' +
+        '<div class="ai-style-row" role="group" aria-label="뜻 선택" style="flex-wrap:wrap">' +
+        candidates.map(function (c, i) {
+          return '<button type="button" data-meaning-idx="' + i + '">' + esc(c.ko) +
+            '<small>' + esc(c.en) + '</small></button>';
+        }).join('') + '</div>';
+      box.querySelectorAll('[data-meaning-idx]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          startMake(subj, candidates[Number(btn.dataset.meaningIdx)]);
+        });
+      });
+      try { box.scrollIntoView({ block: 'nearest' }); } catch (_) {}
+    }
     function make() {
       var subj = cleanText(subjectEl.value, 120);
       if (!subj) {
@@ -26699,8 +26953,23 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
         subjectEl.focus();
         return;
       }
-      textImageChoice = { subject: subj, style: curStyle };
-      runAction('textimage', subj, true);
+      if (meaningBusy) return;
+      /* final94: 뜻이 여럿이면 고르게 하고, 하나면 바로 만든다 */
+      if (!/[\uac00-\ud7a3]/.test(subj)) { startMake(subj, null); return; }
+      meaningBusy = true;
+      showStatus('뜻을 확인하는 중이에요…', false);
+      fetchMeaningCandidates(subj).then(function (candidates) {
+        meaningBusy = false;
+        if (candidates && candidates.length > 1) {
+          showStatus('', false);
+          showMeaningPicker(subj, candidates);
+        } else {
+          startMake(subj, null);
+        }
+      }).catch(function () {
+        meaningBusy = false;
+        startMake(subj, null);
+      });
     }
     document.getElementById('ai-img-make').addEventListener('click', make);
     subjectEl.addEventListener('keydown', function (e) {
@@ -26959,6 +27228,17 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
             ? '적용하면 같은 페이지에서 그 글상자가 이 이미지로 바뀌어요. 원래 글은 사라지고 Ctrl+Z로 되돌릴 수 있어요.'
             : '적용하면 같은 페이지 가운데에 이미지 개체로 올라가요.') +
           ' 보드 JSON으로 저장하면 그림 데이터가 파일 안에 함께 들어가 파일이 커질 수 있어요.</p>' +
+          (pending.actionId === 'textimage' && r.generatedImage.meaningKo
+            ? '<p class="ai-note">고른 뜻: <b>' + esc(r.generatedImage.meaningKo) + '</b>' +
+              (r.generatedImage.meaningEn ? ' (' + esc(r.generatedImage.meaningEn) + ')' : '') + '</p>'
+            : '') +
+          (pending.actionId === 'textimage' && r.generatedImage.prompt
+            ? '<p class="ai-note" style="word-break:break-word">보낸 영어 프롬프트: “' +
+              esc(r.generatedImage.prompt) + '”' +
+              (r.generatedImage.demo
+                ? ' (데모라 실제로 보내지는 않았어요. 키를 넣으면 이 문구로 만들어요.)'
+                : ' 주제와 다른 그림이면 「다시 만들기」로 다른 그림을 받을 수 있어요.') + '</p>'
+            : '') +
           (r.generatedImage.attribution
             ? '<p class="ai-note">출처: ' + esc(r.generatedImage.attribution) +
               (r.generatedImage.sourceUrl
@@ -27123,6 +27403,17 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     var applySameBtn = document.getElementById('ai-apply-same-btn');
     if (applySameBtn) applySameBtn.addEventListener('click', function () { doApply('same'); });
     document.getElementById('ai-regen-btn').addEventListener('click', function () {
+      if (pending.actionId === 'textimage') {
+        /* final93: 주제·스타일은 그대로, 시드만 바꿔 다른 그림을 받는다 */
+        var gen0 = pending.result.generatedImage || {};
+        var newSeed = Math.floor(Math.random() * 1e9);
+        if (newSeed === gen0.seed) newSeed += 1;
+        textImageChoice = { subject: gen0.subject || pending.userText,
+          style: gen0.style || 'illustration', seed: newSeed,
+          meaning: gen0.meaningEn ? { ko: gen0.meaningKo || '', en: gen0.meaningEn } : null };
+        runAction('textimage', textImageChoice.subject, true);
+        return;
+      }
       if (pending.actionId === 'imagesearch') {
         renderImageSearchForm(pending.userText,
           pending.result.generatedImage ? pending.result.generatedImage.style : 'all');
@@ -27178,7 +27469,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
   /* final89: 구현 실패 리포트. 자동 발송하지 않고, 선생님이 확인한 뒤
      메일 앱으로 보내거나 내용을 복사해 뮤즈에게 붙여넣을 수 있게 한다.
      API 키·학생 이름·칠판 내용은 넣지 않는다. */
-  var APP_BUILD_LABEL = 'DamPle+ Class Studio final92';
+  var APP_BUILD_LABEL = 'DamPle+ Class Studio final93';
   function reportSafeText(text, max) {
     return cleanText(text, max || 300)
       .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[이메일 제외]')
@@ -27324,7 +27615,8 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       var topicEl0 = document.getElementById('ai-topic-input');
       var rawReq = cleanText(userText || (topicEl0 ? topicEl0.value : ''), 300);
       var parsedReq = parseImageRequest(rawReq);
-      if (parsedReq && parsedReq.subject && parsedReq.style) {
+      if (parsedReq && parsedReq.subject && parsedReq.style &&
+          !homonymCandidates(parsedReq.subject)) {
         textImageChoice = { subject: parsedReq.subject, style: parsedReq.style };
       } else {
         var selT = selectedEl();
@@ -27401,7 +27693,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       lastRequestInfo = { actionId: actionId, model: IMAGE_MODELS[0], imageIncluded: false,
         context: ctx, promptHasAnon: false };
       promise = callGeminiImage(imgChoice.subject, imgChoice.style,
-        abortCtrl ? abortCtrl.signal : undefined)
+        abortCtrl ? abortCtrl.signal : undefined, imgChoice.seed, imgChoice.meaning)
         .then(function (raw) { return normalizeResult(raw, actionId, ctx); });
     } else {
       promise = callGemini(actionId, ctx, requestText, abortCtrl ? abortCtrl.signal : undefined, manualNames)
