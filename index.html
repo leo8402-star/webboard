@@ -21423,7 +21423,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     { id:'scene', ic:'👀', name:'AI 장면 이해', desc:'실물화상기·웹캠·선택한 이미지에서 보이는 것·읽은 글자·질문 제안', kw:'실물화상기 웹캠 카메라 장면 사진 이미지 이해 작품 학습지' },
     { id:'evaluate', ic:'📝', name:'학생 학습 자료 평가', desc:'잘한 점·보완할 점·다음 피드백 문장', kw:'평가 피드백 학생 작품 학습지 수준 근거' },
     { id:'expandq', ic:'🌿', name:'질문 확장하기', desc:'한 질문을 사실·개념·논쟁 갈래로 넓히기', kw:'질문 확장 넓히기 갈래 탐구 단계' },
-    { id:'keywords', ic:'🏷️', name:'키워드 분류', desc:'적어 놓은 글을 키워드로 묶고 위계·반대 관계 잇기', kw:'키워드 분류 묶기 범주 위계 상위 하위 반대 관계 개념 정리' },
+    { id:'keywords', ic:'🏷️', name:'키워드 분류', desc:'적어 놓은 글을 상위 범주 아래 포함관계로만 분류하기', kw:'키워드 분류 묶기 범주 포함 상위 개념 정리' },
     { id:'miniapp', ic:'🎮', name:'즉석 미니앱 생성', desc:'퀴즈·분류 게임을 칠판 개체로 실행', kw:'미니앱 게임 퀴즈 분류 즉석' },
     { id:'debate', ic:'⚖️', name:'AI 토론 상대', desc:'반대 입장에서 질문하며 토론 이어가기', kw:'토론 찬반 반대 의견 상대' },
     { id:'rehearsal', ic:'🎬', name:'수업 리허설', desc:'학생 예상 반응과 막힐 지점 미리 보기', kw:'리허설 예상 반응 준비 시뮬레이션' },
@@ -21919,6 +21919,51 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     } else if (actionId === 'keywords') {
       out.relations = [];
     }
+    /* final86: 키워드 분류는 포함관계만. AI가 관계선을 함께 보내도 버린다.
+       복잡한 상호관계는 숨은 연결 발견 같은 별도 명령에서만 만든다. */
+    if (actionId === 'keywords') {
+      out.relations = [];
+      out.objectLinks = [];
+      out.links = [];
+      /* 제목 속 중복 조각 제거 (예: '동물 · 동물' → '동물') */
+      var titleParts = [], seenPart = {};
+      out.title.split(/\s*[·|]\s*/).forEach(function (part) {
+        var key = part.replace(/\s+/g, '');
+        if (part && !seenPart[key]) { seenPart[key] = 1; titleParts.push(part); }
+      });
+      out.title = titleParts.join(' · ');
+      /* 범주 이름과 같은 항목, 다른 범주에 이미 들어간 항목은 한 번만 */
+      var seenItem = {};
+      out.keywords.forEach(function (k) {
+        k.items = k.items.filter(function (item) {
+          var key = item.replace(/\s+/g, '');
+          if (!key || key === k.name.replace(/\s+/g, '') || seenItem[key]) return false;
+          seenItem[key] = 1; return true;
+        });
+      });
+      out.sections = out.keywords.map(function (k) { return { heading: k.name, items: k.items }; });
+      /* 같은 이름의 묶음이 두 번 오면 하나로 합친다 */
+      var groupByName = {}, mergedGroups = [], seenObj = {};
+      out.objectGroups.forEach(function (g) {
+        var target = groupByName[g.name];
+        if (!target) { target = { name: g.name, objectIds: [], objectTexts: [] };
+          groupByName[g.name] = target; mergedGroups.push(target); }
+        (g.objectIds || []).forEach(function (id, i) {
+          var text = (g.objectTexts || [])[i] || '';
+          var key = id || text;
+          if (key && !seenObj[key]) { seenObj[key] = 1;
+            target.objectIds.push(id); target.objectTexts.push(text); }
+        });
+        (g.objectTexts || []).forEach(function (text, i) {
+          if ((g.objectIds || [])[i]) return;
+          if (text && !seenObj[text]) { seenObj[text] = 1;
+            target.objectIds.push(''); target.objectTexts.push(text); }
+        });
+      });
+      out.objectGroups = mergedGroups.filter(function (g) {
+        return g.objectIds.length || g.objectTexts.length;
+      });
+    }
     if (!out.summary && out.sections.length) out.summary = out.sections[0].items[0] || '';
     if (!out.sections.length && out.summary) {
       out.sections = [{ heading:'핵심', items:[out.summary] }];
@@ -21956,7 +22001,13 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
 
   /* final78 데모: 기존 글상자 자체를 잇고 묶는 예시 + 주제 맞춤 미니앱 */
   var DEMO_CATEGORIES = [
-    ['동물', ['참새','오징어','호랑이','강아지','고양이','토끼','물고기','새','개','소','말','돼지','닭','개구리','나비','벌','사자','코끼리','원숭이','곰','여우','늑대','상어','고래','문어','게','새우']],
+    ['포유류', ['호랑이','강아지','고양이','토끼','개','소','말','돼지','사자','코끼리','원숭이','곰','여우','늑대','고래','사슴','쥐']],
+    ['조류', ['참새','오리','닭','독수리','새']],
+    ['파충류', ['뱀','도마뱀','거북']],
+    ['양서류', ['개구리']],
+    ['어류', ['물고기','상어']],
+    ['곤충', ['나비','벌','개미']],
+    ['무척추동물', ['오징어','문어','게','새우']],
     ['식물', ['나무','꽃','풀','잎','씨앗','소나무','장미','해바라기','사과나무']],
     ['날씨·물', ['비','눈','구름','바람','증발','응결','수증기','물','강','바다','호수']],
     ['탈것', ['자동차','버스','기차','비행기','배','자전거']],
@@ -22218,15 +22269,8 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
           name + '와 이어지는 내용을 여기에 모아 보세요.',
           '근거가 되는 글을 골라 붙여 보세요.' ] };
       });
+      /* final86: 분류는 포함관계만 — 관계선은 만들지 않는다 */
       base.relations = [];
-      if (kwNames.length > 1) {
-        base.relations.push({ from: kwNames[0], to: kwNames[1], type: 'hierarchy', label: '상위 → 하위' });
-      }
-      if (kwNames.length > 3) {
-        base.relations.push({ from: kwNames[2], to: kwNames[3], type: 'opposite', label: '반대' });
-      } else if (kwNames.length > 2) {
-        base.relations.push({ from: kwNames[1], to: kwNames[2], type: 'opposite', label: '반대' });
-      }
       base.sections = base.keywords.map(function (k) { return { heading: k.name, items: k.items }; });
       /* final78: 현 페이지에서는 기존 글상자를 키워드별로 묶어 배치한다 */
       base.objectGroups = demoObjectGroups(ctx, kwNames);
@@ -22239,9 +22283,11 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
           });
           base.sections = base.keywords.map(function (k) { return { heading: k.name, items: k.items }; });
           base.relations = [];
+          base.summary = '글에서 범주 ' + base.keywords.length + '개로 포함관계만 분류했어요. ' +
+            '데모 모드 예시예요. API 키를 넣으면 실제 글 내용으로 분류해요.';
         }
       }
-      base.objectLinks = demoObjectLinks(ctx);
+      base.objectLinks = [];
     }
     if (actionId === 'yesterday') {
       var prevTexts = [];
@@ -22412,7 +22458,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       '"command":{"kind":"timer|octopus|picker|action","minutes":3,"text":"명령","actionId":"기능 id"}}',
       '기능에 필요 없는 필드는 비워 두세요. 미니앱은 문제 4~6개, 보기 3개씩 만드세요.',
       '판서 전체 인식: 맥락 JSON의 objects/textObjects/chartObjects/qrZones/pages/strokes를 현재 페이지 전체로 읽으세요. selected는 강조 맥락일 뿐, 선택 개체만 보지 마세요.',
-      '기존 개체 활용: 숨은 연결·키워드 분류·분석처럼 칠판 글을 구조화할 때는 새 글상자를 만들지 말고 objectLinks/objectGroups에 맥락의 기존 개체 id와 글자를 정확히 적으세요. 없는 id를 지어내지 마세요. 예: 참새·오징어·호랑이 글상자가 있으면 그 개체들을 type "same", label "같은 동물"로 이으세요.',
+      '기존 개체 활용: 칠판 글을 구조화할 때는 새 글상자를 만들지 말고 맥락의 기존 개체 id와 글자를 정확히 적으세요. 없는 id를 지어내지 마세요. 개체끼리 관계선(objectLinks)은 숨은 연결 발견에서만 쓰고, 키워드 분류에서는 objectGroups만 쓰세요.',
       '미니앱·게임·퀴즈 요청이면 설명 카드가 아니라 miniapp.questions에 실제로 풀 수 있는 문제를 넣으세요. 정답 answer는 보기 인덱스(0부터)이고 explain에 풀이를 쓰세요.',
       actionId === 'scene'
         ? '장면 이해: 첨부 이미지를 실제로 보고 sections를 "보이는 것", "읽은 글자", "수업 질문 제안" 세 소제목으로 채우세요. 읽은 글자는 보이는 대로 옮기고, 안 보이면 없다고 쓰세요. summary에는 무엇이 보이는지 한두 문장으로 쓰세요.'
@@ -22433,7 +22479,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
           ((cleanManualNames(manualNames).length ? cleanManualNames(manualNames) : parseManualKeywords(userText)).length
             ? '선생님이 정한 키워드(' + (cleanManualNames(manualNames).length ? cleanManualNames(manualNames) : parseManualKeywords(userText)).join(', ') + ')를 그대로 써서 분류하세요. 키워드를 새로 만들지 마세요. '
             : '키워드는 글에서 자동으로 생성하세요. ') +
-          'relations에는 키워드 사이 관계를 넣으세요. 위계·상하 관계는 type "hierarchy"로 상위 키워드를 from, 하위 키워드를 to에 넣고, 반대 관계는 type "opposite", 같은 부류는 "same", 원인과 결과는 "cause"로 넣으세요. label에는 짧게 쓰세요. relations의 from/to는 keywords의 name과 정확히 같아야 합니다. sections도 키워드별로 같은 내용으로 채우세요. 또 objectGroups에 각 키워드에 속하는 기존 글상자 개체의 id와 글자를 적으세요. 현 페이지에서는 그 글상자 자체를 키워드별로 묶어 배치합니다.'
+          '분류는 포함관계만으로 하세요. 상위 범주(키워드) 아래에 속하는 내용을 items와 objectGroups로만 넣고, relations·objectLinks·links는 반드시 비워 두세요. 개체끼리 "같은 부류"·"포유류"·"조류" 같은 라벨 선으로 묶지 마세요. 범주 이름은 한 번만 쓰고, 제목과 범주에 같은 상위 개념 단어(예: 동물)를 중복해서 넣지 마세요. sections도 키워드별로 같은 내용으로 채우세요. objectGroups에 각 키워드에 속하는 기존 글상자 개체의 id와 글자를 적으세요. 현 페이지에서는 그 글상자 자체를 범주 열 아래 배치합니다.'
         : '',
       '칠판 맥락 JSON: ' + (function () {
         var copy = JSON.parse(JSON.stringify(ctx));
@@ -23114,6 +23160,10 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
         existing.fromId = fromId; existing.toId = toId;
         existing.rel = rel; existing.label = label || REL_LABELS[rel];
         existing.color = color || REL_COLORS[rel] || existing.color;
+      } else if (rel === null) {
+        /* final86: 라벨 없는 포함선으로 갱신하면 옛 관계 라벨을 지운다 */
+        delete existing.rel; delete existing.label;
+        if (color) existing.color = color;
       }
       if (typeof updateConnectors === 'function') updateConnectors();
       return existing;
@@ -23280,8 +23330,22 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
         });
         if (els.length) resolved.push({ name: g.name, els: els });
       });
+      /* final86: 같은 범주가 두 번 오면 열 하나로 합친다 */
+      var resolvedByName = {}, resolvedMerged = [];
+      resolved.forEach(function (g) {
+        if (resolvedByName[g.name]) {
+          g.els.forEach(function (el) {
+            if (resolvedByName[g.name].els.indexOf(el) < 0) resolvedByName[g.name].els.push(el);
+          });
+        } else { resolvedByName[g.name] = g; resolvedMerged.push(g); }
+      });
+      resolved = resolvedMerged;
       var rest = texts.filter(function (el) { return !usedIds[el.dataset.overlayId]; });
-      if (rest.length && resolved.length) resolved.push({ name: '기타', els: rest });
+      if (rest.length && resolved.length && !resolvedByName['기타']) {
+        resolved.push({ name: '기타', els: rest });
+      } else if (rest.length && resolvedByName['기타']) {
+        rest.forEach(function (el) { resolvedByName['기타'].els.push(el); });
+      }
       if (!resolved.length) {
         var kwBadge = makeStructBadge(actionId, {
           badge: '키워드 분류: 묶을 글상자가 없어요. 칠판에 글을 적어 두면 그 개체들을 키워드별로 모아 배치해요.',
@@ -23290,6 +23354,27 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
         if (kwBadge) selectOverlayElement(kwBadge);
         return kwBadge;
       }
+      /* final86: 다시 분류하면 옛 분류 라벨과 옛 관계 라벨 선을 먼저 정리한다.
+         수동으로 이은 라벨 없는 선은 건드리지 않는다. */
+      var involvedIds = {};
+      resolved.forEach(function (g) {
+        g.els.forEach(function (el) { involvedIds[el.dataset.overlayId] = 1; });
+      });
+      var oldLabelIds = {};
+      overlayEls().forEach(function (el) {
+        if (el.dataset.aiKeywordLabel) {
+          involvedIds[el.dataset.overlayId] = 1;
+          oldLabelIds[el.dataset.overlayId] = 1;
+        }
+      });
+      state.connectors = (state.connectors || []).filter(function (c) {
+        if (oldLabelIds[c.fromId] || oldLabelIds[c.toId]) return false;
+        var touches = involvedIds[c.fromId] || involvedIds[c.toId];
+        return !(touches && (c.rel || c.label));
+      });
+      overlayEls().forEach(function (el) {
+        if (el.dataset.aiKeywordLabel) el.remove();
+      });
       /* 키워드별 열 배치 + 라벨 1개씩. 내용 카드는 만들지 않는다. */
       var cols = Math.min(resolved.length, stageW() >= 1500 ? 4 : 3);
       var colW = Math.floor((stageW() - 96 - (cols - 1) * 48) / cols);
@@ -23314,15 +23399,11 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
           el.style.left = snap12(x) + 'px';
           el.style.top = snap12(cy) + 'px';
           cy += (el.offsetHeight || 64) + 34;
-          if (label) addBuiltInConnector(label, el, colors[gi % colors.length], 'same', '', true);
+          /* final86: 범주→개체 포함선만, 관계 라벨 없음 */
+          if (label) addBuiltInConnector(label, el, colors[gi % colors.length], null, '', true);
         });
       });
-      (result.relations || []).forEach(function (rel) {
-        var a = labelEls[rel.from], b = labelEls[rel.to];
-        if (a && b) addBuiltInConnector(a, b, REL_COLORS[rel.type] || '#a78bfa',
-          REL_LABELS[rel.type] ? rel.type : 'related', rel.label || REL_LABELS[rel.type], true);
-      });
-      addObjectLinks(result.objectLinks || []);
+      /* final86: 분류에서는 범주끼리·개체끼리 관계선을 만들지 않는다 */
       if (typeof updateConnectors === 'function') updateConnectors();
       var firstLabel = labelEls[resolved[0].name];
       if (firstLabel) selectOverlayElement(firstLabel);
@@ -23545,7 +23626,9 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       kws.forEach(function (k, i) {
         var x = kwX0 + (i % kwCols) * (kwW + kwGap);
         var y = 196 + Math.floor(i / kwCols) * (kwH + kwGap);
-        var body = k.items.slice(0, 5).map(function (item) { return '• ' + item; }).join('\n');
+        var body = k.items.filter(function (item) {
+          return item.replace(/\s+/g, '') !== k.name.replace(/\s+/g, '');
+        }).slice(0, 5).map(function (item) { return '• ' + item; }).join('\n');
         /* final76: 내용이 길면 글씨를 줄여 카드 안에서 읽히게 하고, 그래도 넘치면 스크롤 */
         var kwFont = 15 + fontBoost;
         [25, 23, 21, 19, 17, 15].map(function (v) { return v + fontBoost; }).some(function (fs) {
@@ -23574,13 +23657,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       kws.forEach(function (k) {
         if (created && kwEls[k.name]) addBuiltInConnector(created, kwEls[k.name], '#a78bfa');
       });
-      (result.relations || []).forEach(function (rel) {
-        var aEl = kwEls[rel.from], bEl = kwEls[rel.to];
-        if (aEl && bEl) {
-          addBuiltInConnector(aEl, bEl,
-            rel.type === 'opposite' ? '#f43f5e' : '#0ea5e9', rel.type, rel.label);
-        }
-      });
+      /* final86: 분류 카드끼리 관계선은 만들지 않는다 (포함관계 배치만) */
       if (created) selectOverlayElement(created);
       if (typeof updateConnectors === 'function') updateConnectors();
     } else if (actionId === 'safety') {
@@ -23981,12 +24058,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
           'placeholder="키워드 추가 · 쉼표로 여러 개 (최대 8개)" aria-label="키워드 추가" value="' +
           esc(pending.kwDraft || '') + '">' +
           '<button type="button" class="ai-btn" id="ai-kw-reclassify">다시 분류</button></div>' +
-          ((r.relations || []).length
-            ? '<ul>' + r.relations.map(function (rel) {
-                return '<li>' + esc(rel.from) + (rel.type === 'opposite' ? ' ↔ ' : ' → ') +
-                  esc(rel.to) + ' · ' + esc(rel.label || (rel.type === 'opposite' ? '반대' : '상위 → 하위')) + '</li>';
-              }).join('') + '</ul>'
-            : '<p class="ai-note">키워드 사이 관계선은 찾지 못했어요.</p>') +
+          '<p class="ai-note">범주 아래 포함관계로만 분류해요. 개체끼리 관계선은 만들지 않아요.</p>' +
           '</div>'
         : '') +
       (r.miniapp && r.miniapp.questions && r.miniapp.questions.length
@@ -24009,14 +24081,14 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
               return '<li>' + (qi + 1) + '. ' + esc(quiz.q) + '<br>긁으면 나올 답: ' + esc(quiz.a) + '</li>';
             }).join('') + '</ul></div>'
         : '') +
-      ((r.objectLinks || []).length
+      (pending.actionId !== 'keywords' && (r.objectLinks || []).length
         ? '<div class="ai-sec"><h4>🕸️ 기존 개체 연결 ' + r.objectLinks.length + '개</h4><ul>' +
           r.objectLinks.map(function (l) {
             return '<li>' + esc(l.fromText || l.fromId) + ' ↔ ' + esc(l.toText || l.toId) +
               ' · ' + esc(l.label || REL_LABELS[l.type] || '관련') + '</li>';
           }).join('') + '</ul></div>'
         : '') +
-      ((r.objectGroups || []).length
+      (pending.actionId !== 'keywords' && (r.objectGroups || []).length
         ? '<div class="ai-sec"><h4>🏷️ 기존 글상자 묶음</h4><ul>' +
           r.objectGroups.map(function (g) {
             return '<li>' + esc(g.name) + ': ' + esc((g.objectTexts || []).join(', ')) + '</li>';
