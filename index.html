@@ -2305,6 +2305,13 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
 .ai-dg-types button { border:2px solid rgba(253,186,116,.6); background:rgba(124,45,18,.4);
   color:#ffedd5; border-radius:999px; padding:7px 16px; cursor:pointer; font-size:16px; font-weight:900; }
 .ai-dg-types button.on { background:linear-gradient(135deg,#f59e0b,#f43f5e); color:#fff; }
+/* final90: 텍스트로 이미지 만들기 */
+.ai-img-preview { width:100%; border-radius:14px; display:block; border:1px solid rgba(255,255,255,.25); }
+.ai-style-row { display:flex; gap:10px; margin:12px 0; }
+.ai-style-row button { flex:1; border:2px solid rgba(196,181,253,.55); background:rgba(76,29,149,.35);
+  color:#ede9fe; border-radius:14px; padding:16px 10px; cursor:pointer; font-size:20px; font-weight:900; }
+.ai-style-row button.on { background:linear-gradient(135deg,#8b5cf6,#ec4899); color:#fff; border-color:#fbcfe8; }
+.ai-style-row button small { display:block; font-size:14px; font-weight:700; opacity:.85; margin-top:4px; }
 .ai-dg-unit { display:flex; align-items:center; gap:8px; font-size:15px; font-weight:800; margin:6px 0; }
 .ai-dg-unit input { width:110px; }
 .ai-slider-row { font-size: calc(28px * var(--ai-fs)); margin-top: 10px; }
@@ -17277,7 +17284,14 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
           const allOverlays = serializeOverlays();
           const boardOverlays = allOverlays.filter(o => o.kind !== 'text' && !o.annPageId);
           const embeddedAssets = {};
-          boardOverlays.forEach(item => {
+          /* final90: 페이지 소속 이미지(글자→이미지 교체 등)의 그림 데이터도 함께 넣는다 */
+          const pageObjectItems = [];
+          try {
+            (state.mainWorkspace.annPages || []).forEach(pg => {
+              (pg.objects || []).forEach(o => pageObjectItems.push(o));
+            });
+          } catch (_) {}
+          [...boardOverlays, ...allOverlays.filter(o => o.annPageId), ...pageObjectItems].forEach(item => {
             if (item.kind === 'image' && item.mediaType !== 'video' && item.assetKey) {
               const entry = state.assetStore.get(item.assetKey);
               const dataUrl = assetToDataUrl(entry);
@@ -22571,6 +22585,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     { id:'summary', ic:'📦', name:'수업 후 자동 정리', desc:'오늘 배운 것·남은 질문·다음 시간 예고', kw:'정리 마무리 요약 배운것 다음시간' },
     { id:'voice', ic:'🎙️', name:'음성 칠판 조작', desc:'말로 타이머·문어·AI 기능 실행', kw:'음성 명령 말로 조작 타이머 문어' },
     { id:'scene', ic:'👀', name:'AI 장면 이해', desc:'실물화상기·웹캠·선택한 이미지에서 보이는 것·읽은 글자·질문 제안', kw:'실물화상기 웹캠 카메라 장면 사진 이미지 이해 작품 학습지' },
+    { id:'textimage', ic:'🖼️', name:'텍스트로 이미지 만들기', desc:'글자가 실사·그림 이미지 개체로 바뀌어요', kw:'이미지 사진 그림 실사 일러스트 그려줘 만들어줘 토끼' },
     { id:'evaluate', ic:'📝', name:'학생 학습 자료 평가', desc:'잘한 점·보완할 점·다음 피드백 문장', kw:'평가 피드백 학생 작품 학습지 수준 근거' },
     { id:'expandq', ic:'🌿', name:'질문 확장하기', desc:'한 질문을 사실·개념·논쟁 갈래로 넓히기', kw:'질문 확장 넓히기 갈래 탐구 단계' },
     { id:'keywords', ic:'🏷️', name:'키워드 분류', desc:'적어 놓은 글을 상위 범주 아래 포함관계로만 분류하기', kw:'키워드 분류 묶기 범주 포함 상위 개념 정리' },
@@ -22635,6 +22650,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     empty: { label:'빈 칠판', hint:'수업을 여는 추천이에요', rec:['design','rehearsal','yesterday','debate'] },
     qr: { label:'QR 카드가 쌓였어요', hint:'학생 생각을 읽는 추천이에요', rec:['analysis','keywords','evaluate','thermo'] },
     object: { label:'개체를 선택했어요', hint:'선택한 개체를 키우는 추천이에요', rec:['transform','expandq','question','foil'] },
+    text: { label:'글상자를 선택했어요', hint:'글자를 이미지로 바꿀 수 있어요', rec:['textimage','transform','expandq','question'] },
     image: { label:'이미지를 선택했어요', hint:'선택한 이미지를 읽는 추천이에요', rec:['scene','evaluate','expandq','transform'] },
     cam: { label:'웹캠·실물화상기 화면', hint:'보이는 장면을 읽는 추천이에요', rec:['scene','evaluate','design','levels'] },
     end: { label:'칠판에 수업이 쌓였어요', hint:'정리와 다음 걸음 추천이에요', rec:['keywords','summary','cleanup','nextpage'] }
@@ -22761,6 +22777,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
   function detectContext() {
     var sel0 = selectedEl();
     if (sel0 && sel0.dataset.kind === 'image') return 'image';
+    if (sel0 && sel0.dataset.kind === 'text') return 'text';
     if (state.bgMode === 'webcam' || state.bgMode === 'screen') return 'cam';
     var sel = sel0;
     if (sel && sel.dataset.kind === 'qrboard') return 'qr';
@@ -23003,8 +23020,23 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       /* final87: 자유 생성 결과 형태 */
       freeKind: cleanText(r.freeKind, 30),
       orderItems: [],
-      badge: cleanText(r.badge, 180)
+      badge: cleanText(r.badge, 180),
+      /* final90: 텍스트로 만든 이미지 */
+      generatedImage: null
     };
+    if (r.generatedImage && typeof r.generatedImage.src === 'string' &&
+        /^data:image\/(png|jpeg|webp|svg\+xml);/.test(r.generatedImage.src) &&
+        r.generatedImage.src.length < 12000000) {
+      out.generatedImage = {
+        src: r.generatedImage.src,
+        subject: cleanText(r.generatedImage.subject, 120),
+        style: r.generatedImage.style === 'photo' ? 'photo' : 'illustration',
+        width: Math.max(1, Math.min(4096, Math.round(Number(r.generatedImage.width) || 1024))),
+        height: Math.max(1, Math.min(4096, Math.round(Number(r.generatedImage.height) || 768))),
+        demo: !!r.generatedImage.demo,
+        model: cleanText(r.generatedImage.model, 80)
+      };
+    }
     /* final85: 가림막 퀴즈는 판서 내용으로 여러 개(4~6개) */
     if (Array.isArray(r.foilQuizzes)) {
       out.foilQuizzes = r.foilQuizzes.slice(0, 6).map(function (q) {
@@ -23596,6 +23628,157 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     }
     return null;
   }
+
+  /* ---------- final90: 텍스트로 이미지 만들기 ----------
+     글상자를 선택해 실행하면 그 글자가 같은 페이지, 그 자리에서
+     이미지 개체로 바뀐다. 선택 없이 입력하면 새 이미지 개체를 만든다.
+     실사/그림 스타일을 고른다. 키는 기존 localStorage 키를 쓰고,
+     없으면 자리표시 그림으로 흐름만 체험하는 데모 모드다. */
+  var IMAGE_MODELS = ['gemini-2.5-flash-image', 'gemini-3.1-flash-image-preview',
+    'gemini-3-pro-image-preview'];
+  var textImageChoice = null; /* {subject, style, sourceId} 폼에서 확정된 선택 */
+  function parseImageRequest(text) {
+    var t = cleanText(text, 300);
+    if (!t) return null;
+    var style = /실사|사진처럼|포토|photo/i.test(t) ? 'photo'
+      : /그림|일러스트|만화|그려/.test(t) ? 'illustration' : '';
+    var wants = /이미지|사진|그림|일러스트/.test(t) &&
+      /만들|그려|생성|바꿔|보여|줘|주세요/.test(t);
+    if (!wants && !/실사/.test(t)) return null;
+    var subject = t
+      .replace(/실사|사진처럼|포토|일러스트|이미지|사진|그림|만화/g, ' ')
+      .replace(/\s(으로|로|을|를|은|는)(?=\s|$)/g, ' ')
+      .replace(/만들어\s*줘|만들어\s*주세요|그려\s*줘|그려\s*주세요|생성해\s*줘|바꿔\s*줘|보여\s*줘|만들기|그리기|생성|만들어|그려|바꿔|보여|줘|주세요/g, ' ')
+      .replace(/\s+/g, ' ').trim();
+    return { subject: subject, style: style };
+  }
+  function imageSubjectOf(userText, ctx) {
+    var parsed = parseImageRequest(userText || '');
+    if (parsed && parsed.subject) return parsed.subject;
+    var plain = cleanText(userText, 120);
+    if (plain && !/만들|그려|이미지|실사|그림/.test(plain)) return plain;
+    if (ctx && ctx.selected && ctx.selected.kind === 'text' && ctx.selected.text) {
+      return cleanText(ctx.selected.text, 120);
+    }
+    return plain || topicOf(ctx);
+  }
+  function demoImageDataUrl(subject, style) {
+    var label = style === 'photo' ? '실사 (데모 자리표시)' : '그림 (데모 자리표시)';
+    var subj = cleanText(subject, 24) || '이미지';
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="768">' +
+      '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">' +
+      (style === 'photo'
+        ? '<stop offset="0" stop-color="#bae6fd"/><stop offset="1" stop-color="#166534"/>'
+        : '<stop offset="0" stop-color="#fde68a"/><stop offset="1" stop-color="#f9a8d4"/>') +
+      '</linearGradient></defs>' +
+      '<rect width="1024" height="768" fill="url(#g)"/>' +
+      '<circle cx="820" cy="150" r="80" fill="rgba(255,255,255,.75)"/>' +
+      '<ellipse cx="512" cy="560" rx="330" ry="120" fill="rgba(255,255,255,.35)"/>' +
+      '<text x="512" y="400" font-size="120" font-weight="900" text-anchor="middle" ' +
+      'font-family="Malgun Gothic,Apple SD Gothic Neo,sans-serif" fill="#1f2937">' +
+      esc(subj) + '</text>' +
+      '<text x="512" y="480" font-size="44" font-weight="800" text-anchor="middle" ' +
+      'font-family="Malgun Gothic,Apple SD Gothic Neo,sans-serif" fill="#374151">' +
+      esc(label) + '</text>' +
+      '<text x="512" y="545" font-size="34" font-weight="700" text-anchor="middle" ' +
+      'font-family="Malgun Gothic,Apple SD Gothic Neo,sans-serif" fill="#4b5563">' +
+      'API 키를 넣으면 실제 이미지가 만들어져요</text></svg>';
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
+  function imageResult(subject, style, src, width, height, demo, model) {
+    return {
+      title: subject + (style === 'photo' ? ' · 실사 이미지' : ' · 그림 이미지'),
+      summary: demo
+        ? '데모 모드 자리표시 그림이에요. API 키를 넣으면 실제 ' +
+          (style === 'photo' ? '실사' : '그림') + ' 이미지가 만들어져요.'
+        : (style === 'photo' ? '실사' : '그림') + ' 이미지로 만들었어요.',
+      sections: [],
+      generatedImage: { src: src, subject: subject, style: style,
+        width: width, height: height, demo: !!demo, model: model || '' }
+    };
+  }
+  function callGeminiImage(subject, style, signal) {
+    var prompt = 'Create one image for a Korean elementary school classroom board. ' +
+      'Subject: "' + subject + '". ' +
+      (style === 'photo'
+        ? 'Style: photorealistic photograph, natural light, clear and bright, the subject large and centered.'
+        : 'Style: warm, friendly children\'s book illustration, clear shapes, bright colors, the subject large and centered.') +
+      ' Safe and appropriate for elementary school students. ' +
+      'No text, no letters, no watermark, no logo in the image.';
+    var body = {
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      generationConfig: {
+        responseModalities: ['TEXT', 'IMAGE'],
+        imageConfig: { aspectRatio: '4:3' }
+      }
+    };
+    var attempt = 0;
+    function tryNext() {
+      var model = IMAGE_MODELS[attempt];
+      return fetch('https://generativelanguage.googleapis.com/v1beta/models/' +
+        encodeURIComponent(model) + ':generateContent', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': getKey() },
+        body: JSON.stringify(body),
+        signal: signal
+      }).then(function (res) {
+        return res.text().then(function (text) {
+          var data = null;
+          try { data = JSON.parse(text); } catch (_) {}
+          if (!res.ok) {
+            var msg = data && data.error && data.error.message
+              ? data.error.message : ('HTTP ' + res.status);
+            if (isRetryableModelError(res.status, msg) && attempt < IMAGE_MODELS.length - 1) {
+              attempt++;
+              return tryNext();
+            }
+            lastCallStatus = 'fail';
+            var err = koreanGeminiError(res.status, msg, attempt > 0);
+            if (res.status === 400 && /image|modality|aspect/i.test(msg)) {
+              err.message = '이미지 생성 요청이 거절됐어요. 주제를 바꿔 다시 시도해 주세요. ' +
+                '이미지 모델은 계정·요금제에 따라 쓸 수 없을 수도 있어요.';
+            }
+            throw err;
+          }
+          var parts = [];
+          try { parts = data.candidates[0].content.parts || []; } catch (_) {}
+          var imgPart = null, textPart = '';
+          parts.forEach(function (pt) {
+            var inline = pt.inlineData || pt.inline_data;
+            if (inline && inline.data) imgPart = inline;
+            if (pt.text) textPart += pt.text;
+          });
+          if (!imgPart) {
+            lastCallStatus = 'fail';
+            throw new Error('이미지가 만들어지지 않았어요.' +
+              (textPart ? ' 모델 답변: ' + cleanText(textPart, 200) : '') +
+              ' 주제를 바꿔 다시 시도해 주세요.');
+          }
+          lastCallStatus = 'ok';
+          lastUsedModel = model;
+          var mime = imgPart.mimeType || imgPart.mime_type || 'image/png';
+          return { src: 'data:' + mime + ';base64,' + imgPart.data, model: model };
+        });
+      }, function (err) {
+        if (err && err.name === 'AbortError') throw err;
+        lastCallStatus = 'fail';
+        throw koreanGeminiError(0, err && err.message ? err.message : '네트워크 오류', attempt > 0);
+      });
+    }
+    return tryNext().then(function (got) {
+      return new Promise(function (resolve) {
+        var img = new Image();
+        img.onload = function () {
+          resolve(imageResult(subject, style, got.src,
+            img.naturalWidth || 1024, img.naturalHeight || 768, false, got.model));
+        };
+        img.onerror = function () {
+          resolve(imageResult(subject, style, got.src, 1024, 768, false, got.model));
+        };
+        img.src = got.src;
+      });
+    });
+  }
   function demoResult(actionId, ctx, userText, manualNames) {
     var topic = topicOf(ctx);
     var cards = [];
@@ -23830,6 +24013,17 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
         cleanText(base.summary || base.question || topic, 110);
       if (!base.objectLinks) base.objectLinks = demoObjectLinks(ctx).slice(0, 4);
     }
+    if (actionId === 'textimage') {
+      var imgSubject = imageSubjectOf(userText, ctx);
+      var imgStyle = (textImageChoice && textImageChoice.style) ||
+        (parseImageRequest(userText || '') || {}).style || 'illustration';
+      var made = imageResult(imgSubject, imgStyle,
+        demoImageDataUrl(imgSubject, imgStyle), 1024, 768, true, '');
+      base.title = made.title;
+      base.summary = made.summary;
+      base.sections = [];
+      base.generatedImage = made.generatedImage;
+    }
     if (actionId === 'voice') {
       base.command = parseCommand(userText || topic);
       base.summary = '명령을 이렇게 이해했어요: ' + commandLabel(base.command);
@@ -23845,6 +24039,12 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     if (isFormulaRequest(t)) return { kind:'action', actionId:'formula', text:t };
     if (isDataGraphRequest(t) && !/문제|퀴즈|게임/.test(t)) {
       return { kind:'action', actionId:'datagraph', text:t };
+    }
+    /* final90: "토끼 실사 이미지 만들어줘" / "토끼 그림 그려줘"는 이미지 생성으로.
+       도형 단어(정오각형 등)는 아래 도형 규칙이 먼저 잡지 않게, 이미지 말이 있을 때만. */
+    var imgReq = parseImageRequest(t);
+    if (imgReq && imgReq.subject && !/문제|퀴즈|게임|그래프|분류/.test(t)) {
+      return { kind:'action', actionId:'textimage', text:t };
     }
     /* final88 C: 도형 단어는 규칙 기반으로 즉시 생성 (퀴즈·분류 등은 가드가 제외) */
     var wsParsed = (typeof parseWordShapeCommand === 'function') ? parseWordShapeCommand(t) : null;
@@ -25452,7 +25652,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
        다음 페이지 생성·칠판 정리(이미 새 페이지로 감). */
     var structSame = !!(STRUCT_ACTIONS[actionId] && structMode === 'same');
     var structNext = !structSame && actionId !== 'safety' &&
-      actionId !== 'nextpage' && actionId !== 'cleanup';
+      actionId !== 'nextpage' && actionId !== 'cleanup' && actionId !== 'textimage';
     var structPageId = null;
     var structSrc = selectedEl();
     if (structSame) {
@@ -25701,6 +25901,49 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       }
       if (created) selectOverlayElement(created);
       if (typeof updateConnectors === 'function') updateConnectors();
+    } else if (actionId === 'textimage') {
+      /* final90: 같은 페이지에서 글자가 이미지로 바뀐다.
+         선택한 글상자가 있으면 그 자리에서 교체하고 원래 글은 사라진다
+         (Ctrl+Z로 복원). 연결선은 자연스럽게 정리한다.
+         선택이 없으면 화면 가운데에 새 이미지 개체를 올린다. */
+      var gen = result.generatedImage;
+      if (!gen || !gen.src) throw new Error('만들어진 이미지가 없어 적용하지 못했어요.');
+      var srcEl = (ctx && ctx.selected && ctx.selected.kind === 'text')
+        ? overlayLayer.querySelector('.overlay-item[data-overlay-id="' + ctx.selected.id + '"]')
+        : null;
+      var imgRatio = (gen.width || 1024) / Math.max(1, gen.height || 768);
+      var imgW = Math.round(Math.max(420, Math.min(680, stageW() - 240)));
+      var imgH = Math.round(imgW / imgRatio);
+      if (imgH > stageH() - 200) { imgH = Math.max(300, stageH() - 200); imgW = Math.round(imgH * imgRatio); }
+      var imgLeft, imgTop, imgPageId;
+      if (srcEl) {
+        var srcLeft = parseFloat(srcEl.style.left) || 0;
+        var srcTop = parseFloat(srcEl.style.top) || 0;
+        imgLeft = Math.round(Math.max(12, Math.min(srcLeft, stageW() - imgW - 12)));
+        imgTop = Math.round(Math.max(64, Math.min(srcTop, stageH() - imgH - 110)));
+        imgPageId = srcEl.dataset.annPageId || (typeof currentAnnPageId === 'function' ? currentAnnPageId() : '');
+        if (typeof removeConnectorsForOverlay === 'function') {
+          removeConnectorsForOverlay(srcEl.dataset.overlayId);
+        }
+        srcEl.remove();
+      } else {
+        imgLeft = Math.round(Math.max(12, (stageW() - imgW) / 2));
+        imgTop = Math.round(Math.max(64, (stageH() - imgH) / 2 - 30));
+        imgPageId = typeof currentAnnPageId === 'function' ? currentAnnPageId() : '';
+      }
+      var assetKey = 'aiimg_' + Date.now().toString(36) + '_' +
+        Math.random().toString(36).slice(2, 8);
+      var assetImg = new Image();
+      assetImg.src = gen.src;
+      state.assetStore.set(assetKey, { src: gen.src, img: assetImg,
+        width: gen.width || 1024, height: gen.height || 768, mediaType: 'image' });
+      created = createImageOverlay(assetKey, {
+        left: imgLeft, top: imgTop, width: imgW, height: imgH,
+        origWidth: gen.width || 1024, origHeight: gen.height || 768,
+        skipSync: true
+      });
+      if (created && imgPageId) created.dataset.annPageId = imgPageId;
+      if (created) selectOverlayElement(created);
     } else if (actionId === 'safety') {
       var old = document.getElementById('ai-safety-badge');
       if (old) old.remove();
@@ -25840,7 +26083,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       '<button type="button" class="ai-icon-btn" id="ai-close-btn" title="닫기 (Esc)">✕</button></div>' +
       '<div class="ai-body" id="ai-body"></div>' +
       '<div class="ai-foot"><span class="ai-mode" id="ai-mode"></span>' +
-      '<button type="button" class="ai-btn" id="ai-all-btn">전체 27개 기능</button></div>';
+      '<button type="button" class="ai-btn" id="ai-all-btn">전체 28개 기능</button></div>';
     document.body.appendChild(panel);
     bodyEl = panel.querySelector('#ai-body');
     footEl = panel.querySelector('.ai-foot');
@@ -25970,7 +26213,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
           '<span class="ai-card-arrow">›</span></button>'
         : '') +
       '<div class="ai-rec-label">' + (q ? '검색 결과 ' + list.length + '개 (체크와 무관하게 전체 검색)'
-        : showAll ? (checkedIds ? '체크한 기능 ' + list.length + '개 / 전체 27개' : '전체 27개 기능')
+        : showAll ? (checkedIds ? '체크한 기능 ' + list.length + '개 / 전체 28개' : '전체 28개 기능')
         : '지금 추천 ' + list.length + '개') + '</div>' +
       '<div class="ai-check-bar"><span>' + checkInfo + '</span>' +
       (checkedIds ? '<button type="button" class="ai-btn" id="ai-check-reset">체크 초기화 (전체 보기)</button>' : '') +
@@ -26097,6 +26340,65 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     var el = document.getElementById('ai-status');
     if (el) el.innerHTML = '<div class="ai-banner' + (isError ? ' err' : ' ok') + '" style="margin-top:10px">' + esc(msg) + '</div>';
   }
+
+  /* final90: 만들 것과 실사/그림 선택 폼 */
+  function renderTextImageForm(subject, style) {
+    view = 'textimage-form';
+    var sel = selectedEl();
+    var selText = sel && sel.dataset.kind === 'text' ? overlayText(sel) : '';
+    var curSubject = cleanText(subject, 120) || selText;
+    var curStyle = style === 'photo' ? 'photo' : 'illustration';
+    bodyEl.innerHTML =
+      '<div class="ai-preview"><div class="ai-rec-label">🖼️ 텍스트로 이미지 만들기</div>' +
+      '<h3>글자가 이미지로 바뀌어요</h3>' +
+      '<p class="ai-sum">' + (selText
+        ? '선택한 글상자 “' + esc(selText) + '”가 같은 페이지, 그 자리에서 이미지로 바뀌어요. 원래 글은 사라지고 Ctrl+Z로 되돌릴 수 있어요.'
+        : '만들 것을 적으면 같은 페이지 가운데에 이미지 개체로 올라가요. 글상자를 선택하고 실행하면 그 글자가 그 자리에서 이미지로 바뀌어요.') +
+      '</p>' +
+      '<label class="ai-field" for="ai-img-subject">만들 것</label>' +
+      '<input class="ai-input" id="ai-img-subject" type="text" placeholder="예: 토끼" value="' +
+      esc(curSubject) + '" style="width:100%;box-sizing:border-box" aria-label="만들 것">' +
+      '<div class="ai-style-row" role="group" aria-label="이미지 스타일 선택">' +
+      '<button type="button" data-img-style="photo"' + (curStyle === 'photo' ? ' class="on"' : '') +
+      '>📷 실사<small>사진처럼</small></button>' +
+      '<button type="button" data-img-style="illustration"' + (curStyle === 'illustration' ? ' class="on"' : '') +
+      '>🎨 그림<small>일러스트로</small></button></div>' +
+      '<p class="ai-note">' + (isDemo()
+        ? '지금은 데모 모드라 자리표시 그림으로 흐름만 보여드려요. API 키를 넣으면 실제 이미지가 만들어져요.'
+        : '이미지 생성은 텍스트보다 사용량이 클 수 있어요. 만든 이미지는 보드 JSON 저장 시 파일 안에 함께 들어가요.') +
+      '</p><div id="ai-status"></div>' +
+      '<div class="ai-actions"><button type="button" class="ai-btn primary" id="ai-img-make">이미지 만들기</button>' +
+      '<button type="button" class="ai-btn" id="ai-img-cancel">취소</button></div></div>';
+    var subjectEl = document.getElementById('ai-img-subject');
+    subjectEl.addEventListener('compositionstart', function () { subjectEl.dataset.composing = '1'; });
+    subjectEl.addEventListener('compositionend', function () { delete subjectEl.dataset.composing; });
+    bodyEl.querySelectorAll('[data-img-style]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        curStyle = btn.dataset.imgStyle;
+        bodyEl.querySelectorAll('[data-img-style]').forEach(function (b) {
+          b.classList.toggle('on', b === btn);
+        });
+      });
+    });
+    function make() {
+      var subj = cleanText(subjectEl.value, 120);
+      if (!subj) {
+        showStatus('만들 것을 적어 주세요. 예: 토끼', true);
+        subjectEl.focus();
+        return;
+      }
+      textImageChoice = { subject: subj, style: curStyle };
+      runAction('textimage', subj, true);
+    }
+    document.getElementById('ai-img-make').addEventListener('click', make);
+    subjectEl.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && !e.isComposing && !subjectEl.dataset.composing) {
+        e.preventDefault(); e.stopPropagation(); make();
+      }
+    });
+    document.getElementById('ai-img-cancel').addEventListener('click', function () { renderMain(''); });
+    setTimeout(function () { try { subjectEl.focus(); } catch (_) {} }, 60);
+  }
   function renderLoading(actionId, ctx) {
     view = 'loading';
     bodyEl.innerHTML =
@@ -26120,13 +26422,13 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       (r.safety && r.safety.length
         ? '<div class="ai-sec ai-warn"><h4>🛡️ 선생님만 보는 경고</h4><ul>' +
           r.safety.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul></div>' : '') +
-      (pending.actionId === 'datagraph' || r.dataGraph ? '' : r.sections.map(function (s) {
+      (pending.actionId === 'datagraph' || pending.actionId === 'textimage' || r.dataGraph ? '' : r.sections.map(function (s) {
         return '<div class="ai-sec"><h4>' + esc(s.heading) + '</h4><ul>' +
           s.items.map(function (i) { return '<li>' + esc(i) + '</li>'; }).join('') + '</ul></div>';
       }).join('')) +
-      (r.missionSteps.length && ['keywords','links','free','datagraph'].indexOf(pending.actionId) < 0 && !r.dataGraph ? '<div class="ai-sec"><h4>미션 단계</h4><ul><li>' +
+      (r.missionSteps.length && ['keywords','links','free','datagraph','textimage'].indexOf(pending.actionId) < 0 && !r.dataGraph ? '<div class="ai-sec"><h4>미션 단계</h4><ul><li>' +
         esc(r.missionSteps.join(' → ')) + '</li></ul></div>' : '') +
-      (r.question && ['keywords','links','free','datagraph'].indexOf(pending.actionId) < 0 && !r.dataGraph ? '<div class="ai-sec"><h4>탐구 질문</h4><ul><li>' + esc(r.question) + '</li></ul></div>' : '') +
+      (r.question && ['keywords','links','free','datagraph','textimage'].indexOf(pending.actionId) < 0 && !r.dataGraph ? '<div class="ai-sec"><h4>탐구 질문</h4><ul><li>' + esc(r.question) + '</li></ul></div>' : '') +
       (pending.actionId === 'keywords'
         ? '<div class="ai-sec"><h4>🏷️ 키워드 (빼거나 더한 뒤 다시 분류할 수 있어요)</h4>' +
           '<div class="ai-kw-chips">' + (r.keywords || []).map(function (k, i) {
@@ -26141,7 +26443,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
           '</div>'
         : '') +
       (r.miniapp && r.miniapp.questions && r.miniapp.questions.length &&
-          pending.actionId !== 'links' && pending.actionId !== 'datagraph' && !r.dataGraph &&
+          pending.actionId !== 'links' && pending.actionId !== 'datagraph' && pending.actionId !== 'textimage' && !r.dataGraph &&
           (pending.actionId !== 'free' || r.freeKind === 'quiz')
         ? '<div class="ai-sec"><h4>🎮 칠판에 생길 퀴즈 ' + r.miniapp.questions.length + '문제</h4><ul>' +
           r.miniapp.questions.map(function (q, qi) {
@@ -26215,6 +26517,18 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       (r.graph && ['formula','shape','wordproblem'].indexOf(pending.actionId) >= 0
         ? '<div class="ai-sec"><h4>📈 조작 개체</h4><ul><li>' + esc(r.graph.type) +
           ' · a=' + r.graph.a + ', b=' + r.graph.b + ', c=' + r.graph.c + ' (슬라이더로 조절)</li></ul></div>' : '') +
+      (pending.actionId === 'textimage' && r.generatedImage
+        ? '<div class="ai-sec"><h4>🖼️ ' + esc(r.generatedImage.subject) + ' · ' +
+          (r.generatedImage.style === 'photo' ? '실사' : '그림') +
+          (r.generatedImage.demo ? ' · 데모 자리표시' : '') + '</h4>' +
+          '<img class="ai-img-preview" alt="' + esc(r.generatedImage.subject) + ' 이미지 미리보기" src="' +
+          r.generatedImage.src + '">' +
+          '<p class="ai-note">' +
+          (pending.ctx && pending.ctx.selected && pending.ctx.selected.kind === 'text'
+            ? '적용하면 같은 페이지에서 그 글상자가 이 이미지로 바뀌어요. 원래 글은 사라지고 Ctrl+Z로 되돌릴 수 있어요.'
+            : '적용하면 같은 페이지 가운데에 이미지 개체로 올라가요.') +
+          ' 보드 JSON으로 저장하면 그림 데이터가 파일 안에 함께 들어가 파일이 커질 수 있어요.</p></div>'
+        : '') +
       (pending.note ? '<div class="ai-sec ai-warn"><h4>⚠️ 안내</h4><ul><li>' + esc(pending.note) + '</li></ul></div>' : '') +
       (STRUCT_ACTIONS[pending.actionId]
         ? '<div class="ai-sec"><h4>어디에 구조화할까요?</h4><ul>' +
@@ -26226,6 +26540,8 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
           '개 자체를 왼쪽 기준으로 잇고·묶고·옮겨요. 분류 라벨은 은박지로 가려 긁으면 드러나요. 분석·정리류는 최소 요약 배지만 붙어요. 원래 글은 지우지 않아요.</li>' +
           '<li><b>다음 페이지에 구조화</b> · 원래 글은 이 페이지에 그대로 두고, 결과는 새 판서 페이지에 글씨 2pt 크게 만들어져요.</li>') +
           '</ul></div>'
+        : pending.actionId === 'textimage'
+        ? '<p class="ai-note">다음 페이지가 아니라 <b>같은 페이지</b>에 올려요. 이동·크기·연결·페이지 보내기는 다른 이미지 개체와 같아요.</p>'
         : pending.actionId === 'safety'
         ? '<p class="ai-note">안전 경고는 선생님 패널에만 보여요. 칠판에는 확인 배지만 남아요.</p>'
         : '<p class="ai-note">적용하면 판서의 <b>다음 페이지</b>에 개체로 만들어지고, Ctrl+Z로 되돌릴 수 있어요. 원래 글은 이 페이지에 그대로 있어요.</p>') +
@@ -26238,7 +26554,11 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
           '<button type="button" class="ai-btn" id="ai-regen-btn">다시 만들기</button>' +
           '<button type="button" class="ai-btn" id="ai-preview-cancel">취소</button></div></div>'
         : '<div class="ai-actions"><button type="button" class="ai-btn primary" id="ai-apply-btn">' +
-          (pending.actionId === 'safety' ? '확인 배지 남기기' : '다음 페이지에 적용') + '</button>' +
+          (pending.actionId === 'safety' ? '확인 배지 남기기'
+            : pending.actionId === 'textimage'
+            ? (pending.ctx && pending.ctx.selected && pending.ctx.selected.kind === 'text'
+                ? '글자를 이미지로 바꾸기' : '같은 페이지에 올리기')
+            : '다음 페이지에 적용') + '</button>' +
           '<button type="button" class="ai-btn" id="ai-regen-btn">다시 만들기</button>' +
           '<button type="button" class="ai-btn" id="ai-preview-cancel">취소</button></div></div>');
     /* final88: 자료 그래프 미리보기 입력 바인딩.
@@ -26341,7 +26661,9 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       if (structMode !== 'same' && p.actionId !== 'safety' &&
           !createdApply && newApplyCount === 0) {
         renderApplyFailure(p, structMode,
-          '적용은 끝났지만 다음 페이지에 새 개체가 만들어지지 않았어요.');
+          p.actionId === 'textimage'
+            ? '적용은 끝났지만 이미지 개체가 만들어지지 않았어요.'
+            : '적용은 끝났지만 다음 페이지에 새 개체가 만들어지지 않았어요.');
         return;
       }
       setTimeout(function () { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); }, 90);
@@ -26351,6 +26673,8 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
           ? '기존 글상자 자체를 구조화했어요. Ctrl+Z 한 번으로 원래 배치·연결이 돌아와요.'
           : p.actionId === 'safety'
           ? '안전 코치 확인 배지를 남겼어요. 경고는 선생님 패널에만 있어요.'
+          : p.actionId === 'textimage'
+          ? '같은 페이지에 이미지로 올렸어요. Ctrl+Z로 되돌릴 수 있어요.'
           : '다음 판서 페이지에 만들었어요. 원래 글은 앞 페이지에 있어요. Ctrl+Z로 되돌릴 수 있어요.', 2200);
       }
     }
@@ -26411,7 +26735,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
   /* final89: 구현 실패 리포트. 자동 발송하지 않고, 선생님이 확인한 뒤
      메일 앱으로 보내거나 내용을 복사해 뮤즈에게 붙여넣을 수 있게 한다.
      API 키·학생 이름·칠판 내용은 넣지 않는다. */
-  var APP_BUILD_LABEL = 'DamPle+ Class Studio final89';
+  var APP_BUILD_LABEL = 'DamPle+ Class Studio final90';
   function reportSafeText(text, max) {
     return cleanText(text, max || 300)
       .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[이메일 제외]')
@@ -26534,6 +26858,24 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       if (wsCmd) { closePanel(); createWordShapesFromCommand(wsCmd); return; }
     }
     openPanel(false);
+    /* final90: 이미지 만들기는 실사/그림 선택을 먼저 받는다.
+       자유 입력에 스타일이 적혀 있으면 바로 만들고, 아니면 선택 폼을 연다. */
+    if (actionId === 'textimage' && !textImageChoice) {
+      var topicEl0 = document.getElementById('ai-topic-input');
+      var rawReq = cleanText(userText || (topicEl0 ? topicEl0.value : ''), 300);
+      var parsedReq = parseImageRequest(rawReq);
+      if (parsedReq && parsedReq.subject && parsedReq.style) {
+        textImageChoice = { subject: parsedReq.subject, style: parsedReq.style };
+      } else {
+        var selT = selectedEl();
+        renderTextImageForm(
+          (parsedReq && parsedReq.subject) ||
+            (rawReq && !/만들|그려|이미지|실사|그림/.test(rawReq) ? rawReq : '') ||
+            (selT && selT.dataset.kind === 'text' ? overlayText(selT) : ''),
+          parsedReq ? parsedReq.style : '');
+        return;
+      }
+    }
     var ctx = collectContext(actionId);
     var topicInput = document.getElementById('ai-topic-input');
     var requestText = cleanText(userText || (topicInput ? topicInput.value : ''), 300);
@@ -26582,7 +26924,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     }
     running = true;
     abortCtrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
-    var timeout = setTimeout(function () { if (abortCtrl) abortCtrl.abort(); }, 45000);
+    var timeout = setTimeout(function () { if (abortCtrl) abortCtrl.abort(); }, actionId === 'textimage' ? 90000 : 45000);
     renderLoading(actionId, ctx);
     var promise;
     if (isDemo()) {
@@ -26594,12 +26936,21 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       promise = new Promise(function (resolve) {
         setTimeout(function () { resolve(demoResult(actionId, ctx, requestText, manualNames)); }, 60);
       });
+    } else if (actionId === 'textimage') {
+      var imgChoice = textImageChoice || { subject: imageSubjectOf(requestText, ctx), style: 'illustration' };
+      lastRequestInfo = { actionId: actionId, model: IMAGE_MODELS[0], imageIncluded: false,
+        context: ctx, promptHasAnon: false };
+      promise = callGeminiImage(imgChoice.subject, imgChoice.style,
+        abortCtrl ? abortCtrl.signal : undefined)
+        .then(function (raw) { return normalizeResult(raw, actionId, ctx); });
     } else {
       promise = callGemini(actionId, ctx, requestText, abortCtrl ? abortCtrl.signal : undefined, manualNames)
         .then(function (raw) { return normalizeResult(raw, actionId, ctx); });
     }
+    if (actionId === 'textimage' && !isDemo()) textImageChoice = null;
     promise.then(function (result) {
       clearTimeout(timeout); running = false;
+      if (actionId === 'textimage') textImageChoice = null;
       result.requestText = requestText; result.demo = isDemo();
       if (actionId === 'miniapp' && (!result.miniapp || !result.miniapp.questions.length)) {
         panel.classList.remove('hidden');
@@ -26670,6 +27021,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       renderPreview();
     }).catch(function (err) {
       clearTimeout(timeout); running = false;
+      if (actionId === 'textimage') textImageChoice = null;
       panel.classList.remove('hidden');
       if (err && err.name === 'AbortError') {
         renderMain('');
@@ -26773,6 +27125,23 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
           runAction('scene', '');
         });
         ctrl.insertBefore(sb, ctrl.firstChild);
+        if (el.classList.contains('selected') && typeof updateOverlayControlPosition === 'function') {
+          updateOverlayControlPosition(el);
+        }
+      }
+      if (kind === 'text' && ctrl && !ctrl.querySelector('.ai-textimage-btn')) {
+        var ib = document.createElement('button');
+        ib.type = 'button'; ib.textContent = '🖼️ 이미지로';
+        ib.title = '텍스트로 이미지 만들기: 이 글자가 실사·그림 이미지로 바뀌어요';
+        ib.className = 'ai-textimage-btn px-1.5 py-0.5 rounded text-[10px] font-extrabold transition';
+        ib.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+        ib.addEventListener('click', function (e) {
+          e.stopPropagation();
+          selectOverlayElement(el);
+          textImageChoice = null;
+          runAction('textimage', overlayText(el));
+        });
+        ctrl.insertBefore(ib, ctrl.firstChild);
         if (el.classList.contains('selected') && typeof updateOverlayControlPosition === 'function') {
           updateOverlayControlPosition(el);
         }
