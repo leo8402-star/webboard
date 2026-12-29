@@ -3758,21 +3758,52 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
          상태로 맞춰, 실행취소가 다른 페이지의 공통 상태를 되살리지 않게 한다.
        --------------------------------------------------------- */
     const ANN_PAGE_LS_KEY = 'dample-ann-pages-v1';
-    /* final79: 다시 켰을 때 지난 판서가 남아 오류·혼란을 일으키지 않게 한다.
-       - 탭을 닫고 새로 열면(새 세션) 자동 저장된 판서 페이지를 지우고 깨끗하게 시작한다.
-       - 같은 탭에서 새로고침한 경우(sessionStorage 플래그 유지)는 수업 중 실수 복구를 위해 복원한다.
-       - 명시적으로 저장한 보드 파일(.json)은 불러오기로 그대로 쓸 수 있고,
-         설정·API 키·소개 체크·미션 바 등 개인 설정은 건드리지 않는다. */
+    /* final79→final87: 첫 시작 화면은 항상 깨끗한 칠판.
+       final79의 sessionStorage 플래그만으로는 부족했다. 브라우저를 닫았다가
+       '이어서 보기'로 탭이 복원되거나, 닫은 탭을 다시 열거나, 탭을 복제하거나,
+       같은 탭에서 북마크·링크로 다시 들어오면 sessionStorage가 살아 있어
+       지난 판서가 그대로 복원됐다.
+       규칙: 같은 탭 새로고침(reload)일 때만 복원하고, 그 밖의 모든 진입
+       (navigate·back_forward·세션 복원·탭 복제)은 새 세션으로 보고 지운다.
+       자동 저장본에는 세션 ID를 함께 적어, 다른 탭이 뒤늦게 다시 쓴 저장본이
+       이 탭 새로고침 때 되살아나지 않게 한다.
+       명시적으로 저장한 보드 파일(.json)은 불러오기로 그대로 쓸 수 있고,
+       설정·API 키·소개 체크·미션 바 등 개인 설정은 건드리지 않는다. */
     const ANN_SESSION_KEY = 'dample-session-alive-v1';
+    const ANN_SESSION_ID_KEY = 'dample-session-id-v1';
+    let annNavType = '';
     try {
-      if (!sessionStorage.getItem(ANN_SESSION_KEY)) {
-        localStorage.removeItem(ANN_PAGE_LS_KEY);
-        sessionStorage.setItem(ANN_SESSION_KEY, '1');
+      const navEntry = performance.getEntriesByType &&
+        performance.getEntriesByType('navigation')[0];
+      annNavType = navEntry ? navEntry.type : '';
+    } catch (_) {}
+    let annFreshStart = annNavType !== 'reload';
+    let annSessionId = '';
+    try {
+      if (!annNavType) {
+        /* 내비게이션 타입을 못 읽는 환경에서는 옛 플래그 판정으로 물러선다 */
+        annFreshStart = !sessionStorage.getItem(ANN_SESSION_KEY);
       }
+      if (annFreshStart) {
+        localStorage.removeItem(ANN_PAGE_LS_KEY);
+        annSessionId = 'sess_' + Date.now().toString(36) + '_' +
+          Math.random().toString(36).slice(2, 10);
+        sessionStorage.setItem(ANN_SESSION_ID_KEY, annSessionId);
+      } else {
+        annSessionId = sessionStorage.getItem(ANN_SESSION_ID_KEY) || '';
+        if (!annSessionId) {
+          annSessionId = 'sess_' + Date.now().toString(36) + '_' +
+            Math.random().toString(36).slice(2, 10);
+          sessionStorage.setItem(ANN_SESSION_ID_KEY, annSessionId);
+        }
+      }
+      sessionStorage.setItem(ANN_SESSION_KEY, '1');
     } catch (_) {
       /* sessionStorage를 못 쓰는 환경에서는 지난 판서를 남기지 않는 쪽으로 지운다 */
+      annFreshStart = true;
       try { localStorage.removeItem(ANN_PAGE_LS_KEY); } catch (_) {}
     }
+    window.__dampleSession = { id: annSessionId, fresh: annFreshStart, navType: annNavType };
     let annSaveTimer = null;
     let annSaveWarned = false;
 
@@ -4182,6 +4213,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
         else syncCurrentAnnPage();
         const data = {
           v: 2,
+          sessionId: annSessionId,
           main: annContextStorageData(state.mainWorkspace),
           slides: {}
         };
@@ -4208,7 +4240,15 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
         const raw = localStorage.getItem(ANN_PAGE_LS_KEY);
         if (!raw) return null;
         const data = JSON.parse(raw);
-        return data && (data.v === 1 || data.v === 2) ? data : null;
+        if (!data || (data.v !== 1 && data.v !== 2)) return null;
+        /* final87: 다른 세션(다른 탭·지난 수업)이 쓴 저장본은 복원하지 않고 지운다.
+           세션 ID가 없는 옛 저장본은 같은 탭 새로고침일 때만 한 번 복원한다. */
+        if ((data.sessionId && data.sessionId !== annSessionId) ||
+            (!data.sessionId && annFreshStart)) {
+          try { localStorage.removeItem(ANN_PAGE_LS_KEY); } catch (_) {}
+          return null;
+        }
+        return data;
       } catch (_) {
         return null;
       }
@@ -4326,11 +4366,11 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
         color: typeof conn.color === 'string' ? conn.color.slice(0, 32) : '#38bdf8',
         neon: !!conn.neon,
         /* final76: 위계·반대 관계선 화살표·라벨이 저장/복원에서 사라지지 않게 보존 */
-        ...(['hierarchy','opposite','same','cause','related'].includes(conn.rel)
+        ...(['hierarchy','opposite','same','cause','related','eats','flow'].includes(conn.rel)
           ? { rel: conn.rel,
               label: typeof conn.label === 'string' && conn.label
                 ? conn.label.slice(0, 40)
-                : ({opposite:'반대',hierarchy:'상위 → 하위',same:'같은 부류',cause:'원인 → 결과',related:'관련'}[conn.rel] || '관련') }
+                : ({opposite:'반대',hierarchy:'상위 → 하위',same:'같은 부류',cause:'원인 → 결과',related:'관련',eats:'먹힘',flow:'이어짐'}[conn.rel] || '관련') }
           : {})
       };
     }
@@ -5740,7 +5780,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
         }
 
         /* final75/78: 위계·원인=화살표, 반대=양방향, 같은 부류·관련=라벨만 */
-        if (['hierarchy','opposite','same','cause','related'].includes(conn.rel)) {
+        if (['hierarchy','opposite','same','cause','related','eats','flow'].includes(conn.rel)) {
           const mkArrow = (tipX, tipY, fromX, fromY) => {
             const ang = Math.atan2(tipY - fromY, tipX - fromX);
             const len = 20, spread = 0.42;
@@ -5778,7 +5818,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
             }
             return best;
           };
-          if (conn.rel === 'hierarchy' || conn.rel === 'cause' || conn.rel === 'opposite') {
+          if (conn.rel === 'hierarchy' || conn.rel === 'cause' || conn.rel === 'opposite' || conn.rel === 'eats' || conn.rel === 'flow') {
             const tTip = outsideT(rectOf(toEl), 0.5, 1);
             const tip = bez(tTip != null ? tTip : 0.86);
             const beforeTip = bez(Math.max(0, (tTip != null ? tTip : 0.86) - 0.08));
@@ -5790,7 +5830,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
             const beforeTip2 = bez(Math.min(1, (tTip2 != null ? tTip2 : 0.14) + 0.08));
             mkArrow(tip2.x, tip2.y, beforeTip2.x, beforeTip2.y);
           }
-          const labelText = conn.label || ({opposite:'반대',hierarchy:'상위 → 하위',same:'같은 부류',cause:'원인 → 결과',related:'관련'}[conn.rel] || '관련');
+          const labelText = conn.label || ({opposite:'반대',hierarchy:'상위 → 하위',same:'같은 부류',cause:'원인 → 결과',related:'관련',eats:'먹힘',flow:'이어짐'}[conn.rel] || '관련');
           const bg = document.createElementNS(svgNS, 'rect');
           const labelW = Math.max(52, labelText.length * 15 + 18);
           /* 같은 행 카드 사이 라벨은 카드에 가리지 않게 카드 위쪽으로 올린다 */
@@ -5910,7 +5950,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
           targetCtx.stroke();
         }
         /* final75/78: 합성(스캔·녹화)에도 관계 표시 */
-        if (['hierarchy','opposite','same','cause','related'].includes(conn.rel)) {
+        if (['hierarchy','opposite','same','cause','related','eats','flow'].includes(conn.rel)) {
           const bez = t => {
             const u = 1 - t;
             return {
@@ -5931,9 +5971,9 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
             targetCtx.fillStyle = connColor;
             targetCtx.fill();
           };
-          if (conn.rel === 'hierarchy' || conn.rel === 'cause' || conn.rel === 'opposite') drawArrow(bez(0.86), bez(0.78));
+          if (conn.rel === 'hierarchy' || conn.rel === 'cause' || conn.rel === 'opposite' || conn.rel === 'eats' || conn.rel === 'flow') drawArrow(bez(0.86), bez(0.78));
           if (conn.rel === 'opposite') drawArrow(bez(0.14), bez(0.22));
-          const labelText = conn.label || ({opposite:'반대',hierarchy:'상위 → 하위',same:'같은 부류',cause:'원인 → 결과',related:'관련'}[conn.rel] || '관련');
+          const labelText = conn.label || ({opposite:'반대',hierarchy:'상위 → 하위',same:'같은 부류',cause:'원인 → 결과',related:'관련',eats:'먹힘',flow:'이어짐'}[conn.rel] || '관련');
           const mx = c.midX * sx, my = Math.max(20 * scale, c.midY * sy);
           targetCtx.font = `900 ${Math.max(11, 16 * scale)}px "Malgun Gothic",sans-serif`;
           const tw = targetCtx.measureText(labelText).width;
@@ -16208,11 +16248,11 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
           color: typeof c.color === 'string' ? c.color.slice(0, 32) : '#38bdf8',
           neon: !!c.neon,
           /* final76: 보드 JSON 불러오기에서도 관계선 화살표·라벨 보존 */
-          ...(['hierarchy','opposite','same','cause','related'].includes(c.rel)
+          ...(['hierarchy','opposite','same','cause','related','eats','flow'].includes(c.rel)
             ? { rel: c.rel,
                 label: typeof c.label === 'string' && c.label
                   ? c.label.slice(0, 40)
-                  : ({opposite:'반대',hierarchy:'상위 → 하위',same:'같은 부류',cause:'원인 → 결과',related:'관련'}[c.rel] || '관련') }
+                  : ({opposite:'반대',hierarchy:'상위 → 하위',same:'같은 부류',cause:'원인 → 결과',related:'관련',eats:'먹힘',flow:'이어짐'}[c.rel] || '관련') }
             : {})
         };
       };
@@ -21381,6 +21421,8 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
 /* ============================================================
    final64: API 모드 — 독 AI 버튼 1개, 맥락 추천 4개, 전체 26개 검색/음성.
    final75: 키워드 분류(자동·수동 키워드, 위계·반대 관계선) + 추천 카드 체크 선택.
+   final87: 숨은 연결은 같은-부류 줄 세우기 금지, 먹이그물 같은 방향 관계만.
+   목록에 없는 자유 요구는 '자유 생성' 경로로 칠판 개체를 재료로 결과물을 만든다.
    선생님 개인 Gemini 키는 이 기기 localStorage에만 둔다.
    보드 JSON·오늘의 칠판·내보내기에는 키를 넣지 않는다.
    ============================================================ */
@@ -21413,7 +21455,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
   var lastUsedModel = '';
   var VISUAL = { scene: 1, evaluate: 1, cleanup: 1, formula: 1, wordproblem: 1, shape: 1, transform: 1,
     analysis: 1, keywords: 1, links: 1, summary: 1, thermo: 1, expandq: 1, question: 1,
-    rehearsal: 1, yesterday: 1, levels: 1, nextpage: 1 };
+    rehearsal: 1, yesterday: 1, levels: 1, nextpage: 1, free: 1 };
   var ACTIONS = [
     { id:'design', ic:'🧭', name:'수업 한 판 자동 설계', desc:'미션·탐구 질문·문어·QR 구역을 한 번에', kw:'설계 수업준비 도입 전개 정리 미션 차트 qr' },
     { id:'analysis', ic:'🧩', name:'학생 생각 실시간 분석', desc:'QR 카드를 묶고 오개념과 다음 질문 찾기', kw:'학생 의견 분석 묶기 분류 오개념 qr 카드' },
@@ -21433,7 +21475,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     { id:'nextpage', ic:'➡️', name:'다음 페이지 자동 생성', desc:'이어질 탐구 페이지로 바로 이동', kw:'다음 페이지 이어서 후속' },
     { id:'thermo', ic:'🌡️', name:'생각 온도계', desc:'이해·참여·다양성을 한눈에', kw:'온도계 이해도 참여 다양성 지표' },
     { id:'question', ic:'🌱', name:'질문 진화', desc:'사실 질문을 개념·논쟁 질문으로 키우기', kw:'질문 진화 개념 논쟁 탐구' },
-    { id:'links', ic:'🕸️', name:'숨은 연결 발견', desc:'개체 사이의 연결을 찾아 선으로 잇기', kw:'연결 관계 숨은 연결선' },
+    { id:'links', ic:'🕸️', name:'숨은 연결 발견', desc:'먹이그물처럼 실제 관계를 화살표로 엮기', kw:'연결 관계 숨은 연결선 먹이그물 먹이사슬 상호관계 관계도 관계망 엮기' },
     { id:'foil', ic:'🎁', name:'가림막 퀴즈 자동 생성', desc:'은박지를 긁어 답을 여는 퀴즈', kw:'가림막 퀴즈 은박지 긁기 정답' },
     { id:'formula', ic:'📈', name:'수식·그래프 살아나기', desc:'슬라이더로 움직이는 그래프 개체', kw:'수식 그래프 함수 기울기 슬라이더 수학' },
     { id:'yesterday', ic:'🕰️', name:'어제 칠판이 오늘 퀴즈로', desc:'지난 페이지에서 복습 퀴즈 만들기', kw:'어제 지난 복습 퀴즈 지난수업' },
@@ -21444,6 +21486,10 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
   ];
   var ACTION_BY_ID = {};
   ACTIONS.forEach(function (a) { ACTION_BY_ID[a.id] = a; });
+  /* final87: 자유 생성 — 기능 목록(26개)에는 올리지 않고, 목록에 없는 요구를
+     입력했을 때만 열리는 내부 경로. 칠판 개체·이미지를 재료로 결과물을 만든다. */
+  ACTION_BY_ID.free = { id:'free', ic:'✨', name:'자유 생성',
+    desc:'목록에 없는 요구도 칠판 개체로 만들어 드려요', kw:'자유 생성 만들기' };
   /* final75: 추천 카드 체크 선택 — 체크한 기능만 추천·전체 목록에 보인다.
      처음(null)은 전체 체크 상태. 전부 해제하면 빈 목록 + 초기화 버튼이 남는다(final76).
      선택은 이 기기에 저장. 검색은 체크와 무관하게 전부 찾을 수 있다. */
@@ -21765,6 +21811,41 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     if (!Array.isArray(v)) return [];
     return v.map(function (x) { return cleanText(x, len || 220); }).filter(Boolean).slice(0, max || 8);
   }
+  var CATEGORY_LABEL_RE = /같은\s*(부류|동물|종류|무리|곳)|날개\s*있는|네\s*발|두\s*발|포유류|조류|파충류|양서류|어류|곤충류|식물류|같은\s*범주/;
+  function isCategoryLabel(label) {
+    return CATEGORY_LABEL_RE.test(String(label || ''));
+  }
+  function sanitizeDirectedLinks(list) {
+    var seen = {}, out = [];
+    (list || []).forEach(function (l) {
+      if (!l) return;
+      var fromText = cleanText(l.fromText || l.from, 160);
+      var toText = cleanText(l.toText || l.to, 160);
+      var label = cleanText(l.label || l.reason, 40);
+      var type = l.type || 'related';
+      if (!fromText || !toText || fromText === toText) return;
+      if (/먹이|먹힘|먹는|잡아먹|사냥/.test(label)) {
+        type = 'eats';
+        if (!label || isCategoryLabel(label)) label = '먹힘';
+      } else if (type === 'same' || isCategoryLabel(label)) {
+        return; /* 같은-부류 줄 세우기 금지 */
+      } else if (type === 'related') {
+        if (!label || /^(관련|연결|관계|이어짐)$/.test(label)) return;
+        type = 'flow';
+      }
+      if (type === 'eats' && !label) label = '먹힘';
+      if (type === 'flow' && !label) label = '이어짐';
+      if (type === 'cause' && !label) label = '원인 → 결과';
+      if (type === 'hierarchy' && !label) label = '상위 → 하위';
+      if (type === 'opposite' && !label) label = '반대';
+      var key = fromText + '→' + toText;
+      if (seen[key]) return;
+      seen[key] = 1;
+      out.push({ fromId: cleanText(l.fromId, 64), toId: cleanText(l.toId, 64),
+        fromText: fromText, toText: toText, type: type, label: label });
+    });
+    return out.slice(0, 16);
+  }
   function normalizeResult(raw, actionId, ctx) {
     var r = (raw && typeof raw === 'object') ? raw : {};
     var topic = topicOf(ctx);
@@ -21793,6 +21874,9 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       /* final78: 기존 개체 자체를 잇고 묶기 위한 참조 */
       objectLinks: [],
       objectGroups: [],
+      /* final87: 자유 생성 결과 형태 */
+      freeKind: cleanText(r.freeKind, 30),
+      orderItems: [],
       badge: cleanText(r.badge, 180)
     };
     /* final85: 가림막 퀴즈는 판서 내용으로 여러 개(4~6개) */
@@ -21816,7 +21900,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       }).filter(function (s) { return s.items.length; });
     }
     if (Array.isArray(r.links)) {
-      out.links = r.links.slice(0, 6).map(function (l) {
+      out.links = r.links.slice(0, 16).map(function (l) {
         return { from: cleanText(l && l.from, 90), to: cleanText(l && l.to, 90),
           reason: cleanText(l && l.reason, 200) };
       }).filter(function (l) { return l.from && l.to; });
@@ -21855,7 +21939,23 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
         return { name: cleanText(k && k.name, 40), items: strArr(k && k.items, 6, 200) };
       }).filter(function (k) { return k.name; });
     }
-    var REL_TYPES = ['hierarchy','opposite','same','cause','related'];
+    var REL_TYPES = ['hierarchy','opposite','same','cause','related','eats','flow'];
+    if (Array.isArray(r.order)) {
+      out.orderItems = r.order.slice(0, 16).map(function (o) {
+        if (o && typeof o === 'object') {
+          return { text: cleanText(o.text || o.name, 120), note: cleanText(o.note, 120) };
+        }
+        return { text: cleanText(o, 120), note: '' };
+      }).filter(function (o) { return o.text; });
+    }
+    if (Array.isArray(r.orderItems) && !out.orderItems.length) {
+      out.orderItems = r.orderItems.slice(0, 16).map(function (o) {
+        if (o && typeof o === 'object') {
+          return { text: cleanText(o.text || o.name, 120), note: cleanText(o.note, 120) };
+        }
+        return { text: cleanText(o, 120), note: '' };
+      }).filter(function (o) { return o.text; });
+    }
     if (Array.isArray(r.relations)) {
       out.relations = r.relations.slice(0, 10).map(function (rel) {
         return { from: cleanText(rel && rel.from, 40), to: cleanText(rel && rel.to, 40),
@@ -21886,6 +21986,15 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       out.objectLinks = out.links.map(function (l) {
         return { fromId: '', toId: '', fromText: l.from, toText: l.to,
           type: 'related', label: cleanText(l.reason, 40) || '관련' };
+      });
+    }
+    /* final87: 숨은 연결·자유 생성의 관계는 방향 있는 실제 관계만 남긴다.
+       '같은 부류/날개 있는 동물/네 발 동물'식 범주 라벨 줄 세우기는 버리고,
+       먹고 먹힘·원인·서식·의존 같은 관계는 화살표 타입으로 바꾼다. */
+    if (actionId === 'links' || actionId === 'free') {
+      out.objectLinks = sanitizeDirectedLinks(out.objectLinks);
+      out.links = out.objectLinks.map(function (l) {
+        return { from: l.fromText, to: l.toText, reason: l.label };
       });
     }
     if (actionId === 'keywords' && !out.keywords.length && out.sections.length) {
@@ -22022,27 +22131,146 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     }
     return '';
   }
+  /* final87 데모 관계 지식: 같은-부류가 아니라 방향 있는 실제 관계만.
+     [출발, 도착, 라벨, 타입] — 먹고 먹힘은 먹이 → 먹는 동물 방향. */
+  var DEMO_RELATIONS = [
+    ['풀','토끼','먹힘','eats'], ['풀','사슴','먹힘','eats'],
+    ['풀','돼지','먹힘','eats'], ['풀','쥐','풀씨 먹힘','eats'],
+    ['풀','닭','풀씨 먹힘','eats'], ['풀','오리','먹힘','eats'],
+    ['씨앗','쥐','먹힘','eats'], ['씨앗','참새','먹힘','eats'],
+    ['씨앗','닭','먹힘','eats'], ['꽃','벌','꿀을 줌','flow'],
+    ['꽃','나비','꿀을 줌','flow'], ['벌','꽃','꽃가루 옮김','flow'],
+    ['곤충','닭','먹힘','eats'], ['곤충','참새','먹힘','eats'],
+    ['곤충','개구리','먹힘','eats'], ['개미','닭','먹힘','eats'],
+    ['벌','참새','먹힘','eats'], ['나비','참새','먹힘','eats'],
+    ['개구리','뱀','먹힘','eats'], ['쥐','고양이','먹힘','eats'],
+    ['쥐','뱀','먹힘','eats'], ['쥐','독수리','먹힘','eats'],
+    ['쥐','여우','먹힘','eats'], ['토끼','독수리','먹힘','eats'],
+    ['토끼','여우','먹힘','eats'], ['토끼','늑대','먹힘','eats'],
+    ['닭','독수리','먹힘','eats'], ['오리','독수리','먹힘','eats'],
+    ['참새','고양이','먹힘','eats'], ['참새','독수리','먹힘','eats'],
+    ['뱀','독수리','먹힘','eats'], ['사슴','호랑이','먹힘','eats'],
+    ['사슴','늑대','먹힘','eats'], ['돼지','호랑이','먹힘','eats'],
+    ['강아지','호랑이','먹힘','eats'], ['새우','물고기','먹힘','eats'],
+    ['물고기','상어','먹힘','eats'], ['오징어','상어','먹힘','eats'],
+    ['물고기','오리','먹힘','eats'], ['게','오징어','먹힘','eats'],
+    ['태양','풀','빛을 줌','flow'], ['태양','나무','빛을 줌','flow'],
+    ['태양','꽃','빛을 줌','flow'], ['비','풀','자라게 함','flow'],
+    ['비','나무','자라게 함','flow'], ['구름','비','비가 됨','cause'],
+    ['바다','구름','수증기가 됨','cause'], ['증발','구름','모여 구름 됨','cause'],
+    ['구름','눈','눈이 됨','cause'], ['나무','새','둥지 자리 줌','flow'],
+    ['나무','참새','둥지 자리 줌','flow'], ['나무','독수리','둥지 자리 줌','flow'],
+    ['물','물고기','사는 곳을 줌','flow'], ['바다','물고기','사는 곳을 줌','flow'],
+    ['바다','상어','사는 곳을 줌','flow'], ['강','오리','사는 곳을 줌','flow'],
+    ['물','오리','사는 곳을 줌','flow'], ['소나무','다람쥐','먹이를 줌','flow']
+  ];
+  function demoEntityMatch(text, name) {
+    var t = cleanText(text, 80).replace(/\s+/g, '');
+    if (t === name) return true;
+    return t.indexOf(name) === 0 && t.length - name.length <= 2;
+  }
   function demoObjectLinks(ctx) {
     var texts = (ctx.textObjects || []).filter(function (o) { return o.text; });
-    var links = [];
-    for (var i = 0; i < texts.length && links.length < 10; i++) {
-      for (var j = i + 1; j < texts.length && links.length < 10; j++) {
-        var ca = demoCategoryOf(texts[i].text), cb = demoCategoryOf(texts[j].text);
-        if (ca && ca === cb) {
-          links.push({ fromId: texts[i].id, toId: texts[j].id,
-            fromText: texts[i].text, toText: texts[j].text,
-            type: 'same', label: '같은 ' + ca });
-        }
-      }
-    }
-    if (!links.length) {
-      for (var k = 0; k + 1 < texts.length && links.length < 6; k++) {
-        links.push({ fromId: texts[k].id, toId: texts[k + 1].id,
-          fromText: texts[k].text, toText: texts[k + 1].text,
-          type: 'related', label: '관련' });
-      }
-    }
+    var links = [], seen = {};
+    DEMO_RELATIONS.forEach(function (rel) {
+      if (links.length >= 16) return;
+      var a = texts.filter(function (o) { return demoEntityMatch(o.text, rel[0]); })[0];
+      var b = texts.filter(function (o) { return demoEntityMatch(o.text, rel[1]); })[0];
+      if (!a || !b || a.id === b.id) return;
+      var key = a.id + '→' + b.id;
+      if (seen[key]) return;
+      seen[key] = 1;
+      links.push({ fromId: a.id, toId: b.id, fromText: a.text, toText: b.text,
+        type: rel[3], label: rel[2] });
+    });
     return links;
+  }
+  /* final87 데모 크기 순서 (몸집 기준 대략) */
+  var DEMO_SIZE_RANK = {
+    '개미':1, '벌':2, '나비':3, '풀':4, '꽃':5, '쥐':6, '참새':7,
+    '개구리':8, '새우':8, '닭':9, '고양이':10, '오리':11, '토끼':12,
+    '뱀':13, '독수리':14, '돼지':15, '사슴':16, '강아지':12, '여우':14,
+    '늑대':16, '호랑이':18, '사자':18, '소':19, '말':20, '나무':21,
+    '코끼리':22, '상어':21, '고래':24, '물고기':9, '오징어':12, '게':7
+  };
+  function demoFreeResult(ctx, userText, topic) {
+    var t = cleanText(userText, 300);
+    var objs = (ctx.textObjects || []).filter(function (o) { return o.text; });
+    var names = objs.map(function (o) { return o.text; });
+    if (/먹이|상호\s*관계|관계도|관계망|엮/.test(t)) {
+      var links = demoObjectLinks(ctx);
+      return { freeKind: 'network', title: '먹이그물',
+        summary: links.length
+          ? '먹고 먹히는 관계를 화살표로 엮었어요. 화살표는 먹이에서 먹는 동물 쪽으로 가요.'
+          : '칠판 개체 사이에서 먹고 먹히는 관계를 찾지 못했어요. 풀·토끼·독수리처럼 먹이 관계가 있는 개체를 적어 보세요.',
+        objectLinks: links,
+        sections: [{ heading: '찾은 관계', items: links.length
+          ? links.map(function (l) { return l.fromText + ' → ' + l.toText + ' · ' + l.label; })
+          : ['먹이 관계가 있는 개체를 2개 이상 적어 보세요. 예: 풀 · 토끼 · 독수리'] }] };
+    }
+    if (/크기|순서|줄\s*세|작은\s*것부터|큰\s*것부터/.test(t)) {
+      var desc = /큰\s*것부터|큰\s*순서|내림/.test(t);
+      var orderNames = names;
+      if (/동물/.test(t)) {
+        var animalNames = names.filter(function (n) {
+          return !['풀','꽃','나무','씨앗','잎'].some(function (p) { return demoEntityMatch(n, p); });
+        });
+        if (animalNames.length >= 2) orderNames = animalNames;
+      }
+      var ranked = orderNames.map(function (n, i) {
+        var rank = null;
+        Object.keys(DEMO_SIZE_RANK).forEach(function (k) {
+          if (demoEntityMatch(n, k)) rank = DEMO_SIZE_RANK[k];
+        });
+        return { text: n, rank: rank, i: i };
+      });
+      ranked.sort(function (a, b) {
+        var ra = a.rank == null ? 999 : a.rank, rb = b.rank == null ? 999 : b.rank;
+        return desc ? (rb - ra || a.i - b.i) : (ra - rb || a.i - b.i);
+      });
+      return { freeKind: 'order',
+        title: desc ? '큰 것부터 줄 세우기' : '작은 것부터 줄 세우기',
+        summary: '몸집 크기를 기준으로 ' + (desc ? '큰 것부터' : '작은 것부터') +
+          ' 줄 세웠어요. 실제 크기는 종류마다 다를 수 있어 함께 확인해 보세요.',
+        orderItems: ranked.map(function (r) {
+          return { text: r.text, note: r.rank == null ? '크기 확인 필요' : '' };
+        }),
+        sections: [{ heading: '순서', items: ranked.map(function (r, i) {
+          return (i + 1) + '. ' + r.text;
+        }) }] };
+    }
+    if (/이야기|동화|시로|노래/.test(t)) {
+      var cast = names.slice(0, 5);
+      var hero = cast[0] || topic;
+      var friends = cast.slice(1).join(', ') || '친구들';
+      return { freeKind: 'story', title: hero + ' 이야기',
+        summary: '칠판에 있는 개체들을 주인공으로 짧은 이야기를 만들었어요.',
+        sections: [
+          { heading: '이야기 시작', items: ['어느 날 ' + hero + '는 ' + friends +
+            '와 함께 새로운 모험을 떠났어요.'] },
+          { heading: '가운데', items: ['가는 길에 어려운 일이 생겼지만, ' + hero +
+            '와 친구들은 서로의 잘하는 점을 모아 문제를 풀었어요.'] },
+          { heading: '끝', items: ['모두 무사히 돌아와 깨달았어요. 혼자보다 함께할 때 더 멀리 갈 수 있다는 것을요.'] }
+        ] };
+    }
+    if (/비교|차이|같은\s*점|다른\s*점/.test(t)) {
+      return { freeKind: 'cards', title: '비교해 보기 · ' + topic,
+        summary: '칠판 개체를 나란히 놓고 같은 점과 다른 점을 살펴봐요.',
+        sections: (names.length ? names.slice(0, 6) : [topic]).map(function (n) {
+          return { heading: n, items: ['특징을 한 가지 적어 보세요.',
+            '다른 것과 같은 점은?', '다른 것과 다른 점은?'] };
+        }) };
+    }
+    return { freeKind: 'cards',
+      title: cleanText(t, 60) || ('자유 생성 · ' + topic),
+      summary: '요청을 칠판 개체와 이어서 결과 카드로 만들었어요. API 키를 넣으면 요청에 맞춘 실제 내용이 만들어져요.',
+      sections: [
+        { heading: '만든 결과', items: names.length
+          ? names.slice(0, 8).map(function (n) { return n + ' — 요청과 이어서 살펴봐요.'; })
+          : [t || topic] },
+        { heading: '함께 해보기', items: ['가장 중요한 것은 무엇인가요?',
+          '근거를 들어 설명해 볼까요?', '새로 궁금해진 점은 무엇인가요?'] }
+      ] };
   }
   function demoObjectGroups(ctx, kwNames) {
     var texts = (ctx.textObjects || []).filter(function (o) { return o.text; });
@@ -22158,18 +22386,25 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       base.question = base.sections[2].items[0];
     }
     if (actionId === 'links') {
-      /* final78: 새 카드를 만들지 않고 기존 글상자 자체를 잇는다 */
+      /* final87: 같은-부류 줄 세우기가 아니라 먹고 먹힘·원인·서식 같은
+         방향 있는 실제 관계만 화살표로 엮는다. */
       base.objectLinks = demoObjectLinks(ctx);
       base.links = base.objectLinks.map(function (l) {
         return { from: l.fromText, to: l.toText, reason: l.label };
       });
+      if (/먹이/.test(cleanText(userText, 200))) base.title = '먹이그물';
       base.summary = base.objectLinks.length
-        ? '칠판에 있는 글상자 ' + (ctx.textObjects || []).length + '개 사이에서 연결 ' +
-          base.objectLinks.length + '개를 찾았어요. 이 페이지에서는 글상자 자체를 선으로 이어요.'
-        : '이을 글상자가 아직 부족해요. 글상자를 2개 이상 적어 두면 그 개체들을 바로 이어요.';
-      base.sections = [{ heading:'찾은 연결', items: base.objectLinks.length
-        ? base.objectLinks.map(function (l) { return l.fromText + ' ↔ ' + l.toText + ' — ' + l.label; })
-        : ['글상자를 2개 이상 만들어 보세요. 예: 참새 · 오징어 · 호랑이'] }];
+        ? '실제 관계 ' + base.objectLinks.length + '개를 찾았어요. 화살표는 먹이에서 먹는 동물 쪽으로 가고, ' +
+          '먹히는 쪽이 아래, 먹는 쪽이 위에 오도록 층을 나눠 배치해요.'
+        : '칠판 개체 사이에서 먹고 먹힘·원인·서식 같은 실제 관계를 찾지 못했어요. ' +
+          '풀·토끼·독수리처럼 관계가 있는 개체를 적어 두면 화살표로 엮어요.';
+      base.sections = [{ heading:'찾은 관계', items: base.objectLinks.length
+        ? base.objectLinks.map(function (l) { return l.fromText + ' → ' + l.toText + ' · ' + l.label; })
+        : ['관계가 있는 개체를 2개 이상 만들어 보세요. 예: 풀 · 토끼 · 독수리'] }];
+    }
+    if (actionId === 'free') {
+      var fr = demoFreeResult(ctx, userText, topic);
+      Object.keys(fr).forEach(function (k) { base[k] = fr[k]; });
     }
     if (actionId === 'foil') {
       /* final85: 판서에 적힌 글들로 다채로운 가림막 퀴즈 여러 개 */
@@ -22326,6 +22561,13 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     if (/문제|퀴즈|게임|미니앱/.test(t) && !/가림막|은박지/.test(t)) {
       return { kind:'action', actionId:'miniapp', text:t };
     }
+    /* final87: 먹이그물·상호관계 요구는 연결 기능으로 (조용한 실패 방지) */
+    if (/먹이\s*그물|먹이\s*사슬|먹고\s*먹히|상호\s*관계|관계도|관계망|관계.*(엮|이어|연결|만들|그려|보여)|엮어/.test(t)) {
+      return { kind:'action', actionId:'links', text:t };
+    }
+    if (/크기.*순서|순서.*줄|줄\s*세워|작은\s*것부터|큰\s*것부터|이야기|동화/.test(t)) {
+      return { kind:'action', actionId:'free', text:t };
+    }
     if (/키워드|분류/.test(t)) return { kind:'action', actionId:'keywords', text:t };
     if (/숨은 연결|연결.*찾|관계.*찾/.test(t)) return { kind:'action', actionId:'links', text:t };
     if (/토론|반대 의견|찬반/.test(t)) return { kind:'action', actionId:'debate', text:t };
@@ -22340,7 +22582,8 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
         return { kind:'action', actionId:a.id, text:t };
       }
     }
-    return { kind:'unknown', text:t };
+    /* final87: 목록에 없는 요구는 자유 생성으로 보낸다 (unknown 조용한 실패 제거) */
+    return { kind:'action', actionId:'free', text:t };
   }
   function commandLabel(cmd) {
     if (!cmd) return '명령 없음';
@@ -22451,14 +22694,15 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       '"miniapp":{"title":"게임 제목","questions":[{"q":"문제","choices":["보기"],"answer":0,"explain":"설명"}]},' +
       '"graph":{"type":"line|parabola|triangle|rectangle|circle","a":1,"b":0,"c":0},' +
       '"keywords":[{"name":"키워드","items":["분류된 내용"]}],' +
-      '"relations":[{"from":"키워드","to":"키워드","type":"hierarchy|opposite|same|cause|related","label":"관계 이름"}],' +
-      '"objectLinks":[{"fromId":"기존 개체 id","toId":"기존 개체 id","fromText":"개체 글자","toText":"개체 글자","type":"same|opposite|hierarchy|cause|related","label":"같은 동물처럼 짧은 관계 이름"}],' +
+      '"relations":[{"from":"키워드","to":"키워드","type":"hierarchy|opposite|cause|eats|flow","label":"관계 이름"}],' +
+      '"objectLinks":[{"fromId":"기존 개체 id","toId":"기존 개체 id","fromText":"개체 글자","toText":"개체 글자","type":"eats|flow|cause|opposite|hierarchy","label":"먹힘·사는 곳을 줌처럼 실제 관계를 나타내는 짧은 말"}],' +
+      '"freeKind":"network|order|story|cards|quiz","order":[{"text":"개체 글자","note":"짧은 설명"}],' +
       '"objectGroups":[{"name":"키워드","objectIds":["기존 개체 id"],"objectTexts":["개체 글자"]}],' +
       '"badge":"현 페이지에 붙일 한 줄 요약 배지",' +
       '"command":{"kind":"timer|octopus|picker|action","minutes":3,"text":"명령","actionId":"기능 id"}}',
       '기능에 필요 없는 필드는 비워 두세요. 미니앱은 문제 4~6개, 보기 3개씩 만드세요.',
       '판서 전체 인식: 맥락 JSON의 objects/textObjects/chartObjects/qrZones/pages/strokes를 현재 페이지 전체로 읽으세요. selected는 강조 맥락일 뿐, 선택 개체만 보지 마세요.',
-      '기존 개체 활용: 칠판 글을 구조화할 때는 새 글상자를 만들지 말고 맥락의 기존 개체 id와 글자를 정확히 적으세요. 없는 id를 지어내지 마세요. 개체끼리 관계선(objectLinks)은 숨은 연결 발견에서만 쓰고, 키워드 분류에서는 objectGroups만 쓰세요.',
+      '기존 개체 활용: 칠판 글을 구조화할 때는 새 글상자를 만들지 말고 맥락의 기존 개체 id와 글자를 정확히 적으세요. 없는 id를 지어내지 마세요. 개체끼리 관계선(objectLinks)은 숨은 연결 발견과 자유 생성에서만 쓰고, 키워드 분류에서는 objectGroups만 쓰세요.',
       '미니앱·게임·퀴즈 요청이면 설명 카드가 아니라 miniapp.questions에 실제로 풀 수 있는 문제를 넣으세요. 정답 answer는 보기 인덱스(0부터)이고 explain에 풀이를 쓰세요.',
       actionId === 'scene'
         ? '장면 이해: 첨부 이미지를 실제로 보고 sections를 "보이는 것", "읽은 글자", "수업 질문 제안" 세 소제목으로 채우세요. 읽은 글자는 보이는 대로 옮기고, 안 보이면 없다고 쓰세요. summary에는 무엇이 보이는지 한두 문장으로 쓰세요.'
@@ -22467,7 +22711,18 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
         : actionId === 'expandq'
         ? '질문 확장하기: 하나의 질문을 넓히는 기능입니다. sections를 "사실적 질문", "개념적 질문", "논쟁적 질문"으로 채우고 각 소제목에 서로 다른 갈래의 질문을 2~3개씩 넣으세요. question에는 원래 질문을 그대로 넣으세요.'
         : actionId === 'links'
-        ? '숨은 연결 발견: 기존 글상자·개체 사이 의미 관계를 objectLinks에 넣으세요. 같은 부류는 type "same", 반대는 "opposite", 위계·상하는 "hierarchy"(상위를 from), 원인과 결과는 "cause"(원인을 from)로 하고 label에 "같은 동물", "반대", "원인 → 결과"처럼 짧게 쓰세요. fromId/toId는 맥락 개체 id를 그대로 쓰고 fromText/toText에 개체 글자를 적으세요. sections에는 찾은 연결을 한 줄씩 적으세요.'
+        ? '숨은 연결 발견: 기존 글상자·개체 사이의 실제 상호관계를 objectLinks에 방향 있는 화살표로 넣으세요. ' +
+          '금지: "같은 부류", "같은 동물", "날개 있는 동물", "네 발 동물", "포유류끼리"처럼 같은 범주라는 이유만으로 줄줄이 잇는 라벨은 절대 쓰지 마세요. 분류는 이 기능이 아닙니다. ' +
+          '반드시 실제 관계만 쓰세요. 먹고 먹힘은 type "eats"로 먹이(from) → 먹는 동물(to), label "먹힘". 예: 풀→토끼, 토끼→독수리, 쥐→고양이, 쥐→뱀, 쥐→독수리처럼 한 개체가 여러 개체와 엮이는 그물 모양이 좋습니다. ' +
+          '원인→결과는 type "cause", 서식·의존·도움(사는 곳을 줌, 꿀을 줌, 빛을 줌)은 type "flow"로 주는 쪽(from) → 받는 쪽(to), 반대 관계만 type "opposite"로 쓰세요. ' +
+          '모든 관계에는 방향과 label이 반드시 있어야 합니다. 먹이 관계가 보이면 가장 먼저, 가장 많이 넣으세요(최대 16개). ' +
+          'fromId/toId는 맥락 개체 id를 그대로 쓰고 fromText/toText에 개체 글자를 적으세요. sections에는 "풀 → 토끼 · 먹힘"처럼 찾은 관계를 한 줄씩 적으세요. 관계를 하나도 찾지 못하면 summary에 그 이유를 한국어로 쓰세요.'
+        : actionId === 'free'
+        ? '자유 생성: 교사의 요구가 기존 기능 목록에 없어도, 지금 칠판 개체·이미지를 재료로 결과물을 반드시 만드세요. 빈 결과를 보내지 마세요. ' +
+          '요구에 맞는 형태를 골라 freeKind에 적으세요. 관계·먹이그물·상호관계 요구면 freeKind "network"로 objectLinks에 방향 있는 실제 관계만 넣으세요(같은 부류·날개 있는 동물·네 발 동물 같은 범주 라벨 금지, 먹고 먹힘은 type "eats"로 먹이→먹는 동물, label 필수). ' +
+          '크기·순서·줄 세우기 요구면 freeKind "order"로 order에 칠판 개체를 순서대로 넣으세요. 이야기·동화·시 요구면 freeKind "story"로 sections에 이야기 시작·가운데·끝을 넣고 칠판 개체를 주인공으로 쓰세요. ' +
+          '퀴즈·문제 요구면 freeKind "quiz"로 miniapp.questions를 채우세요. 그 밖의 요구는 freeKind "cards"로 sections에 요구에 맞는 결과 카드를 채우세요. ' +
+          'title과 summary에는 무엇을 만들었는지 한국어로 쓰고, 칠판에 없는 개체를 지어내지 마세요. 만들 수 없는 요구면 summary에 이유를 한국어로 쓰고 sections에 대신 해볼 수 있는 활동을 넣으세요.'
         : actionId === 'yesterday'
         ? '어제 칠판 복습: 지난 페이지 글에서 복습 퀴즈를 miniapp.questions에 4~6개 넣으세요. 보기 3개, answer는 정답 인덱스, explain은 짧은 풀이입니다.'
         : actionId === 'foil'
@@ -23142,9 +23397,9 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
   }
   function snap12(v) { return Math.round(v / 12) * 12; }
   var REL_LABELS = { hierarchy:'상위 → 하위', opposite:'반대', same:'같은 부류',
-    cause:'원인 → 결과', related:'관련' };
+    cause:'원인 → 결과', related:'관련', eats:'먹힘', flow:'이어짐' };
   var REL_COLORS = { hierarchy:'#0ea5e9', opposite:'#f43f5e', same:'#22c55e',
-    cause:'#f59e0b', related:'#a78bfa' };
+    cause:'#f59e0b', related:'#a78bfa', eats:'#4ade80', flow:'#38bdf8' };
   function addBuiltInConnector(fromEl, toEl, color, rel, label, updateExisting) {
     if (!fromEl || !toEl || fromEl === toEl) return null;
     var fromId = fromEl.dataset.overlayId, toId = toEl.dataset.overlayId;
@@ -23273,6 +23528,194 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     });
     return { connectors: made, involved: involved };
   }
+  /* final87: 관계 층 배치 — 먹히는 쪽·원인이 아래, 먹는 쪽·결과가 위.
+     순환 관계(꽃↔벌)는 방문 중인 간선을 건너뛰어 층이 무한히 오르지 않게 한다. */
+  function computeRelLevels(keys, edges) {
+    var incoming = {};
+    keys.forEach(function (k) { incoming[k] = []; });
+    edges.forEach(function (e) {
+      if (incoming[e.to] && incoming[e.from] && e.from !== e.to) incoming[e.to].push(e.from);
+    });
+    var memo = {}, visiting = {};
+    function level(k) {
+      if (memo[k] != null) return memo[k];
+      if (visiting[k]) return -1;
+      visiting[k] = 1;
+      var best = 0;
+      incoming[k].forEach(function (p) {
+        var lp = level(p);
+        if (lp >= 0) best = Math.max(best, lp + 1);
+      });
+      delete visiting[k];
+      memo[k] = Math.min(best, 6);
+      return memo[k];
+    }
+    var out = {};
+    keys.forEach(function (k) { out[k] = level(k); });
+    return out;
+  }
+  function layoutLayeredEls(items, edges, topY, bottomY) {
+    /* items: [{key, el}] / edges: [{from,to}] (key 기준) */
+    if (!items.length) return items;
+    var levels = computeRelLevels(items.map(function (i) { return i.key; }), edges);
+    var maxLevel = 0;
+    items.forEach(function (i) { maxLevel = Math.max(maxLevel, levels[i.key] || 0); });
+    var rows = {};
+    items.forEach(function (i) {
+      var lv = levels[i.key] || 0;
+      (rows[lv] = rows[lv] || []).push(i);
+    });
+    var top = topY == null ? 132 : topY;
+    var bottom = bottomY == null ? stageH() - 150 : bottomY;
+    Object.keys(rows).forEach(function (lvKey) {
+      var lv = Number(lvKey), row = rows[lvKey];
+      var yCenter = maxLevel === 0 ? (top + bottom) / 2
+        : top + (bottom - top) * (1 - lv / maxLevel);
+      row.forEach(function (item, idx) {
+        var w = item.el.offsetWidth || 180, h = item.el.offsetHeight || 80;
+        var cx = stageW() * (idx + 1) / (row.length + 1);
+        var x = Math.max(24, Math.min(stageW() - w - 24, cx - w / 2));
+        var y = Math.max(84, Math.min(stageH() - h - 96, yCenter - h / 2));
+        item.el.style.left = snap12(x) + 'px';
+        item.el.style.top = snap12(y) + 'px';
+      });
+    });
+    if (typeof updateConnectors === 'function') updateConnectors();
+    return items;
+  }
+  /* final87: 다음 페이지 관계망 — 노드 카드를 층으로 놓고 방향 화살표+라벨로 잇는다 */
+  function buildNetworkNextPage(actionId, result, structPageId, fontBoost) {
+    var links = sanitizeDirectedLinks(result.objectLinks || []);
+    var nodeTexts = [], seenNode = {};
+    links.forEach(function (l) {
+      [l.fromText, l.toText].forEach(function (t) {
+        if (t && !seenNode[t]) { seenNode[t] = 1; nodeTexts.push(t); }
+      });
+    });
+    var title = createTextOverlay(48, 72,
+      { text: '🕸️ ' + result.title, fontSize: 38 + fontBoost, skipSync: true });
+    if (nodeTexts.length < 2 || !links.length) {
+      var reason = addCurtainCard({ left: 48, top: 160,
+        width: Math.min(760, stageW() - 96), height: 180,
+        bgColor: '#fef3c7', textColor: '#18181b', fontSize: 28 + fontBoost,
+        text: result.summary || '실제 관계를 찾지 못했어요. 관계가 있는 개체를 적어 다시 시도해 주세요.',
+        skipSync: true, annPageId: structPageId || undefined });
+      if (title && reason) addBuiltInConnector(title, reason, '#f59e0b');
+      if (reason) selectOverlayElement(reason);
+      return reason || title;
+    }
+    var edges = links.map(function (l) { return { from: l.fromText, to: l.toText }; });
+    var levels = computeRelLevels(nodeTexts, edges);
+    var maxLevel = 0;
+    nodeTexts.forEach(function (t) { maxLevel = Math.max(maxLevel, levels[t] || 0); });
+    var levelColors = ['#dcfce7', '#fef3c7', '#dbeafe', '#fce7f3', '#e0e7ff', '#ffedd5', '#ccfbf1'];
+    var rowCounts = {};
+    nodeTexts.forEach(function (t) {
+      var lv0 = levels[t] || 0;
+      rowCounts[lv0] = (rowCounts[lv0] || 0) + 1;
+    });
+    var maxRow = Math.max.apply(null, Object.keys(rowCounts).map(function (k) { return rowCounts[k]; }));
+    var widthCap = Math.floor(stageW() / (maxRow + 1)) - 28;
+    var elsByText = {}, items = [];
+    nodeTexts.forEach(function (t) {
+      var w = Math.max(132, Math.min(320, widthCap, t.length * 42 + 64));
+      var card = addCurtainCard({ left: 48, top: 160, width: w, height: 100,
+        bgColor: levelColors[(levels[t] || 0) % levelColors.length],
+        textColor: '#18181b', fontSize: 36 + fontBoost, text: t,
+        skipSync: true, annPageId: structPageId || undefined });
+      if (card) { elsByText[t] = card; items.push({ key: t, el: card }); }
+    });
+    layoutLayeredEls(items, edges, 196, stageH() - 150);
+    links.forEach(function (l) {
+      var a = elsByText[l.fromText], b = elsByText[l.toText];
+      if (a && b) addBuiltInConnector(a, b, REL_COLORS[l.type] || '#4ade80',
+        l.type, l.label, true);
+    });
+    if (typeof updateConnectors === 'function') updateConnectors();
+    var first = items.length ? items[0].el : title;
+    if (first) selectOverlayElement(first);
+    return first || title;
+  }
+  function buildOrderNextPage(result, structPageId, fontBoost) {
+    var items = (result.orderItems || []).slice(0, 12);
+    var title = createTextOverlay(48, 72,
+      { text: '✨ ' + result.title, fontSize: 38 + fontBoost, skipSync: true });
+    if (items.length < 2) {
+      var reason2 = addCurtainCard({ left: 48, top: 160,
+        width: Math.min(760, stageW() - 96), height: 180,
+        bgColor: '#fef3c7', textColor: '#18181b', fontSize: 28 + fontBoost,
+        text: result.summary || '순서를 정할 개체가 부족해요. 개체를 2개 이상 적어 다시 시도해 주세요.',
+        skipSync: true, annPageId: structPageId || undefined });
+      if (reason2) selectOverlayElement(reason2);
+      return reason2 || title;
+    }
+    var cols = items.length <= 4 ? items.length : 4;
+    var gap = 44;
+    var cardW = Math.min(300, Math.floor((stageW() - 96 - (cols - 1) * gap) / cols));
+    var cardH = 128;
+    var rowsN = Math.ceil(items.length / cols);
+    var rowGap = Math.max(56, Math.min(120,
+      Math.floor((stageH() - 300 - rowsN * cardH) / Math.max(1, rowsN - 1 || 1))));
+    var gridW = cols * cardW + (cols - 1) * gap;
+    var x0 = Math.max(48, Math.round((stageW() - gridW) / 2));
+    var prev = null, first = null;
+    items.forEach(function (item, i) {
+      var col = i % cols, row = Math.floor(i / cols);
+      var x = x0 + col * (cardW + gap);
+      var y = 190 + row * (cardH + rowGap);
+      var card = addCurtainCard({ left: snap12(x), top: snap12(y),
+        width: cardW, height: cardH, bgColor: '#dbeafe', textColor: '#18181b',
+        fontSize: 34 + fontBoost,
+        text: (i + 1) + '. ' + item.text + (item.note ? '\n' + item.note : ''),
+        skipSync: true, annPageId: structPageId || undefined });
+      if (card && prev) addBuiltInConnector(prev, card, '#38bdf8', 'flow', '다음', true);
+      if (card && !first) first = card;
+      if (card) prev = card;
+    });
+    if (typeof updateConnectors === 'function') updateConnectors();
+    if (first) selectOverlayElement(first);
+    return first || title;
+  }
+  function buildCardsNextPage(result, structPageId, fontBoost) {
+    var secs = (result.sections || []).slice(0, 6);
+    var title = createTextOverlay(48, 72,
+      { text: '✨ ' + result.title, fontSize: 38 + fontBoost, skipSync: true });
+    if (!secs.length) {
+      var reason3 = addCurtainCard({ left: 48, top: 160,
+        width: Math.min(760, stageW() - 96), height: 180,
+        bgColor: '#fef3c7', textColor: '#18181b', fontSize: 28 + fontBoost,
+        text: result.summary || '결과를 만들지 못했어요. 요구를 조금 더 구체적으로 적어 다시 시도해 주세요.',
+        skipSync: true, annPageId: structPageId || undefined });
+      if (reason3) selectOverlayElement(reason3);
+      return reason3 || title;
+    }
+    var cols = secs.length <= 3 ? secs.length : 3;
+    var gap = 36;
+    var cardW = Math.min(430, Math.floor((stageW() - 96 - (cols - 1) * gap) / cols));
+    var rowsN = Math.ceil(secs.length / cols);
+    var cardH = Math.max(190, Math.min(320,
+      Math.floor((stageH() - 280 - (rowsN - 1) * gap) / rowsN)));
+    var gridW2 = cols * cardW + (cols - 1) * gap;
+    var x02 = Math.max(48, Math.round((stageW() - gridW2) / 2));
+    var prev = null, first = null;
+    secs.forEach(function (sec, i) {
+      var x = x02 + (i % cols) * (cardW + gap);
+      var y = 170 + Math.floor(i / cols) * (cardH + gap);
+      var body = sec.items.slice(0, 5).join('\n');
+      var card = addCurtainCard({ left: snap12(x), top: snap12(y),
+        width: cardW, height: cardH, bgColor: '#fef3c7', textColor: '#18181b',
+        fontSize: 26 + fontBoost, text: sec.heading + '\n' + body,
+        skipSync: true, annPageId: structPageId || undefined });
+      if (card && prev && result.freeKind === 'story') {
+        addBuiltInConnector(prev, card, '#f59e0b', 'flow', '이어짐', true);
+      }
+      if (card && !first) first = card;
+      if (card) prev = card;
+    });
+    if (typeof updateConnectors === 'function') updateConnectors();
+    if (first) selectOverlayElement(first);
+    return first || title;
+  }
   function makeStructBadge(actionId, result, anchorEl) {
     var icon = (ACTION_BY_ID[actionId] || {}).ic || '✨';
     var text = cleanText(result.badge || result.summary || result.question || result.title, 170);
@@ -23293,18 +23736,44 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
   function applySamePageStruct(actionId, result, ctx) {
     var texts = currentTextEls();
     if (actionId === 'links') {
-      var links = (result.objectLinks || []).slice();
+      var links = sanitizeDirectedLinks(result.objectLinks || []);
       if (!links.length) links = demoObjectLinks(collectContext('links'));
+      /* final87: 옛 같은-부류 라벨 선이 남아 있으면 먼저 지운다 */
+      var involvedIds0 = {};
+      links.forEach(function (l) {
+        var a0 = resolveObjectEl(l.fromId, l.fromText);
+        var b0 = resolveObjectEl(l.toId, l.toText);
+        if (a0) involvedIds0[a0.dataset.overlayId] = 1;
+        if (b0) involvedIds0[b0.dataset.overlayId] = 1;
+      });
+      state.connectors = (state.connectors || []).filter(function (c) {
+        var touches = involvedIds0[c.fromId] || involvedIds0[c.toId];
+        return !(touches && (c.rel === 'same' || isCategoryLabel(c.label)));
+      });
       var probe = addObjectLinks(links);
       if (!probe.connectors.length) {
         var needBadge = makeStructBadge(actionId, {
-          badge: '숨은 연결: 이을 글상자가 부족해요. 글상자를 2개 이상 적어 두면 그 개체들을 바로 이어요.',
+          badge: '숨은 연결: 실제 관계를 찾지 못했어요. 풀·토끼·독수리처럼 먹고 먹히는 개체를 적어 두면 화살표로 엮어요.',
           demo: result.demo
         }, texts[0] || selectedEl());
         if (needBadge) selectOverlayElement(needBadge);
         return needBadge;
       }
-      layoutExistingGrid(probe.involved);
+      /* 층 배치: 먹히는 쪽 아래, 먹는 쪽 위 */
+      var itemById = {}, layerItems = [], layerEdges = [];
+      links.forEach(function (l) {
+        var a = resolveObjectEl(l.fromId, l.fromText);
+        var b = resolveObjectEl(l.toId, l.toText);
+        if (!a || !b || a === b) return;
+        [a, b].forEach(function (el) {
+          if (!itemById[el.dataset.overlayId]) {
+            itemById[el.dataset.overlayId] = { key: el.dataset.overlayId, el: el };
+            layerItems.push(itemById[el.dataset.overlayId]);
+          }
+        });
+        layerEdges.push({ from: a.dataset.overlayId, to: b.dataset.overlayId });
+      });
+      layoutLayeredEls(layerItems, layerEdges, 150, stageH() - 160);
       if (typeof updateConnectors === 'function') updateConnectors();
       selectOverlayElement(probe.involved[0]);
       return probe.involved[0];
@@ -23536,30 +24005,37 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       });
       if (created) selectOverlayElement(created);
     } else if (actionId === 'links') {
-      var linkRows = result.links.slice(0, 4);
-      var nodeW = stageW() >= 1500 ? 330 : 288;
-      var cardW = Math.max(400, Math.min(560, stageW() - nodeW * 2 - 180));
-      var cardX = snap12((stageW() - cardW) / 2 - 40);
-      var linksData = aiDataFrom(actionId, result);
-      if (structNext) linksData.fontScale = AI_FS_BOOST;
-      created = createAiOverlay(linksData, {
-        width: cardW, height: 440, left: cardX, top: 96, skipSync: true,
-        annPageId: structPageId || undefined
-      });
-      linkRows.forEach(function (link, i) {
-        var rowTop = 108 + i * 132;
-        var a = addCurtainCard({ left: 36, top: rowTop, width: nodeW, height: 108,
-          bgColor:'#dbeafe', textColor:'#18181b', fontSize:26 + fontBoost, text:link.from, skipSync:true,
-          annPageId: structPageId || undefined });
-        var b = addCurtainCard({ left: Math.max(36, stageW() - nodeW - 36), top: rowTop, width: nodeW, height: 108,
-          bgColor:'#fce7f3', textColor:'#18181b', fontSize:26 + fontBoost, text:link.to, skipSync:true,
-          annPageId: structPageId || undefined });
-        if (a && b) addBuiltInConnector(a, b);
-        if (a && created) addBuiltInConnector(a, created, '#38bdf8');
-        if (b && created) addBuiltInConnector(created, b, '#38bdf8');
-      });
-      if (created) selectOverlayElement(created);
-      if (typeof updateConnectors === 'function') updateConnectors();
+      /* final87: 다음 페이지에는 노드 카드를 층으로 놓고
+         방향 화살표+관계 라벨로 엮은 관계망을 만든다. */
+      if (!(result.objectLinks || []).length) {
+        result.objectLinks = demoObjectLinks(ctx || collectContext('links'));
+      }
+      created = buildNetworkNextPage(actionId, result, structPageId, fontBoost);
+    } else if (actionId === 'free') {
+      /* final87: 자유 생성 결과는 다음 페이지에 형태에 맞게 구현한다 */
+      if (result.freeKind === 'quiz' && result.miniapp && result.miniapp.questions.length) {
+        var freeW = Math.round(Math.max(720, Math.min(980, stageW() - 120)));
+        var freeH = Math.round(Math.max(540, Math.min(680, stageH() - 175)));
+        created = placeCard(actionId, result, freeW, freeH, {
+          noSource: true, left: snap12(Math.max(24, (stageW() - freeW) / 2)), top: 64,
+          annPageId: structPageId || undefined, fontBoost: structNext
+        });
+      } else if ((result.objectLinks || []).length) {
+        created = buildNetworkNextPage(actionId, result, structPageId, fontBoost);
+      } else if ((result.orderItems || []).length) {
+        created = buildOrderNextPage(result, structPageId, fontBoost);
+      } else if ((result.sections || []).length) {
+        created = buildCardsNextPage(result, structPageId, fontBoost);
+      } else if (result.miniapp && result.miniapp.questions.length) {
+        var freeW2 = Math.round(Math.max(720, Math.min(980, stageW() - 120)));
+        var freeH2 = Math.round(Math.max(540, Math.min(680, stageH() - 175)));
+        created = placeCard(actionId, result, freeW2, freeH2, {
+          noSource: true, left: snap12(Math.max(24, (stageW() - freeW2) / 2)), top: 64,
+          annPageId: structPageId || undefined, fontBoost: structNext
+        });
+      } else {
+        created = buildCardsNextPage(result, structPageId, fontBoost);
+      }
     } else if (actionId === 'expandq') {
       var srcQ = structNext ? null : (structSame ? structSrc : selectedEl());
       var centerText = result.question || result.title;
@@ -23846,6 +24322,12 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
      이제 추천 목록 영역(#ai-results)만 부분 갱신하고,
      조합 중에는 그 갱신도 compositionend 뒤로 미룬다. */
   function bindActionCards() {
+    bodyEl.querySelectorAll('[data-ai-free]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var searchText = document.getElementById('ai-search-input').value.trim();
+        if (searchText) routeCommand(searchText);
+      });
+    });
     bodyEl.querySelectorAll('[data-ai-action]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var topic = document.getElementById('ai-topic-input').value.trim();
@@ -23906,7 +24388,16 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       (checkedIds ? '<button type="button" class="ai-btn" id="ai-check-reset">체크 초기화 (전체 보기)</button>' : '') +
       '</div>' +
       (list.length ? list.map(function (a) { return actionCard(a, true); }).join('')
-        : '<div class="ai-empty">보여줄 기능이 없어요.<br>체크를 초기화하거나 검색해 보세요.</div>') +
+        : '<div class="ai-empty">' + (q
+            ? '목록에 없는 요구예요. 아래 자유 생성으로 칠판 개체를 재료로 만들어 드려요.'
+            : '보여줄 기능이 없어요.<br>체크를 초기화하거나 검색해 보세요.') + '</div>') +
+      (q && q.length >= 2
+        ? '<button type="button" class="ai-card-btn" data-ai-free="1">' +
+          '<span class="ai-card-ic">✨</span><span><span class="ai-card-name">자유 생성으로 만들기</span>' +
+          '<span class="ai-card-desc" style="display:block">“' + esc(cleanText(query, 60)) +
+          '” — 목록에 없어도 칠판 개체·이미지로 결과물을 만들어요 (Enter)</span></span>' +
+          '<span class="ai-card-arrow">›</span></button>'
+        : '') +
       '<div id="ai-status"></div>';
     bindActionCards();
   }
@@ -23933,7 +24424,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       '<div class="ai-sendinfo">보낼 맥락: ' + esc(contextSummary(ctx, 'design')) +
       '<br>이미지는 장면 이해처럼 필요할 때만 축소해 보내고, QR 이름은 익명 #N으로 바꿔요.</div>' +
       '<div class="ai-search-row"><input class="ai-input" id="ai-search-input" type="text" ' +
-      'placeholder="말하거나 입력하세요 · ‘학생 의견 묶어줘’" value="' + esc(query || '') + '" aria-label="AI 기능 검색·음성 명령">' +
+      'placeholder="말하거나 입력하세요 · ‘먹이그물 만들어줘’ ‘학생 의견 묶어줘’" value="' + esc(query || '') + '" aria-label="AI 기능 검색·음성 명령">' +
       '<button type="button" class="ai-mic" id="ai-mic-btn" title="음성으로 말하기">🎙️</button></div>' +
       '<input class="ai-input ai-topic" id="ai-topic-input" type="text" placeholder="주제·요청 (선택) · 예: 분수의 덧셈, 세종대왕" value="' +
       esc(prevTopic) + '" aria-label="주제 또는 요청">' +
@@ -24045,9 +24536,9 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
         return '<div class="ai-sec"><h4>' + esc(s.heading) + '</h4><ul>' +
           s.items.map(function (i) { return '<li>' + esc(i) + '</li>'; }).join('') + '</ul></div>';
       }).join('') +
-      (r.missionSteps.length && pending.actionId !== 'keywords' ? '<div class="ai-sec"><h4>미션 단계</h4><ul><li>' +
+      (r.missionSteps.length && ['keywords','links','free'].indexOf(pending.actionId) < 0 ? '<div class="ai-sec"><h4>미션 단계</h4><ul><li>' +
         esc(r.missionSteps.join(' → ')) + '</li></ul></div>' : '') +
-      (r.question && pending.actionId !== 'keywords' ? '<div class="ai-sec"><h4>탐구 질문</h4><ul><li>' + esc(r.question) + '</li></ul></div>' : '') +
+      (r.question && ['keywords','links','free'].indexOf(pending.actionId) < 0 ? '<div class="ai-sec"><h4>탐구 질문</h4><ul><li>' + esc(r.question) + '</li></ul></div>' : '') +
       (pending.actionId === 'keywords'
         ? '<div class="ai-sec"><h4>🏷️ 키워드 (빼거나 더한 뒤 다시 분류할 수 있어요)</h4>' +
           '<div class="ai-kw-chips">' + (r.keywords || []).map(function (k, i) {
@@ -24061,7 +24552,9 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
           '<p class="ai-note">범주 아래 포함관계로만 분류해요. 개체끼리 관계선은 만들지 않아요.</p>' +
           '</div>'
         : '') +
-      (r.miniapp && r.miniapp.questions && r.miniapp.questions.length
+      (r.miniapp && r.miniapp.questions && r.miniapp.questions.length &&
+          pending.actionId !== 'links' &&
+          (pending.actionId !== 'free' || r.freeKind === 'quiz')
         ? '<div class="ai-sec"><h4>🎮 칠판에 생길 퀴즈 ' + r.miniapp.questions.length + '문제</h4><ul>' +
           r.miniapp.questions.map(function (q, qi) {
             return '<li>' + (qi + 1) + '. ' + esc(q.q) + '<br>보기: ' +
@@ -24084,8 +24577,18 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       (pending.actionId !== 'keywords' && (r.objectLinks || []).length
         ? '<div class="ai-sec"><h4>🕸️ 기존 개체 연결 ' + r.objectLinks.length + '개</h4><ul>' +
           r.objectLinks.map(function (l) {
-            return '<li>' + esc(l.fromText || l.fromId) + ' ↔ ' + esc(l.toText || l.toId) +
-              ' · ' + esc(l.label || REL_LABELS[l.type] || '관련') + '</li>';
+            return '<li>' + esc(l.fromText || l.fromId) + ' → ' + esc(l.toText || l.toId) +
+              ' · ' + esc(l.label || REL_LABELS[l.type] || '이어짐') + '</li>';
+          }).join('') + '</ul>' +
+          (pending.actionId === 'links'
+            ? '<p class="ai-note">범주로 줄 세우지 않고, 먹고 먹힘·원인·서식 같은 실제 관계만 화살표로 엮어요. 먹히는 쪽이 아래, 먹는 쪽이 위에 와요.</p>'
+            : '') + '</div>'
+        : '') +
+      ((r.orderItems || []).length
+        ? '<div class="ai-sec"><h4>✨ 순서</h4><ul>' +
+          r.orderItems.map(function (o, i) {
+            return '<li>' + (i + 1) + '. ' + esc(o.text) +
+              (o.note ? ' · ' + esc(o.note) : '') + '</li>';
           }).join('') + '</ul></div>'
         : '') +
       (pending.actionId !== 'keywords' && (r.objectGroups || []).length
@@ -24104,10 +24607,13 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       (pending.note ? '<div class="ai-sec ai-warn"><h4>⚠️ 안내</h4><ul><li>' + esc(pending.note) + '</li></ul></div>' : '') +
       (STRUCT_ACTIONS[pending.actionId]
         ? '<div class="ai-sec"><h4>어디에 구조화할까요?</h4><ul>' +
-          '<li><b>이 페이지에서 바로 구조화</b> (기본 추천) · 새 카드를 만들지 않고 지금 글상자 ' +
+          (pending.actionId === 'links'
+            ? '<li><b>이 페이지에서 바로 구조화</b> (기본 추천) · 지금 글상자 자체를 층으로 재배치하고 방향 화살표로 이어요. 먹히는 쪽이 아래, 먹는 쪽이 위에 와요.</li>' +
+              '<li><b>다음 페이지에 구조화</b> · 원래 글은 그대로 두고, 새 판서 페이지에 관계망 카드를 글씨 2pt 크게 만들어요.</li>'
+            : '<li><b>이 페이지에서 바로 구조화</b> (기본 추천) · 새 카드를 만들지 않고 지금 글상자 ' +
           overlayEls().filter(function (el) { return el.dataset.kind === 'text'; }).length +
           '개 자체를 왼쪽 기준으로 잇고·묶고·옮겨요. 분류 라벨은 은박지로 가려 긁으면 드러나요. 분석·정리류는 최소 요약 배지만 붙어요. 원래 글은 지우지 않아요.</li>' +
-          '<li><b>다음 페이지에 구조화</b> · 원래 글은 이 페이지에 그대로 두고, 결과는 새 판서 페이지에 글씨 2pt 크게 만들어져요.</li>' +
+          '<li><b>다음 페이지에 구조화</b> · 원래 글은 이 페이지에 그대로 두고, 결과는 새 판서 페이지에 글씨 2pt 크게 만들어져요.</li>') +
           '</ul></div>'
         : pending.actionId === 'safety'
         ? '<p class="ai-note">안전 경고는 선생님 패널에만 보여요. 칠판에는 확인 배지만 남아요.</p>'
@@ -24228,6 +24734,15 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     var ctx = collectContext(actionId);
     var topicInput = document.getElementById('ai-topic-input');
     var requestText = cleanText(userText || (topicInput ? topicInput.value : ''), 300);
+    /* final87: 음성·자유 입력이 기존 명령에 안 맞으면 자유 생성으로 보낸다 */
+    if (actionId === 'voice' && requestText) {
+      var vcmd = parseCommand(requestText);
+      if (vcmd.kind === 'action' && vcmd.actionId === 'free') actionId = 'free';
+    }
+    if (actionId === 'links' && ctx.textObjects.length < 2 && ctx.objects.length && requestText) {
+      /* 글상자는 부족하지만 이미지·차트 개체가 있으면 그 재료를 자유 생성으로 쓴다 */
+      actionId = 'free';
+    }
     if (actionId === 'voice' && !requestText) {
       renderMain('');
       showStatus('먼저 명령을 입력하거나 🎙️로 말해 주세요. 예: “3분 타이머”, “분수 문어 만들어줘”', false);
@@ -24247,6 +24762,8 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
         ctx.textObjects.length < 2 && !cardTotal &&
         !cleanManualNames(manualNames).length && !parseManualKeywords(requestText).length) {
       guardMsg = '구조화할 글이 부족해요. 글상자를 2개 이상 적어 두면 그 개체 자체를 잇고 묶어요. 예: 참새 · 오징어 · 호랑이';
+    } else if (actionId === 'free' && !ctx.objects.length && !cardTotal && !requestText) {
+      guardMsg = '만들 재료가 없어요. 칠판에 개체를 적어 두거나, 만들고 싶은 것을 글로 입력해 주세요. 예: “먹이그물 만들어줘”';
     }
     if (guardMsg) {
       renderMain('');
@@ -24287,9 +24804,34 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       }
       if (actionId === 'links' && !(result.objectLinks || []).length && ctx.textObjects.length >= 2) {
         result.objectLinks = demoObjectLinks(ctx);
+        result.links = result.objectLinks.map(function (l) {
+          return { from: l.fromText, to: l.toText, reason: l.label };
+        });
         if (result.objectLinks.length) {
+          result.sections = [{ heading: '찾은 관계', items: result.objectLinks.map(function (l) {
+            return l.fromText + ' → ' + l.toText + ' · ' + l.label;
+          }) }];
           lastImageNote = (lastImageNote ? lastImageNote + ' ' : '') +
-            'AI가 개체 연결을 비워 보내서, 칠판 글상자끼리 기본 연결로 이었어요. 라벨은 눌러서 바꿀 수 있어요.';
+            'AI가 방향 있는 관계를 비워 보내서, 칠판 개체 사이의 실제 관계로 대신 엮었어요.';
+        }
+      }
+      if (actionId === 'links' && !(result.objectLinks || []).length) {
+        /* final87: 빈 결과도 조용히 넘기지 않고 이유를 미리보기에 남긴다 */
+        result.summary = '칠판 개체 사이에서 먹고 먹힘·원인·서식 같은 실제 관계를 찾지 못했어요. ' +
+          '풀·토끼·독수리처럼 관계가 있는 개체를 적어 두면 화살표로 엮어요.';
+        result.sections = [{ heading: '찾은 관계', items: ['아직 찾은 관계가 없어요. 관계가 있는 개체를 더 적어 보세요.'] }];
+      }
+      if (actionId === 'free') {
+        var freeHas = (result.objectLinks || []).length || (result.orderItems || []).length ||
+          (result.sections || []).length ||
+          (result.miniapp && result.miniapp.questions && result.miniapp.questions.length);
+        if (!freeHas) {
+          var fr2 = demoFreeResult(ctx, requestText, topicOf(ctx));
+          Object.keys(fr2).forEach(function (k) { result[k] = fr2[k]; });
+          result = normalizeResult(result, 'free', ctx);
+          result.requestText = requestText; result.demo = isDemo();
+          lastImageNote = (lastImageNote ? lastImageNote + ' ' : '') +
+            'AI 결과가 비어 있어, 칠판 개체로 기본 결과를 대신 만들었어요.';
         }
       }
       pending = { actionId: actionId, result: result, ctx: ctx, userText: requestText, demo: isDemo(),
@@ -24319,6 +24861,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       runAction('voice', t);
     }
   }
+  /* final87: 자유 입력이 어디로 가는지 미리보기·검증에서 확인할 수 있게 노출 */
   function startVoice() {
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     var mic = document.getElementById('ai-mic-btn');
@@ -24480,7 +25023,8 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     syncMode();
     window.__ai64 = {
       actions: ACTIONS, detectContext: detectContext, collectContext: collectContext,
-      runAction: runAction, openPanel: function () { view = 'main'; openPanel(true); },
+      runAction: runAction, routeCommand: routeCommand, parseCommand: parseCommand,
+      openPanel: function () { view = 'main'; openPanel(true); },
       closePanel: closePanel, renderMain: renderMain, renderSettings: renderSettings,
       applyResult: applyResult, demoResult: demoResult, structActions: STRUCT_ACTIONS,
       getPending: function () { return pending; },
