@@ -3448,7 +3448,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
           <div class="space-y-1.5 text-zinc-300">
             <div class="sc-row flex items-center justify-between gap-2"><span>실행 취소 / 다시 실행</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">Ctrl+Z / Ctrl+Y</kbd></div>
             <div class="sc-row flex items-center justify-between gap-2"><span>선택 개체 복사 / 붙여넣기 / 복제</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">Ctrl+C · V · D</kbd></div>
-            <div class="sc-row flex items-center justify-between gap-2"><span>개체 곡선 연결 (키보드 없이 가능)</span><kbd class="px-1.5 py-0.5 rounded bg-sky-900/60 border border-sky-500/50 font-mono text-[11px] text-sky-200">개체 어디든 0.4초 길게 눌러 다른 개체로 드래그 (가림판·차트·이미지·QR·인터넷 창 포함) / 선택 바 🔗연결·◀페이지·페이지▶ / Tab</kbd></div>
+            <div class="sc-row flex items-center justify-between gap-2"><span>개체 곡선 연결 (키보드 없이 가능)</span><kbd class="px-1.5 py-0.5 rounded bg-sky-900/60 border border-sky-500/50 font-mono text-[11px] text-sky-200">개체 어디든 0.4초 길게 눌러 다른 개체로 드래그 (가림판·차트·이미지·QR·인터넷 창 포함) / 선택 바 🔗·◀·▶ / Tab</kbd></div>
             <div class="sc-row flex items-center justify-between gap-2"><span>개체 위치 잠금 / 해제</span><kbd class="px-1.5 py-0.5 rounded bg-amber-900/50 border border-amber-500/50 font-mono text-[11px] text-amber-200">선택 바 🔒잠금</kbd></div>
             <div class="sc-row flex items-center justify-between gap-2"><span>선택 개체 · 연결선 삭제</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">Delete / Backspace</kbd></div>
             <div class="sc-row flex items-center justify-between gap-2"><span>판서·카드 숨기기 / 보이기</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">H</kbd></div>
@@ -6859,7 +6859,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
         <button type="button" title="중앙 확대 배치" class="px-1.5 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 text-[10px] font-bold text-white transition">중앙</button>
         <button type="button" title="우측 축소 배치" class="px-1.5 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 text-[10px] font-bold text-white transition">우</button>
         <button type="button" class="aspect-toggle-btn ${wrap.dataset.lockAspect === 'true' ? 'locked' : ''}">${wrap.dataset.lockAspect === 'true' ? '비율고정' : '자유'}</button>
-        <button type="button" title="두 개체를 각각 체크해 마인드맵 곡선으로 연결" class="connect-toggle-btn">✓ 연결</button>
+        <button type="button" title="두 개체를 각각 체크해 마인드맵 곡선으로 연결" class="connect-toggle-btn">✓</button>
         <button type="button" title="삭제" class="px-1.5 py-0.5 rounded bg-zinc-800 hover:bg-rose-600/80 border border-zinc-600 text-[10px] font-bold text-rose-400 hover:text-white transition">✕</button>
       `;
       const [btnL, btnC, btnR, btnAspect, btnConnect, btnDel] = controls.querySelectorAll('button');
@@ -16345,7 +16345,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
         const sel = overlayLayer.querySelector(`.overlay-item[data-overlay-id="${state.selectedOverlayId}"]`);
         if (sel) {
           if (sel.dataset.locked === 'true') {
-            showToast('잠겨 있는 개체입니다. 먼저 선택 바의 🔓 해제 버튼을 눌러 주세요.', 1800);
+            showToast('잠겨 있는 개체입니다. 먼저 선택 바의 🔓 버튼을 눌러 주세요.', 1800);
             return;
           }
           const isPersistent = isPersistentOverlayKind(sel.dataset.kind);
@@ -17194,7 +17194,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
         const lockBtn = el.querySelector(':scope > .overlay-card-controls .btn-overlay-lock');
         if (lockBtn) {
           lockBtn.classList.toggle('is-locked', locked);
-          const nextLabel = locked ? '🔓 해제' : '🔒 잠금';
+          const nextLabel = locked ? '🔓' : '🔒';
           if (lockBtn.textContent !== nextLabel) lockBtn.textContent = nextLabel;
           const nextTitle = locked ? '위치 잠금 해제 (다시 이동·크기조절 가능)' : '개체 위치·크기 잠금 (실수로 움직이지 않게 고정)';
           if (lockBtn.title !== nextTitle) lockBtn.title = nextTitle;
@@ -17222,7 +17222,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
               const connBtn = document.createElement('button');
               connBtn.type = 'button';
               connBtn.className = 'btn-overlay-connect px-1.5 py-0.5 rounded bg-sky-700/90 hover:bg-sky-600 border border-sky-400/50 text-[10px] font-bold text-white leading-none transition shrink-0';
-              connBtn.textContent = '🔗 연결';
+              connBtn.textContent = '🔗';
               connBtn.title = '다른 개체와 곡선으로 연결 (누른 뒤 연결할 다음 개체를 클릭 · Tab 대체)';
               connBtn.onpointerdown = e => e.stopPropagation();
               connBtn.onmousedown = e => { e.stopPropagation(); e.preventDefault(); };
@@ -17864,7 +17864,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
       });
       mkCtrlBtn('×', '삭제', 'bg-rose-600 hover:bg-rose-500', () => {
         if (wrap.dataset.locked === 'true') {
-          showToast('잠겨 있는 개체입니다. 먼저 🔓 해제를 눌러 주세요.', 1600);
+          showToast('잠겨 있는 개체입니다. 먼저 선택 바의 🔓를 눌러 주세요.', 1600);
           return;
         }
         removeConnectorsForOverlay(id);
@@ -27883,7 +27883,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       }
       if (kind === 'text' && ctrl && !ctrl.querySelector('.ai-textimage-btn')) {
         var ib = document.createElement('button');
-        ib.type = 'button'; ib.textContent = '🖼️ 만들기';
+        ib.type = 'button'; ib.textContent = '🖼️';
         ib.title = '텍스트로 이미지 만들기: 이 글자가 실사·그림 이미지로 바뀌어요';
         ib.className = 'ai-textimage-btn px-1.5 py-0.5 rounded text-[10px] font-extrabold transition';
         ib.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
@@ -27900,7 +27900,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       }
       if (kind === 'text' && ctrl && !ctrl.querySelector('.ai-imagesearch-btn')) {
         var fb = document.createElement('button');
-        fb.type = 'button'; fb.textContent = '🔎 찾기';
+        fb.type = 'button'; fb.textContent = '🔎';
         fb.title = '이미지 찾기: 무료 라이선스 사진·그림을 골라 이 글자와 바꿔요';
         fb.className = 'ai-imagesearch-btn px-1.5 py-0.5 rounded text-[10px] font-extrabold transition';
         fb.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
@@ -29098,11 +29098,25 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
        연결선은 상대가 공통 개체면 함께 보이고, 다른 페이지 개체면
        그 페이지에 보관돼 돌아오면 다시 이어진다. */
     syncCurrentAnnPage();
+    /* final95: 보낸 개체는 대상 페이지 저장본에만 두고 현재 페이지에서는
+       DOM에서도 제거한다 (dataset만 바꾸면 화면에 그대로 남아 있었다) */
+    if (el.classList.contains('overlay-item')) {
+      el.remove();
+      if (typeof syncPersistentOverlaysFromDom === 'function') syncPersistentOverlaysFromDom();
+    }
     if (typeof scheduleAnnPagesSave === 'function') scheduleAnnPagesSave();
     if (typeof updateAnnPageUI === 'function') updateAnnPageUI();
     refreshIframePageVisibility();
     if (typeof updateConnectors === 'function') updateConnectors();
     pushHistory();
+    if (moveItem) {
+      window.__f95Moves = window.__f95Moves || [];
+      window.__f95Moves.push({
+        id: moveItem.id, kind: moveItem.kind, toPageId: targetPage.id,
+        item: JSON.parse(JSON.stringify(Object.assign({}, moveItem, { annPageId: targetPage.id }))),
+        histIdx: (typeof state !== 'undefined') ? state.historyIndex : -1
+      });
+    }
     if (typeof showToast === 'function') {
       showToast((delta < 0 ? '앞' : '뒷') + ' 판서 페이지(' + (target + 1) + ' / ' +
         ctx.annPages.length + ')로 보냈어요.' + (created ? ' 새 페이지를 만들었어요.' : '') +
@@ -29110,6 +29124,40 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     }
   }
   window.__f85MoveToPage = moveToPage;
+
+  /* final95: 페이지 보내기를 실행취소하면 대상 페이지에 남긴 복사본을 지우고,
+     다시 실행하면 되돌려 놓는다 (양쪽 페이지에 중복으로 남지 않게) */
+  function reconcileMove(rec, undoing) {
+    var ctx = null;
+    try { ctx = activeAnnContext(); } catch (_) {}
+    if (!ctx || !rec) return;
+    var page = (ctx.annPages || []).filter(function (pg) { return pg.id === rec.toPageId; })[0];
+    if (!page) return;
+    var key = rec.kind === 'text' ? 'texts' : 'objects';
+    page[key] = (page[key] || []).filter(function (it) { return it.id !== rec.id; });
+    if (!undoing) page[key].push(JSON.parse(JSON.stringify(rec.item)));
+    if (typeof scheduleAnnPagesSave === 'function') scheduleAnnPagesSave();
+  }
+  if (typeof undo === 'function' && !window.__f95UndoWrapped) {
+    window.__f95UndoWrapped = true;
+    var origUndo95 = undo, origRedo95 = redo;
+    undo = function () {
+      var before = (typeof state !== 'undefined') ? state.historyIndex : -1;
+      var r = origUndo95();
+      (window.__f95Moves || []).forEach(function (rec) {
+        if (rec.histIdx === before) reconcileMove(rec, true);
+      });
+      return r;
+    };
+    redo = function () {
+      var before = (typeof state !== 'undefined') ? state.historyIndex : -1;
+      var r = origRedo95();
+      (window.__f95Moves || []).forEach(function (rec) {
+        if (rec.histIdx === before + 1) reconcileMove(rec, false);
+      });
+      return r;
+    };
+  }
 
   function makeBtn(label, title, delta, el) {
     var btn = document.createElement('button');
@@ -29132,8 +29180,8 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       if (!ctrl || ctrl.dataset.f85PageBtns) return;
       ctrl.dataset.f85PageBtns = '1';
       var inner = ctrl.querySelector(':scope > div') || ctrl;
-      inner.appendChild(makeBtn('◀페이지', '이 개체를 앞 판서 페이지로 보내기', -1, el));
-      inner.appendChild(makeBtn('페이지▶', '이 개체를 뒷 판서 페이지로 보내기 (없으면 새 페이지)', 1, el));
+      inner.appendChild(makeBtn('◀', '이 개체를 앞 판서 페이지로 보내기', -1, el));
+      inner.appendChild(makeBtn('▶', '이 개체를 뒷 판서 페이지로 보내기 (없으면 새 페이지)', 1, el));
       if (el.classList.contains('selected') &&
           typeof updateOverlayControlPosition === 'function') {
         updateOverlayControlPosition(el);
@@ -29147,12 +29195,12 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       var actions = header.querySelector(':scope > div:last-child') || header;
       var prev = document.createElement('button');
       prev.type = 'button'; prev.className = 'iframe-head-btn f85-page-btn';
-      prev.textContent = '◀페이지'; prev.title = '이 창을 앞 판서 페이지로 보내기';
+      prev.textContent = '◀'; prev.title = '이 창을 앞 판서 페이지로 보내기';
       prev.onpointerdown = function (e) { e.stopPropagation(); };
       prev.onclick = function (e) { e.stopPropagation(); moveToPage(card, -1); };
       var next = document.createElement('button');
       next.type = 'button'; next.className = 'iframe-head-btn f85-page-btn';
-      next.textContent = '페이지▶'; next.title = '이 창을 뒷 판서 페이지로 보내기 (없으면 새 페이지)';
+      next.textContent = '▶'; next.title = '이 창을 뒷 판서 페이지로 보내기 (없으면 새 페이지)';
       next.onpointerdown = function (e) { e.stopPropagation(); };
       next.onclick = function (e) { e.stopPropagation(); moveToPage(card, 1); };
       actions.insertBefore(next, actions.firstChild);
