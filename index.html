@@ -84,6 +84,15 @@
     #overlay-layer.draw-through .overlay-item[data-kind="curtain"] {
       pointer-events: none !important;
     }
+    /* final97: 지우개 도구에서는 모든 개체(텍스트·이미지·차트·QR존·AI 카드·인터넷 창)가
+       포인터를 통과시켜, 스테이지 지우개 흐름이 좌표로 개체를 지울 수 있게 한다.
+       선택 바·긁기 캔버스·창 머리글 등 개체 내부 요소도 함께 통과한다. */
+    #overlay-layer.eraser-through .overlay-item,
+    #overlay-layer.eraser-through .overlay-item *,
+    #iframe-layer.eraser-through .iframe-card,
+    #iframe-layer.eraser-through .iframe-card * {
+      pointer-events: none !important;
+    }
 
     /* 선택/호버/연결 대기 시 일반 이미지 컨트롤 바만 연결선·판서(500) 위로 상승 (가림막·QR은 1500+ 최상위 레이어 유지) */
     #overlay-layer:not(.draw-through) .overlay-item[data-kind="image"]:not([data-is-qr="true"]):hover,
@@ -3437,7 +3446,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
             <div class="sc-row flex items-center justify-between gap-2"><span>형광펜 (휠로 굵기 5단계)</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">3 · 휠</kbd></div>
             <div class="sc-row flex items-center justify-between gap-2"><span>번호핀 찍기</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">4</kbd></div>
             <div class="sc-row flex items-center justify-between gap-2"><span>글씨 입력 (완료: Ctrl+Enter)</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">5</kbd></div>
-            <div class="sc-row flex items-center justify-between gap-2"><span>지우개 (다시 눌러 획/부분 전환)</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">6 · 휠</kbd></div>
+            <div class="sc-row flex items-center justify-between gap-2"><span>지우개 · 획과 모든 개체 삭제 (다시 눌러 획/부분 전환)</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">6 · 휠</kbd></div>
             <div class="sc-row flex items-center justify-between gap-2"><span>직선 / 화살표 / 사각형 / 원</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">7 / 8 / 9 / 0</kbd></div>
             <div class="sc-row flex items-center justify-between gap-2"><span>영역 오려내기</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">Ctrl 단독</kbd></div>
           </div>
@@ -13988,6 +13997,94 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
       return removed;
     }
 
+    /* final97: 획지우개·부분지우개는 판서 획뿐 아니라 모든 개체를 지운다.
+       텍스트·이미지·영상·차트·가림막·QR존·AI 카드·도형·IB·핀·인터넷 창과
+       연결선까지, 지우개가 닿으면 개체 단위로 삭제한다(부분지우개도 개체는 통째로).
+       잠긴 개체는 실수 방지 목적이라 보호한다(잠금 해제 후 지울 수 있다).
+       삭제는 드래그가 끝날 때 pushHistory 한 단계로 기록돼 Ctrl+Z로 복원된다. */
+    function eraseBoardObjectsAt(x1, y1, x2, y2, radius) {
+      const r = Math.max(0, radius || 0);
+      let removed = false;
+      let lockedHit = false;
+      const stageRect = stageContainer.getBoundingClientRect();
+      const segLen = Math.hypot(x2 - x1, y2 - y1);
+      const steps = Math.max(1, Math.ceil(segLen / 3));
+      const segHitsRect = rect => {
+        for (let i = 0; i <= steps; i++) {
+          const px = x1 + (x2 - x1) * (i / steps);
+          const py = y1 + (y2 - y1) * (i / steps);
+          if (px >= rect.left - r && px <= rect.right + r &&
+              py >= rect.top - r && py <= rect.bottom + r) return true;
+        }
+        return false;
+      };
+      const elRect = el => {
+        const b = el.getBoundingClientRect();
+        if (!b.width || !b.height) return null;
+        if (getComputedStyle(el).display === 'none') return null;
+        return {
+          left: b.left - stageRect.left, right: b.right - stageRect.left,
+          top: b.top - stageRect.top, bottom: b.bottom - stageRect.top
+        };
+      };
+
+      /* 연결선: 곡선을 샘플링해 지우개 경로와의 거리로 판정 */
+      if (state.connectors && state.connectors.length) {
+        const keep = [];
+        state.connectors.forEach(conn => {
+          const fromEl = overlayLayer.querySelector(`.overlay-item[data-overlay-id="${conn.fromId}"]`);
+          const toEl = overlayLayer.querySelector(`.overlay-item[data-overlay-id="${conn.toId}"]`);
+          let hit = false;
+          if (fromEl && toEl && isVisibleOverlayEl(fromEl) && isVisibleOverlayEl(toEl)) {
+            const c = getConnectorCurve(fromEl, toEl);
+            for (let i = 0; i <= 28 && !hit; i++) {
+              const t = i / 28, u = 1 - t;
+              const bx = u*u*u*c.x1 + 3*u*u*t*c.cx1 + 3*u*t*t*c.cx2 + t*t*t*c.x2;
+              const by = u*u*u*c.y1 + 3*u*u*t*c.cy1 + 3*u*t*t*c.cy2 + t*t*t*c.y2;
+              if (distToSegment(bx, by, x1, y1, x2, y2) <= r + 8) hit = true;
+            }
+          }
+          if (hit) {
+            removed = true;
+            if (state.selectedConnectorId === conn.id) clearConnectorSelection();
+          } else {
+            keep.push(conn);
+          }
+        });
+        if (keep.length !== state.connectors.length) state.connectors = keep;
+      }
+
+      /* 오버레이 개체 전부 */
+      Array.from(overlayLayer.querySelectorAll('.overlay-item')).forEach(el => {
+        if (!el.isConnected || !isVisibleOverlayEl(el)) return;
+        const rect = elRect(el);
+        if (!rect || !segHitsRect(rect)) return;
+        if (el.dataset.locked === 'true') { lockedHit = true; return; }
+        const delId = el.dataset.overlayId;
+        const isPersistent = isPersistentOverlayKind(el.dataset.kind);
+        removeConnectorsForOverlay(delId);
+        if (state.selectedOverlayId === delId) clearOverlaySelection();
+        el.remove();
+        if (isPersistent) syncPersistentOverlaysFromDom();
+        removed = true;
+      });
+
+      /* 인터넷·유튜브·화면공유 창 */
+      if (iframeLayer) {
+        Array.from(iframeLayer.querySelectorAll('.iframe-card')).forEach(card => {
+          if (!card.isConnected) return;
+          const rect = elRect(card);
+          if (!rect || !segHitsRect(rect)) return;
+          removeConnectorsForOverlay(card.dataset.overlayId);
+          removeIframeCard(card, { skipHistory: true });
+          removed = true;
+        });
+      }
+
+      if (removed) updateConnectors();
+      return { removed, lockedHit };
+    }
+
     function createCroppedOverlay(rect) {
       const x = Math.round(Math.min(rect.x1, rect.x2));
       const y = Math.round(Math.min(rect.y1, rect.y2));
@@ -14082,6 +14179,9 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
 
       overlayLayer.classList.toggle('draw-through', tool !== 'select');
       connectorLayer.classList.toggle('draw-through', tool !== 'select');
+      /* final97: 지우개일 때만 개체 포인터 통과 (다른 도구 동작은 그대로) */
+      overlayLayer.classList.toggle('eraser-through', tool === 'eraser');
+      if (iframeLayer) iframeLayer.classList.toggle('eraser-through', tool === 'eraser');
       if (tool !== 'select') {
         if (state.iframeInteractMode) {
           setIframeInteractMode(false);
@@ -14217,7 +14317,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
       const name = state.eraserMode === 'stroke' ? '획지우개' : '부분지우개';
       if (label) label.textContent = name;
       const btn = document.getElementById('tool-eraser');
-      if (btn) btn.title = '지우개: ' + name + ' (6 다시 눌러 전환' +
+      if (btn) btn.title = '지우개: ' + name + ' · 획과 모든 개체를 지워요 (6 다시 눌러 전환' +
         (state.eraserMode === 'partial' ? ' · 휠로 크기 ' + state.partialEraserSize + 'px' : '') + ')';
       if (showFeedback) {
         showToast(name + (state.eraserMode === 'partial'
@@ -14239,6 +14339,17 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
        K. 스테이지 포인터 이벤트 (판서 / 지우개 / 크롭 / 레이저 / 포커스)
     --------------------------------------------------------- */
     let erasedDuringDrag = false;
+    let eraserLastPt = null;
+    let eraserLockedToastShown = false;
+    function applyEraserObjects(fromPt, toPt, radius) {
+      const res = eraseBoardObjectsAt(fromPt.x, fromPt.y, toPt.x, toPt.y, radius);
+      if (res.removed) erasedDuringDrag = true;
+      if (res.lockedHit && !eraserLockedToastShown) {
+        eraserLockedToastShown = true;
+        showToast('잠긴 개체는 지워지지 않아요. 먼저 잠금을 풀어 주세요.', 1800);
+      }
+      return res.removed;
+    }
 
     stageContainer.addEventListener('pointerdown', e => {
       soloCtrlActive = false;
@@ -14284,6 +14395,8 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
       state.isDrawing = true;
       drawingPointerId = e.pointerId;
       erasedDuringDrag = false;
+      eraserLastPt = pt;
+      eraserLockedToastShown = false;
 
       if (state.tool === 'pen' || state.tool === 'highlighter') {
         state.currentStroke = state.tool === 'highlighter'
@@ -14293,9 +14406,11 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
       } else if (state.tool === 'eraser') {
         if (state.eraserMode === 'stroke') {
           if (eraseStrokeAt(pt.x, pt.y)) erasedDuringDrag = true;
+          applyEraserObjects(pt, pt, 2);
         } else {
           state.currentStroke = { tool: 'partial-eraser', size: state.partialEraserSize, points: [pt] };
           drawSingleStroke(drawCtx, state.currentStroke);
+          applyEraserObjects(pt, pt, state.partialEraserSize / 2);
         }
       } else if (['line', 'arrow', 'rect', 'ellipse'].includes(state.tool)) {
         state.shapeStart = pt;
@@ -14333,7 +14448,11 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
       } else if (state.tool === 'eraser') {
         if (state.eraserMode === 'stroke') {
           if (eraseStrokeAt(pt.x, pt.y)) erasedDuringDrag = true;
+          applyEraserObjects(eraserLastPt || pt, pt, 2);
+          eraserLastPt = pt;
         } else if (state.currentStroke) {
+          applyEraserObjects(eraserLastPt || pt, pt, state.currentStroke.size / 2);
+          eraserLastPt = pt;
           const pts = state.currentStroke.points;
           const prev = pts[pts.length - 1] || pt;
           pts.push(pt);
@@ -14375,6 +14494,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
       }
 
       if (state.tool === 'eraser') {
+        eraserLastPt = null;
         if (state.eraserMode === 'stroke') {
           if (erasedDuringDrag) pushHistory();
         } else if (state.currentStroke) {
@@ -28640,6 +28760,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     /* final84: 도구(선택·글씨·펜 등), 선택 여부, 글자 편집 중 여부와 무관하게
        개체를 오래 누르면 무조건 연결 모드로 들어간다. 모달·팝오버·소개가
        떠 있을 때만 막는다. */
+    if (state.tool === 'eraser') return false; /* final97: 지우개가 개체를 지우는 동안 연결 모드 금지 */
     if (typeof isAnyBlockingModalOpen === 'function' && isAnyBlockingModalOpen()) return false;
     if (anyPopoverOpen() || introOpen()) return false;
     return true;
