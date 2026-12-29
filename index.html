@@ -2312,6 +2312,19 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
   color:#ede9fe; border-radius:14px; padding:16px 10px; cursor:pointer; font-size:20px; font-weight:900; }
 .ai-style-row button.on { background:linear-gradient(135deg,#8b5cf6,#ec4899); color:#fff; border-color:#fbcfe8; }
 .ai-style-row button small { display:block; font-size:14px; font-weight:700; opacity:.85; margin-top:4px; }
+.ai-mode-row { display:flex; gap:8px; margin:0 0 12px; }
+.ai-mode-row button { flex:1; border:2px solid rgba(196,181,253,.55); background:rgba(76,29,149,.35);
+  color:#ede9fe; border-radius:12px; padding:10px 6px; font-size:17px; font-weight:900; cursor:pointer; }
+.ai-mode-row button.on { background:linear-gradient(135deg,#8b5cf6,#ec4899); color:#fff; border-color:#fbcfe8; }
+.ai-img-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:12px; }
+.ai-img-cell { border:2px solid rgba(196,181,253,.45); background:rgba(30,27,75,.55); border-radius:12px;
+  padding:0; overflow:hidden; cursor:pointer; text-align:left; color:#ede9fe; }
+.ai-img-cell:hover, .ai-img-cell:focus-visible { border-color:#fbcfe8; outline:none; }
+.ai-img-cell img { width:100%; height:92px; object-fit:cover; display:block; background:#1e1b4b; }
+.ai-img-cell span { display:block; font-size:12px; font-weight:700; line-height:1.35; padding:6px 8px;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.ai-img-cell small { display:block; font-size:11px; opacity:.75; padding:0 8px 7px;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .ai-dg-unit { display:flex; align-items:center; gap:8px; font-size:15px; font-weight:800; margin:6px 0; }
 .ai-dg-unit input { width:110px; }
 .ai-slider-row { font-size: calc(28px * var(--ai-fs)); margin-top: 10px; }
@@ -6824,6 +6837,19 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
         img.draggable = false;
         img.className = 'w-full h-full object-fill rounded-[0.7rem] block pointer-events-none';
         wrap.appendChild(img);
+        /* final92: 찾은 이미지의 출처·라이선스를 개체 아래에 작게 남긴다 */
+        if (asset.attribution) {
+          wrap.dataset.attribution = asset.attribution;
+          wrap.title = '출처: ' + asset.attribution;
+          const cap = document.createElement('div');
+          cap.className = 'image-attribution-caption';
+          cap.textContent = '출처: ' + asset.attribution;
+          cap.style.cssText = 'position:absolute;left:0;right:0;bottom:0;padding:3px 8px;' +
+            'font-size:11px;font-weight:700;color:#f4f4f5;background:rgba(24,24,27,.72);' +
+            'border-radius:0 0 0.7rem 0.7rem;pointer-events:none;white-space:nowrap;' +
+            'overflow:hidden;text-overflow:ellipsis;';
+          wrap.appendChild(cap);
+        }
       }
 
       const controls = document.createElement('div');
@@ -17278,7 +17304,8 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
                 embeddedAssets[item.assetKey] = {
                   dataUrl,
                   width: entry.width || item.origWidth || item.width,
-                  height: entry.height || item.origHeight || item.height
+                  height: entry.height || item.origHeight || item.height,
+                  attribution: entry.attribution || ''
                 };
               }
             }
@@ -17327,7 +17354,8 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
             src: assetObj.dataUrl,
             img,
             width: assetObj.width || img.naturalWidth,
-            height: assetObj.height || img.naturalHeight
+            height: assetObj.height || img.naturalHeight,
+            attribution: assetObj.attribution || ''
           });
           resolve();
         };
@@ -22565,6 +22593,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     { id:'voice', ic:'🎙️', name:'음성 칠판 조작', desc:'말로 타이머·문어·AI 기능 실행', kw:'음성 명령 말로 조작 타이머 문어' },
     { id:'scene', ic:'👀', name:'AI 장면 이해', desc:'실물화상기·웹캠·선택한 이미지에서 보이는 것·읽은 글자·질문 제안', kw:'실물화상기 웹캠 카메라 장면 사진 이미지 이해 작품 학습지' },
     { id:'textimage', ic:'🖼️', name:'텍스트로 이미지 만들기', desc:'글자가 실사·그림 이미지 개체로 바뀌어요', kw:'이미지 사진 그림 실사 일러스트 그려줘 만들어줘 토끼' },
+    { id:'imagesearch', ic:'🔎', name:'이미지 찾기', desc:'무료 라이선스 사진·그림을 골라 글자와 바꾸기', kw:'이미지 찾기 검색 사진 그림 무료 라이선스 토끼 찾아줘' },
     { id:'evaluate', ic:'📝', name:'학생 학습 자료 평가', desc:'잘한 점·보완할 점·다음 피드백 문장', kw:'평가 피드백 학생 작품 학습지 수준 근거' },
     { id:'expandq', ic:'🌿', name:'질문 확장하기', desc:'한 질문을 사실·개념·논쟁 갈래로 넓히기', kw:'질문 확장 넓히기 갈래 탐구 단계' },
     { id:'keywords', ic:'🏷️', name:'키워드 분류', desc:'적어 놓은 글을 상위 범주 아래 포함관계로만 분류하기', kw:'키워드 분류 묶기 범주 포함 상위 개념 정리' },
@@ -22629,7 +22658,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     empty: { label:'빈 칠판', hint:'수업을 여는 추천이에요', rec:['design','rehearsal','yesterday','debate'] },
     qr: { label:'QR 카드가 쌓였어요', hint:'학생 생각을 읽는 추천이에요', rec:['analysis','keywords','evaluate','thermo'] },
     object: { label:'개체를 선택했어요', hint:'선택한 개체를 키우는 추천이에요', rec:['transform','expandq','question','foil'] },
-    text: { label:'글상자를 선택했어요', hint:'글자를 이미지로 바꿀 수 있어요', rec:['textimage','transform','expandq','question'] },
+    text: { label:'글상자를 선택했어요', hint:'글자를 이미지로 바꿀 수 있어요', rec:['textimage','imagesearch','transform','expandq'] },
     image: { label:'이미지를 선택했어요', hint:'선택한 이미지를 읽는 추천이에요', rec:['scene','evaluate','expandq','transform'] },
     cam: { label:'웹캠·실물화상기 화면', hint:'보이는 장면을 읽는 추천이에요', rec:['scene','evaluate','design','levels'] },
     end: { label:'칠판에 수업이 쌓였어요', hint:'정리와 다음 걸음 추천이에요', rec:['keywords','summary','cleanup','nextpage'] }
@@ -23005,7 +23034,9 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       generatedImage: null
     };
     if (r.generatedImage && typeof r.generatedImage.src === 'string' &&
-        (/^(data:image\/(png|jpeg|webp|svg\+xml);|https:\/\/image\.pollinations\.ai\/)/.test(r.generatedImage.src)) &&
+        (/^(data:image\/(png|jpeg|webp|svg\+xml);|https:\/\/image\.pollinations\.ai\/)/.test(r.generatedImage.src) ||
+         (r.generatedImage.found && /^https:\/\//.test(r.generatedImage.src) &&
+          r.generatedImage.src.length < 2000)) &&
         r.generatedImage.src.length < 12000000) {
       out.generatedImage = {
         src: r.generatedImage.src,
@@ -23014,7 +23045,12 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
         width: Math.max(1, Math.min(4096, Math.round(Number(r.generatedImage.width) || 1024))),
         height: Math.max(1, Math.min(4096, Math.round(Number(r.generatedImage.height) || 768))),
         demo: !!r.generatedImage.demo,
-        model: cleanText(r.generatedImage.model, 80)
+        model: cleanText(r.generatedImage.model, 80),
+        /* final92: 찾은 이미지의 출처·라이선스 */
+        found: !!r.generatedImage.found,
+        attribution: cleanText(r.generatedImage.attribution, 300),
+        sourceUrl: /^https:\/\//.test(r.generatedImage.sourceUrl || '')
+          ? String(r.generatedImage.sourceUrl).slice(0, 500) : ''
       };
     }
     /* final85: 가림막 퀴즈는 판서 내용으로 여러 개(4~6개) */
@@ -23681,34 +23717,115 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
   /* final91: Gemini 이미지 한도(무료 등급 0 등)에 걸리면 키 없는 무료 이미지
      서비스로 한 번 더 시도한다. 보내는 것은 만들 것·스타일 문구뿐이며,
      학생 이름·API 키는 보내지 않는다. 무료 서비스라 안정성·품질은 보장되지 않는다. */
-  function callFreeImage(subject, style, signal) {
+  /* final92: 무료 서비스가 붐비면 "Busy right now" 안내 그림을 이미지인 척
+     돌려준다(final91에서 그 안내 그림이 그대로 개체가 됐다). 크림색 테두리·
+     아래쪽 안내 글자 띠를 픽셀로 감지해 절대 적용하지 않고, 간격을 두고
+     최대 3번까지 다시 시도한 뒤 실패로 알린다. */
+  function isBusyNoticeImage(img) {
+    try {
+      var w = img.naturalWidth, h = img.naturalHeight;
+      if (!w || !h) return false;
+      var cv = document.createElement('canvas');
+      var S = 160;
+      cv.width = S; cv.height = Math.max(1, Math.round(S * h / w));
+      var cx = cv.getContext('2d', { willReadFrequently: true });
+      cx.drawImage(img, 0, 0, cv.width, cv.height);
+      var d = cx.getImageData(0, 0, cv.width, cv.height).data;
+      var W = cv.width, H = cv.height;
+      function stats(x0, x1, y0, y1) {
+        var n = 0, cream = 0, dark = 0;
+        for (var y = y0; y < y1; y++) for (var x = x0; x < x1; x++) {
+          var i = (y * W + x) * 4, r = d[i], g = d[i + 1], b = d[i + 2];
+          /* 따뜻한 크림색만 센다(흰 배경 그림과 구분) */
+          if (r > 240 && g > 222 && g < 250 && b > 185 && b < 238 && r - b > 16) cream++;
+          if (r < 95 && g < 95 && b < 95) dark++;
+          n++;
+        }
+        return { cream: n ? cream / n : 0, dark: n ? dark / n : 0 };
+      }
+      var bottom = stats(0, W, Math.floor(H * 0.72), H);
+      var top = stats(0, W, 0, Math.max(1, Math.floor(H * 0.04)));
+      var left = stats(0, Math.max(1, Math.floor(W * 0.04)), 0, H);
+      var right = stats(Math.min(W - 1, Math.ceil(W * 0.96)), W, 0, H);
+      var center = stats(Math.floor(W * 0.2), Math.ceil(W * 0.8),
+        Math.floor(H * 0.08), Math.floor(H * 0.62));
+      var borderCream = (top.cream + left.cream + right.cream) / 3;
+      return bottom.cream > 0.5 && bottom.dark > 0.002 && bottom.dark < 0.14 &&
+        borderCream > 0.55 && center.cream < 0.5;
+    } catch (_) { return false; }
+  }
+  function abortableDelay(ms, signal) {
+    return new Promise(function (resolve, reject) {
+      var t = setTimeout(resolve, ms);
+      if (signal) signal.addEventListener('abort', function () {
+        clearTimeout(t);
+        var e = new Error('aborted'); e.name = 'AbortError'; reject(e);
+      }, { once: true });
+    });
+  }
+  function callFreeImageOnce(subject, style, signal) {
     var prompt = subject + (style === 'photo'
       ? ', photorealistic photograph, natural light, bright, centered, no text, no watermark'
       : ", warm friendly children's book illustration, bright colors, centered, no text, no watermark");
     var url = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt) +
       '?width=1024&height=768&nologo=true&seed=' + Math.floor(Math.random() * 1e9);
-    return new Promise(function (resolve, reject) {
-      var img = new Image();
-      img.crossOrigin = 'anonymous';
-      var timer = setTimeout(function () { cleanup(); reject(new Error('timeout')); }, 60000);
-      function cleanup() { clearTimeout(timer); img.onload = img.onerror = null; }
-      if (signal) signal.addEventListener('abort', function () {
-        cleanup(); var e = new Error('aborted'); e.name = 'AbortError'; reject(e);
+    var fetchPromise = fetch(url, { signal: signal }).then(function (res) {
+      if (!res.ok) throw new Error('free image http ' + res.status);
+      return res.blob();
+    }).then(function (blob) {
+      return new Promise(function (resolve, reject) {
+        var objUrl = URL.createObjectURL(blob);
+        var img = new Image();
+        img.onload = function () {
+          if (isBusyNoticeImage(img)) {
+            URL.revokeObjectURL(objUrl);
+            var busyErr = new Error('busy notice image');
+            busyErr.isBusy = true;
+            reject(busyErr);
+            return;
+          }
+          var src = url;
+          try {
+            var cv = document.createElement('canvas');
+            cv.width = img.naturalWidth || 1024; cv.height = img.naturalHeight || 768;
+            cv.getContext('2d').drawImage(img, 0, 0);
+            src = cv.toDataURL('image/jpeg', 0.9);
+          } catch (_) { /* 변환이 막히면 주소 그대로 쓴다 */ }
+          URL.revokeObjectURL(objUrl);
+          resolve({ src: src, model: '무료 이미지 서비스(Pollinations)' });
+        };
+        img.onerror = function () {
+          URL.revokeObjectURL(objUrl);
+          reject(new Error('free image failed'));
+        };
+        img.src = objUrl;
       });
-      img.onload = function () {
-        cleanup();
-        var src = url;
-        try {
-          var cv = document.createElement('canvas');
-          cv.width = img.naturalWidth || 1024; cv.height = img.naturalHeight || 768;
-          cv.getContext('2d').drawImage(img, 0, 0);
-          src = cv.toDataURL('image/jpeg', 0.9);
-        } catch (_) { /* CORS 막히면 주소 그대로 쓴다 */ }
-        resolve({ src: src, model: '무료 이미지 서비스(Pollinations)' });
-      };
-      img.onerror = function () { cleanup(); reject(new Error('free image failed')); };
-      img.src = url;
     });
+    return Promise.race([fetchPromise, abortableDelay(45000, signal).then(function () {
+      throw new Error('timeout');
+    })]);
+  }
+  function callFreeImage(subject, style, signal) {
+    var delays = [2500, 5000];
+    function attempt(n) {
+      return callFreeImageOnce(subject, style, signal).catch(function (err) {
+        if (err && err.name === 'AbortError') throw err;
+        if (n < delays.length) {
+          return abortableDelay(delays[n], signal).then(function () {
+            return attempt(n + 1);
+          });
+        }
+        if (err && err.isBusy) {
+          var busyErr = new Error('무료 이미지 서비스가 지금 붐벼서 안내 화면만 보내고 있어요. ' +
+            '간격을 두고 세 번 다시 시도했지만 이미지를 받지 못해, 안내 그림은 칠판에 올리지 않았어요. ' +
+            '잠시 뒤 다시 하거나 「🔎 이미지 찾기」로 무료 사진·그림을 골라 보세요.');
+          busyErr.isBusy = true;
+          throw busyErr;
+        }
+        throw err;
+      });
+    }
+    return attempt(0);
   }
   function callGeminiImage(subject, style, signal) {
     var prompt = 'Create one image for a Korean elementary school classroom board. ' +
@@ -23750,7 +23867,11 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
               return callFreeImage(subject, style, signal).then(function (free) {
                 lastCallStatus = 'ok'; lastUsedModel = free.model;
                 return free;
-              }, function () { lastCallStatus = 'fail'; throw err; });
+              }, function (freeErr) {
+                lastCallStatus = 'fail';
+                /* final92: 붐빔 안내를 걸러 낸 실패는 그 이유를 그대로 알린다 */
+                throw (freeErr && freeErr.isBusy) ? freeErr : err;
+              });
             }
             lastCallStatus = 'fail';
             if (res.status === 400 && /image|modality|aspect/i.test(msg)) {
@@ -23797,6 +23918,168 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
         img.src = got.src;
       });
     });
+  }
+  /* ---------- final92: 이미지 찾기 ----------
+     구글 이미지는 API 키·저작권·차단 문제가 있어 쓰지 않는다. 키 없이 쓸 수
+     있는 무료 라이선스 이미지(Openverse·Wikimedia Commons)를 찾아 썸네일
+     격자에서 고르면, 같은 페이지 그 자리에서 글자가 이미지로 바뀐다.
+     출처·라이선스는 미리보기와 개체 아래에 남긴다. */
+  var KO_EN_IMAGE = { '토끼':'rabbit','고양이':'cat','강아지':'dog','새':'bird','물고기':'fish',
+    '말':'horse','소':'cow','돼지':'pig','닭':'chicken','오리':'duck','사자':'lion','호랑이':'tiger',
+    '코끼리':'elephant','기린':'giraffe','원숭이':'monkey','곰':'bear','여우':'fox','늑대':'wolf',
+    '사슴':'deer','나비':'butterfly','벌':'bee','꽃':'flower','나무':'tree','산':'mountain',
+    '바다':'sea','강':'river','구름':'cloud','비':'rain','눈':'snow','태양':'sun','달':'moon',
+    '별':'star','집':'house','학교':'school','자동차':'car','기차':'train','비행기':'airplane',
+    '자전거':'bicycle','책':'book','사과':'apple','바나나':'banana','포도':'grapes','딸기':'strawberry',
+    '수박':'watermelon','당근':'carrot','감자':'potato','옥수수':'corn','빵':'bread','우유':'milk',
+    '지구':'earth','우주':'space','로켓':'rocket','공룡':'dinosaur','펭귄':'penguin','판다':'panda',
+    '캥거루':'kangaroo','하마':'hippopotamus','악어':'crocodile','개구리':'frog','거북이':'turtle',
+    '뱀':'snake','독수리':'eagle','부엉이':'owl','참새':'sparrow','잠자리':'dragonfly','개미':'ant',
+    '거미':'spider','달팽이':'snail','무지개':'rainbow','화산':'volcano','섬':'island','숲':'forest',
+    '사막':'desert','겨울':'winter','가을':'autumn leaves','북극곰':'polar bear','조개':'seashell' };
+  function imageSearchTerms(query) {
+    var terms = [query];
+    Object.keys(KO_EN_IMAGE).forEach(function (k) {
+      if (query.indexOf(k) >= 0 && terms.indexOf(KO_EN_IMAGE[k]) < 0) terms.push(KO_EN_IMAGE[k]);
+    });
+    return terms.slice(0, 2);
+  }
+  function stripHtmlText(v) {
+    return cleanText(String(v || '').replace(/<[^>]*>/g, ' '), 160);
+  }
+  var IMAGE_BLOCK_RE = /nude|naked|erotic|porn|genital|topless/i;
+  function searchOpenverse(term, filter) {
+    var url = 'https://api.openverse.org/v1/images/?q=' + encodeURIComponent(term) +
+      '&page_size=18&license_type=all&filter_dead=false&mature=false';
+    if (filter === 'photo') url += '&categories=photograph';
+    else if (filter === 'illustration') url += '&categories=illustration,digitized_artwork';
+    return fetch(url).then(function (res) {
+      if (!res.ok) throw new Error('openverse http ' + res.status);
+      return res.json();
+    }).then(function (data) {
+      return (data.results || []).map(function (x) {
+        return { title: cleanText(x.title, 120) || term,
+          thumb: x.thumbnail || x.url, url: x.url,
+          width: x.width || 1024, height: x.height || 768,
+          creator: cleanText(x.creator, 80),
+          license: ('CC ' + (x.license || '')).toUpperCase() +
+            (x.license_version ? ' ' + x.license_version : ''),
+          source: cleanText(x.source, 40) || 'Openverse',
+          page: x.foreign_landing_url || '' };
+      }).filter(function (x) {
+        return x.url && x.thumb && !IMAGE_BLOCK_RE.test(x.title);
+      });
+    });
+  }
+  function searchWikimedia(term, filter) {
+    var q = term + (filter === 'illustration' ? ' illustration'
+      : filter === 'photo' ? ' photograph' : '') + ' filetype:bitmap';
+    var url = 'https://commons.wikimedia.org/w/api.php?action=query&generator=search' +
+      '&gsrsearch=' + encodeURIComponent(q) + '&gsrnamespace=6&gsrlimit=18' +
+      '&prop=imageinfo&iiprop=' + encodeURIComponent('url|size|mime|extmetadata') +
+      '&iiurlwidth=1024&format=json&origin=*';
+    return fetch(url).then(function (res) {
+      if (!res.ok) throw new Error('wikimedia http ' + res.status);
+      return res.json();
+    }).then(function (data) {
+      var pages = (data.query && data.query.pages) || {};
+      return Object.keys(pages).map(function (k) { return pages[k]; })
+        .sort(function (a, b) { return (a.index || 99) - (b.index || 99); })
+        .map(function (pg) {
+          var info = (pg.imageinfo || [])[0] || {};
+          var meta = info.extmetadata || {};
+          var title = String(pg.title || '').replace(/^File:/, '')
+            .replace(/\.[a-z0-9]+$/i, '').replace(/_/g, ' ');
+          var full = info.thumburl || info.url || '';
+          return { title: cleanText(title, 120) || term,
+            thumb: full.replace(/\/1024px-/, '/400px-'), url: full,
+            width: info.thumbwidth || info.width || 1024,
+            height: info.thumbheight || info.height || 768,
+            creator: stripHtmlText(meta.Artist && meta.Artist.value),
+            license: stripHtmlText(meta.LicenseShortName && meta.LicenseShortName.value),
+            source: 'Wikimedia Commons', page: info.descriptionurl || '',
+            mime: info.mime || '' };
+        }).filter(function (x) {
+          return x.url && x.thumb && /^image\/(jpeg|png|webp)$/.test(x.mime) &&
+            !IMAGE_BLOCK_RE.test(x.title);
+        });
+    });
+  }
+  function searchFreeImages(query, filter) {
+    var terms = imageSearchTerms(query);
+    var jobs = [];
+    terms.forEach(function (term) {
+      jobs.push(searchOpenverse(term, filter));
+      jobs.push(searchWikimedia(term, filter));
+    });
+    return Promise.allSettled(jobs).then(function (settled) {
+      var seen = {}, out = [], anyOk = false;
+      settled.forEach(function (r) {
+        if (r.status !== 'fulfilled') return;
+        anyOk = true;
+        (r.value || []).forEach(function (item) {
+          if (seen[item.url]) return;
+          seen[item.url] = 1;
+          out.push(item);
+        });
+      });
+      if (!anyOk) {
+        throw new Error('이미지 검색 서버에 닿지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.');
+      }
+      return out.slice(0, 24);
+    });
+  }
+  function attributionOf(item) {
+    var bits = [];
+    if (item.creator) bits.push(item.creator);
+    if (item.license) bits.push(item.license);
+    bits.push(item.source || '무료 라이선스 이미지');
+    return bits.join(' · ');
+  }
+  /* 고른 이미지를 보드 안에 넣을 수 있게 데이터로 가져온다(최대 1280px).
+     보안 제한으로 못 가져오면 원본 주소를 그대로 쓴다. */
+  function fetchFoundImage(item) {
+    return fetch(item.url).then(function (res) {
+      if (!res.ok) throw new Error('image http ' + res.status);
+      return res.blob();
+    }).then(function (blob) {
+      return new Promise(function (resolve, reject) {
+        var objUrl = URL.createObjectURL(blob);
+        var img = new Image();
+        img.onload = function () {
+          try {
+            var scale = Math.min(1, 1280 / Math.max(1, img.naturalWidth));
+            var cv = document.createElement('canvas');
+            cv.width = Math.max(1, Math.round(img.naturalWidth * scale));
+            cv.height = Math.max(1, Math.round(img.naturalHeight * scale));
+            cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+            var src = cv.toDataURL('image/jpeg', 0.88);
+            URL.revokeObjectURL(objUrl);
+            resolve({ src: src, width: cv.width, height: cv.height });
+          } catch (e) { URL.revokeObjectURL(objUrl); reject(e); }
+        };
+        img.onerror = function () {
+          URL.revokeObjectURL(objUrl);
+          reject(new Error('image load failed'));
+        };
+        img.src = objUrl;
+      });
+    }).catch(function () {
+      return { src: item.url, width: item.width || 1024, height: item.height || 768 };
+    });
+  }
+  function foundImageResult(subject, filter, item, got) {
+    var attribution = attributionOf(item);
+    return {
+      title: subject + ' · 찾은 이미지',
+      summary: '무료 라이선스 이미지를 찾았어요. 출처: ' + attribution,
+      sections: [], missionSteps: [], question: '',
+      generatedImage: { src: got.src, subject: subject,
+        style: filter === 'illustration' ? 'illustration' : 'photo',
+        width: got.width, height: got.height, demo: false,
+        model: item.source || '무료 라이선스 이미지',
+        found: true, attribution: attribution, sourceUrl: item.page || '' }
+    };
   }
   function demoResult(actionId, ctx, userText, manualNames) {
     var topic = topicOf(ctx);
@@ -24061,6 +24344,11 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     }
     /* final90: "토끼 실사 이미지 만들어줘" / "토끼 그림 그려줘"는 이미지 생성으로.
        도형 단어(정오각형 등)는 아래 도형 규칙이 먼저 잡지 않게, 이미지 말이 있을 때만. */
+    /* final92: "토끼 이미지 찾아줘"는 만들기가 아니라 이미지 찾기로 */
+    if (/이미지|사진|그림/.test(t) && /찾아|검색/.test(t) &&
+        !/문제|퀴즈|게임|그래프|분류/.test(t)) {
+      return { kind:'action', actionId:'imagesearch', text:t };
+    }
     var imgReq = parseImageRequest(t);
     if (imgReq && imgReq.subject && !/문제|퀴즈|게임|그래프|분류/.test(t)) {
       return { kind:'action', actionId:'textimage', text:t };
@@ -25671,7 +25959,8 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
        다음 페이지 생성·칠판 정리(이미 새 페이지로 감). */
     var structSame = !!(STRUCT_ACTIONS[actionId] && structMode === 'same');
     var structNext = !structSame && actionId !== 'safety' &&
-      actionId !== 'nextpage' && actionId !== 'cleanup' && actionId !== 'textimage';
+      actionId !== 'nextpage' && actionId !== 'cleanup' && actionId !== 'textimage' &&
+      actionId !== 'imagesearch';
     var structPageId = null;
     var structSrc = selectedEl();
     if (structSame) {
@@ -25920,7 +26209,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       }
       if (created) selectOverlayElement(created);
       if (typeof updateConnectors === 'function') updateConnectors();
-    } else if (actionId === 'textimage') {
+    } else if (actionId === 'textimage' || actionId === 'imagesearch') {
       /* final90: 같은 페이지에서 글자가 이미지로 바뀐다.
          선택한 글상자가 있으면 그 자리에서 교체하고 원래 글은 사라진다
          (Ctrl+Z로 복원). 연결선은 자연스럽게 정리한다.
@@ -25955,7 +26244,8 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       var assetImg = new Image();
       assetImg.src = gen.src;
       state.assetStore.set(assetKey, { src: gen.src, img: assetImg,
-        width: gen.width || 1024, height: gen.height || 768, mediaType: 'image' });
+        width: gen.width || 1024, height: gen.height || 768, mediaType: 'image',
+        attribution: gen.attribution || '' });
       created = createImageOverlay(assetKey, {
         left: imgLeft, top: imgTop, width: imgW, height: imgH,
         origWidth: gen.width || 1024, origHeight: gen.height || 768,
@@ -26102,7 +26392,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       '<button type="button" class="ai-icon-btn" id="ai-close-btn" title="닫기 (Esc)">✕</button></div>' +
       '<div class="ai-body" id="ai-body"></div>' +
       '<div class="ai-foot"><span class="ai-mode" id="ai-mode"></span>' +
-      '<button type="button" class="ai-btn" id="ai-all-btn">전체 28개 기능</button></div>';
+      '<button type="button" class="ai-btn" id="ai-all-btn">전체 29개 기능</button></div>';
     document.body.appendChild(panel);
     bodyEl = panel.querySelector('#ai-body');
     footEl = panel.querySelector('.ai-foot');
@@ -26232,7 +26522,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
           '<span class="ai-card-arrow">›</span></button>'
         : '') +
       '<div class="ai-rec-label">' + (q ? '검색 결과 ' + list.length + '개 (체크와 무관하게 전체 검색)'
-        : showAll ? (checkedIds ? '체크한 기능 ' + list.length + '개 / 전체 28개' : '전체 28개 기능')
+        : showAll ? (checkedIds ? '체크한 기능 ' + list.length + '개 / 전체 29개' : '전체 29개 기능')
         : '지금 추천 ' + list.length + '개') + '</div>' +
       '<div class="ai-check-bar"><span>' + checkInfo + '</span>' +
       (checkedIds ? '<button type="button" class="ai-btn" id="ai-check-reset">체크 초기화 (전체 보기)</button>' : '') +
@@ -26368,7 +26658,10 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     var curSubject = cleanText(subject, 120) || selText;
     var curStyle = style === 'photo' ? 'photo' : 'illustration';
     bodyEl.innerHTML =
-      '<div class="ai-preview"><div class="ai-rec-label">🖼️ 텍스트로 이미지 만들기</div>' +
+      '<div class="ai-preview"><div class="ai-mode-row" role="group" aria-label="이미지 방법 선택">' +
+      '<button type="button" class="on" id="ai-mode-make">🖼️ AI로 만들기</button>' +
+      '<button type="button" id="ai-mode-find">🔎 이미지 찾기</button></div>' +
+      '<div class="ai-rec-label">🖼️ 텍스트로 이미지 만들기</div>' +
       '<h3>글자가 이미지로 바뀌어요</h3>' +
       '<p class="ai-sum">' + (selText
         ? '선택한 글상자 “' + esc(selText) + '”가 같은 페이지, 그 자리에서 이미지로 바뀌어요. 원래 글은 사라지고 Ctrl+Z로 되돌릴 수 있어요.'
@@ -26384,7 +26677,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       '>🎨 그림<small>일러스트로</small></button></div>' +
       '<p class="ai-note">' + (isDemo()
         ? '지금은 데모 모드라 자리표시 그림으로 흐름만 보여드려요. API 키를 넣으면 실제 이미지가 만들어져요.'
-        : '이미지 생성은 텍스트보다 사용량이 클 수 있고, 무료 등급 키는 이미지 한도가 0이라 안 될 수 있어요. 그때는 무료 이미지 서비스로 한 번 더 시도해요(만들 것 문구만 전송). 만든 이미지는 보드 JSON 저장 시 파일 안에 함께 들어가요.') +
+        : '이미지 생성은 텍스트보다 사용량이 클 수 있고, 무료 등급 키는 이미지 한도가 0이라 안 될 수 있어요. 그때는 무료 이미지 서비스로 다시 시도해요(만들 것 문구만 전송). 붐빔 안내 그림이 오면 걸러 내고 재시도해 칠판에 올리지 않아요. 만든 이미지는 보드 JSON 저장 시 파일 안에 함께 들어가요.') +
       '</p><div id="ai-status"></div>' +
       '<div class="ai-actions"><button type="button" class="ai-btn primary" id="ai-img-make">이미지 만들기</button>' +
       '<button type="button" class="ai-btn" id="ai-img-cancel">취소</button></div></div>';
@@ -26416,7 +26709,124 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       }
     });
     document.getElementById('ai-img-cancel').addEventListener('click', function () { renderMain(''); });
+    document.getElementById('ai-mode-find').addEventListener('click', function () {
+      renderImageSearchForm(cleanText(subjectEl.value, 120), curStyle);
+    });
     setTimeout(function () { try { subjectEl.focus(); } catch (_) {} }, 60);
+  }
+  /* final92: 이미지 찾기 폼 — 무료 라이선스 썸네일 격자에서 골라 교체 */
+  function renderImageSearchForm(subject, filter) {
+    view = 'imagesearch-form';
+    var sel = selectedEl();
+    var selText = sel && sel.dataset.kind === 'text' ? overlayText(sel) : '';
+    var ctxAtOpen = collectContext('imagesearch');
+    var curSubject = cleanText(subject, 120) || selText;
+    var curFilter = filter === 'photo' || filter === 'illustration' ? filter : 'all';
+    var searching = false;
+    bodyEl.innerHTML =
+      '<div class="ai-preview"><div class="ai-mode-row" role="group" aria-label="이미지 방법 선택">' +
+      '<button type="button" id="ai-mode-make">🖼️ AI로 만들기</button>' +
+      '<button type="button" class="on" id="ai-mode-find">🔎 이미지 찾기</button></div>' +
+      '<div class="ai-rec-label">🔎 이미지 찾기 · 무료 라이선스</div>' +
+      '<h3>사진·그림을 골라 글자와 바꿔요</h3>' +
+      '<p class="ai-sum">' + (selText
+        ? '고른 이미지가 같은 페이지, “' + esc(selText) + '” 자리에서 글자와 바뀌어요. Ctrl+Z로 되돌릴 수 있어요.'
+        : '썸네일을 고르면 같은 페이지 가운데에 이미지 개체로 올라가요.') +
+      '</p>' +
+      '<label class="ai-field" for="ai-find-subject">찾을 것</label>' +
+      '<input class="ai-input" id="ai-find-subject" type="text" placeholder="예: 토끼" value="' +
+      esc(curSubject) + '" style="width:100%;box-sizing:border-box" aria-label="찾을 것">' +
+      '<div class="ai-style-row" role="group" aria-label="이미지 종류 선택">' +
+      '<button type="button" data-find-filter="all"' + (curFilter === 'all' ? ' class="on"' : '') +
+      '>전체<small>사진·그림 모두</small></button>' +
+      '<button type="button" data-find-filter="photo"' + (curFilter === 'photo' ? ' class="on"' : '') +
+      '>📷 실사<small>사진만</small></button>' +
+      '<button type="button" data-find-filter="illustration"' + (curFilter === 'illustration' ? ' class="on"' : '') +
+      '>🎨 그림<small>일러스트만</small></button></div>' +
+      '<p class="ai-note">구글 이미지 대신 무료 라이선스 이미지(Openverse·Wikimedia Commons)를 찾아요. 출처·라이선스는 개체 아래에 남겨요.</p>' +
+      '<div id="ai-status"></div><div id="ai-find-results"></div>' +
+      '<div class="ai-actions"><button type="button" class="ai-btn primary" id="ai-find-search">이미지 검색</button>' +
+      '<button type="button" class="ai-btn" id="ai-find-cancel">취소</button></div></div>';
+    var subjectEl = document.getElementById('ai-find-subject');
+    var resultsEl = document.getElementById('ai-find-results');
+    subjectEl.addEventListener('compositionstart', function () { subjectEl.dataset.composing = '1'; });
+    subjectEl.addEventListener('compositionend', function () { delete subjectEl.dataset.composing; });
+    bodyEl.querySelectorAll('[data-find-filter]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        curFilter = btn.dataset.findFilter;
+        bodyEl.querySelectorAll('[data-find-filter]').forEach(function (b) {
+          b.classList.toggle('on', b === btn);
+        });
+        if (cleanText(subjectEl.value, 120)) doSearch();
+      });
+    });
+    function pick(item, subj) {
+      if (searching) return;
+      searching = true;
+      showStatus('고른 이미지를 가져오는 중이에요…', false);
+      fetchFoundImage(item).then(function (got) {
+        searching = false;
+        pending = { actionId: 'imagesearch',
+          result: normalizeResult(foundImageResult(subj, curFilter, item, got), 'imagesearch', ctxAtOpen),
+          ctx: ctxAtOpen, userText: subj, demo: false,
+          manualNames: [], kwDraft: '', note: '' };
+        pending.result.requestText = subj;
+        panel.classList.remove('hidden');
+        renderPreview();
+      }).catch(function () {
+        searching = false;
+        showStatus('고른 이미지를 가져오지 못했어요. 다른 썸네일을 골라 보세요.', true);
+      });
+    }
+    function doSearch() {
+      var subj = cleanText(subjectEl.value, 120);
+      if (!subj) {
+        showStatus('찾을 것을 적어 주세요. 예: 토끼', true);
+        subjectEl.focus();
+        return;
+      }
+      if (searching) return;
+      searching = true;
+      resultsEl.innerHTML = '';
+      showStatus('“' + subj + '” 무료 라이선스 이미지를 찾는 중이에요…', false);
+      searchFreeImages(subj, curFilter).then(function (items) {
+        searching = false;
+        if (!items.length) {
+          showStatus('“' + subj + '” 이미지를 찾지 못했어요. 다른 말로 바꿔 보거나 전체 종류로 다시 찾아 보세요.', true);
+          return;
+        }
+        showStatus(items.length + '개를 찾았어요. 마음에 드는 썸네일을 눌러 주세요.', false);
+        resultsEl.innerHTML = '<div class="ai-img-grid">' + items.map(function (item, i) {
+          return '<button type="button" class="ai-img-cell" data-find-idx="' + i + '" title="' +
+            esc(item.title + ' · ' + attributionOf(item)) + '">' +
+            '<img loading="lazy" alt="' + esc(item.title) + '" src="' + esc(item.thumb) + '">' +
+            '<span>' + esc(item.title) + '</span>' +
+            '<small>' + esc(attributionOf(item)) + '</small></button>';
+        }).join('') + '</div>';
+        resultsEl.querySelectorAll('[data-find-idx]').forEach(function (cell) {
+          cell.addEventListener('click', function () {
+            pick(items[Number(cell.dataset.findIdx)], subj);
+          });
+        });
+      }).catch(function (err) {
+        searching = false;
+        showStatus(err && err.message ? err.message
+          : '이미지를 찾지 못했어요. 잠시 뒤 다시 시도해 주세요.', true);
+      });
+    }
+    document.getElementById('ai-find-search').addEventListener('click', doSearch);
+    subjectEl.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && !e.isComposing && !subjectEl.dataset.composing) {
+        e.preventDefault(); e.stopPropagation(); doSearch();
+      }
+    });
+    document.getElementById('ai-find-cancel').addEventListener('click', function () { renderMain(''); });
+    document.getElementById('ai-mode-make').addEventListener('click', function () {
+      renderTextImageForm(cleanText(subjectEl.value, 120),
+        curFilter === 'photo' ? 'photo' : 'illustration');
+    });
+    if (curSubject) doSearch();
+    else setTimeout(function () { try { subjectEl.focus(); } catch (_) {} }, 60);
   }
   function renderLoading(actionId, ctx) {
     view = 'loading';
@@ -26441,13 +26851,13 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       (r.safety && r.safety.length
         ? '<div class="ai-sec ai-warn"><h4>🛡️ 선생님만 보는 경고</h4><ul>' +
           r.safety.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul></div>' : '') +
-      (pending.actionId === 'datagraph' || pending.actionId === 'textimage' || r.dataGraph ? '' : r.sections.map(function (s) {
+      (pending.actionId === 'datagraph' || pending.actionId === 'textimage' || pending.actionId === 'imagesearch' || r.dataGraph ? '' : r.sections.map(function (s) {
         return '<div class="ai-sec"><h4>' + esc(s.heading) + '</h4><ul>' +
           s.items.map(function (i) { return '<li>' + esc(i) + '</li>'; }).join('') + '</ul></div>';
       }).join('')) +
-      (r.missionSteps.length && ['keywords','links','free','datagraph','textimage'].indexOf(pending.actionId) < 0 && !r.dataGraph ? '<div class="ai-sec"><h4>미션 단계</h4><ul><li>' +
+      (r.missionSteps.length && ['keywords','links','free','datagraph','textimage','imagesearch'].indexOf(pending.actionId) < 0 && !r.dataGraph ? '<div class="ai-sec"><h4>미션 단계</h4><ul><li>' +
         esc(r.missionSteps.join(' → ')) + '</li></ul></div>' : '') +
-      (r.question && ['keywords','links','free','datagraph','textimage'].indexOf(pending.actionId) < 0 && !r.dataGraph ? '<div class="ai-sec"><h4>탐구 질문</h4><ul><li>' + esc(r.question) + '</li></ul></div>' : '') +
+      (r.question && ['keywords','links','free','datagraph','textimage','imagesearch'].indexOf(pending.actionId) < 0 && !r.dataGraph ? '<div class="ai-sec"><h4>탐구 질문</h4><ul><li>' + esc(r.question) + '</li></ul></div>' : '') +
       (pending.actionId === 'keywords'
         ? '<div class="ai-sec"><h4>🏷️ 키워드 (빼거나 더한 뒤 다시 분류할 수 있어요)</h4>' +
           '<div class="ai-kw-chips">' + (r.keywords || []).map(function (k, i) {
@@ -26462,7 +26872,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
           '</div>'
         : '') +
       (r.miniapp && r.miniapp.questions && r.miniapp.questions.length &&
-          pending.actionId !== 'links' && pending.actionId !== 'datagraph' && pending.actionId !== 'textimage' && !r.dataGraph &&
+          pending.actionId !== 'links' && pending.actionId !== 'datagraph' && pending.actionId !== 'textimage' && pending.actionId !== 'imagesearch' && !r.dataGraph &&
           (pending.actionId !== 'free' || r.freeKind === 'quiz')
         ? '<div class="ai-sec"><h4>🎮 칠판에 생길 퀴즈 ' + r.miniapp.questions.length + '문제</h4><ul>' +
           r.miniapp.questions.map(function (q, qi) {
@@ -26536,9 +26946,11 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       (r.graph && ['formula','shape','wordproblem'].indexOf(pending.actionId) >= 0
         ? '<div class="ai-sec"><h4>📈 조작 개체</h4><ul><li>' + esc(r.graph.type) +
           ' · a=' + r.graph.a + ', b=' + r.graph.b + ', c=' + r.graph.c + ' (슬라이더로 조절)</li></ul></div>' : '') +
-      (pending.actionId === 'textimage' && r.generatedImage
-        ? '<div class="ai-sec"><h4>🖼️ ' + esc(r.generatedImage.subject) + ' · ' +
-          (r.generatedImage.style === 'photo' ? '실사' : '그림') +
+      ((pending.actionId === 'textimage' || pending.actionId === 'imagesearch') && r.generatedImage
+        ? '<div class="ai-sec"><h4>' + (pending.actionId === 'imagesearch' ? '🔎 ' : '🖼️ ') +
+          esc(r.generatedImage.subject) + ' · ' +
+          (pending.actionId === 'imagesearch' ? '찾은 이미지'
+            : (r.generatedImage.style === 'photo' ? '실사' : '그림')) +
           (r.generatedImage.demo ? ' · 데모 자리표시' : (r.generatedImage.model ? ' · ' + esc(r.generatedImage.model) : '')) + '</h4>' +
           '<img class="ai-img-preview" alt="' + esc(r.generatedImage.subject) + ' 이미지 미리보기" src="' +
           r.generatedImage.src + '">' +
@@ -26546,7 +26958,13 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
           (pending.ctx && pending.ctx.selected && pending.ctx.selected.kind === 'text'
             ? '적용하면 같은 페이지에서 그 글상자가 이 이미지로 바뀌어요. 원래 글은 사라지고 Ctrl+Z로 되돌릴 수 있어요.'
             : '적용하면 같은 페이지 가운데에 이미지 개체로 올라가요.') +
-          ' 보드 JSON으로 저장하면 그림 데이터가 파일 안에 함께 들어가 파일이 커질 수 있어요.</p></div>'
+          ' 보드 JSON으로 저장하면 그림 데이터가 파일 안에 함께 들어가 파일이 커질 수 있어요.</p>' +
+          (r.generatedImage.attribution
+            ? '<p class="ai-note">출처: ' + esc(r.generatedImage.attribution) +
+              (r.generatedImage.sourceUrl
+                ? ' · <a href="' + esc(r.generatedImage.sourceUrl) + '" target="_blank" rel="noopener" style="color:#fbcfe8">원본 보기</a>'
+                : '') + '</p>'
+            : '') + '</div>'
         : '') +
       (pending.note ? '<div class="ai-sec ai-warn"><h4>⚠️ 안내</h4><ul><li>' + esc(pending.note) + '</li></ul></div>' : '') +
       (STRUCT_ACTIONS[pending.actionId]
@@ -26559,7 +26977,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
           '개 자체를 왼쪽 기준으로 잇고·묶고·옮겨요. 분류 라벨은 은박지로 가려 긁으면 드러나요. 분석·정리류는 최소 요약 배지만 붙어요. 원래 글은 지우지 않아요.</li>' +
           '<li><b>다음 페이지에 구조화</b> · 원래 글은 이 페이지에 그대로 두고, 결과는 새 판서 페이지에 글씨 2pt 크게 만들어져요.</li>') +
           '</ul></div>'
-        : pending.actionId === 'textimage'
+        : (pending.actionId === 'textimage' || pending.actionId === 'imagesearch')
         ? '<p class="ai-note">다음 페이지가 아니라 <b>같은 페이지</b>에 올려요. 이동·크기·연결·페이지 보내기는 다른 이미지 개체와 같아요.</p>'
         : pending.actionId === 'safety'
         ? '<p class="ai-note">안전 경고는 선생님 패널에만 보여요. 칠판에는 확인 배지만 남아요.</p>'
@@ -26574,11 +26992,12 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
           '<button type="button" class="ai-btn" id="ai-preview-cancel">취소</button></div></div>'
         : '<div class="ai-actions"><button type="button" class="ai-btn primary" id="ai-apply-btn">' +
           (pending.actionId === 'safety' ? '확인 배지 남기기'
-            : pending.actionId === 'textimage'
+            : (pending.actionId === 'textimage' || pending.actionId === 'imagesearch')
             ? (pending.ctx && pending.ctx.selected && pending.ctx.selected.kind === 'text'
                 ? '글자를 이미지로 바꾸기' : '같은 페이지에 올리기')
             : '다음 페이지에 적용') + '</button>' +
-          '<button type="button" class="ai-btn" id="ai-regen-btn">다시 만들기</button>' +
+          '<button type="button" class="ai-btn" id="ai-regen-btn">' +
+          (pending.actionId === 'imagesearch' ? '다시 찾기' : '다시 만들기') + '</button>' +
           '<button type="button" class="ai-btn" id="ai-preview-cancel">취소</button></div></div>');
     /* final88: 자료 그래프 미리보기 입력 바인딩.
        입력 중에는 다시 그리지 않아 한글 조합이 끊기지 않는다. */
@@ -26680,7 +27099,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       if (structMode !== 'same' && p.actionId !== 'safety' &&
           !createdApply && newApplyCount === 0) {
         renderApplyFailure(p, structMode,
-          p.actionId === 'textimage'
+          (p.actionId === 'textimage' || p.actionId === 'imagesearch')
             ? '적용은 끝났지만 이미지 개체가 만들어지지 않았어요.'
             : '적용은 끝났지만 다음 페이지에 새 개체가 만들어지지 않았어요.');
         return;
@@ -26692,7 +27111,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
           ? '기존 글상자 자체를 구조화했어요. Ctrl+Z 한 번으로 원래 배치·연결이 돌아와요.'
           : p.actionId === 'safety'
           ? '안전 코치 확인 배지를 남겼어요. 경고는 선생님 패널에만 있어요.'
-          : p.actionId === 'textimage'
+          : (p.actionId === 'textimage' || p.actionId === 'imagesearch')
           ? '같은 페이지에 이미지로 올렸어요. Ctrl+Z로 되돌릴 수 있어요.'
           : '다음 판서 페이지에 만들었어요. 원래 글은 앞 페이지에 있어요. Ctrl+Z로 되돌릴 수 있어요.', 2200);
       }
@@ -26704,6 +27123,11 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     var applySameBtn = document.getElementById('ai-apply-same-btn');
     if (applySameBtn) applySameBtn.addEventListener('click', function () { doApply('same'); });
     document.getElementById('ai-regen-btn').addEventListener('click', function () {
+      if (pending.actionId === 'imagesearch') {
+        renderImageSearchForm(pending.userText,
+          pending.result.generatedImage ? pending.result.generatedImage.style : 'all');
+        return;
+      }
       runAction(pending.actionId, pending.userText, true, pending.manualNames);
     });
     if (pending.actionId === 'keywords') {
@@ -26754,7 +27178,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
   /* final89: 구현 실패 리포트. 자동 발송하지 않고, 선생님이 확인한 뒤
      메일 앱으로 보내거나 내용을 복사해 뮤즈에게 붙여넣을 수 있게 한다.
      API 키·학생 이름·칠판 내용은 넣지 않는다. */
-  var APP_BUILD_LABEL = 'DamPle+ Class Studio final90';
+  var APP_BUILD_LABEL = 'DamPle+ Class Studio final92';
   function reportSafeText(text, max) {
     return cleanText(text, max || 300)
       .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[이메일 제외]')
@@ -26772,7 +27196,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       '요청: ' + (reportSafeText(userText, 300) || '(요청 문구 없음)') + '\n' +
       '실패 이유: ' + reportSafeText(reason, 500) + '\n' +
       '모드: ' + (isDemo() ? '데모 모드' : 'API 모드') + '\n' +
-      '고쳐 주세요. 다음 페이지에 결과물이 만들어지지 않았어요.';
+      '고쳐 주세요. 결과물이 만들어지지 않았어요.';
   }
   function failureReportHtml(actionId, userText, reason) {
     var body = failureReportText(actionId, userText, reason);
@@ -26878,6 +27302,22 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       if (wsCmd) { closePanel(); createWordShapesFromCommand(wsCmd); return; }
     }
     openPanel(false);
+    /* final92: 이미지 찾기는 검색 폼(썸네일 격자)을 먼저 연다 */
+    if (actionId === 'imagesearch') {
+      var topicElF = document.getElementById('ai-topic-input');
+      var rawFind = cleanText(userText || (topicElF ? topicElF.value : ''), 300);
+      var findSubject = rawFind
+        .replace(/이미지|사진|그림|일러스트/g, ' ')
+        .replace(/찾아\s*줘|찾아\s*주세요|검색해\s*줘|검색|찾아|줘|주세요/g, ' ')
+        .replace(/\s(을|를|은|는)(?=\s|$)/g, ' ')
+        .replace(/\s+/g, ' ').trim();
+      var selF = selectedEl();
+      renderImageSearchForm(findSubject ||
+        (selF && selF.dataset.kind === 'text' ? overlayText(selF) : ''),
+        /그림|일러스트/.test(rawFind) ? 'illustration'
+          : /실사|사진/.test(rawFind) ? 'photo' : 'all');
+      return;
+    }
     /* final90: 이미지 만들기는 실사/그림 선택을 먼저 받는다.
        자유 입력에 스타일이 적혀 있으면 바로 만들고, 아니면 선택 폼을 연다. */
     if (actionId === 'textimage' && !textImageChoice) {
@@ -27151,7 +27591,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       }
       if (kind === 'text' && ctrl && !ctrl.querySelector('.ai-textimage-btn')) {
         var ib = document.createElement('button');
-        ib.type = 'button'; ib.textContent = '🖼️ 이미지로';
+        ib.type = 'button'; ib.textContent = '🖼️ 만들기';
         ib.title = '텍스트로 이미지 만들기: 이 글자가 실사·그림 이미지로 바뀌어요';
         ib.className = 'ai-textimage-btn px-1.5 py-0.5 rounded text-[10px] font-extrabold transition';
         ib.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
@@ -27162,6 +27602,25 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
           runAction('textimage', overlayText(el));
         });
         ctrl.insertBefore(ib, ctrl.firstChild);
+        if (el.classList.contains('selected') && typeof updateOverlayControlPosition === 'function') {
+          updateOverlayControlPosition(el);
+        }
+      }
+      if (kind === 'text' && ctrl && !ctrl.querySelector('.ai-imagesearch-btn')) {
+        var fb = document.createElement('button');
+        fb.type = 'button'; fb.textContent = '🔎 찾기';
+        fb.title = '이미지 찾기: 무료 라이선스 사진·그림을 골라 이 글자와 바꿔요';
+        fb.className = 'ai-imagesearch-btn px-1.5 py-0.5 rounded text-[10px] font-extrabold transition';
+        fb.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+        fb.addEventListener('click', function (e) {
+          e.stopPropagation();
+          selectOverlayElement(el);
+          runAction('imagesearch', overlayText(el));
+        });
+        var ibEl = ctrl.querySelector('.ai-textimage-btn');
+        if (ibEl && ibEl.nextSibling) ctrl.insertBefore(fb, ibEl.nextSibling);
+        else if (ibEl) ctrl.appendChild(fb);
+        else ctrl.insertBefore(fb, ctrl.firstChild);
         if (el.classList.contains('selected') && typeof updateOverlayControlPosition === 'function') {
           updateOverlayControlPosition(el);
         }
