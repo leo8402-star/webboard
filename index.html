@@ -3370,7 +3370,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
           <div class="space-y-1.5 text-zinc-300">
             <div class="sc-row flex items-center justify-between gap-2"><span>실행 취소 / 다시 실행</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">Ctrl+Z / Ctrl+Y</kbd></div>
             <div class="sc-row flex items-center justify-between gap-2"><span>선택 개체 복사 / 붙여넣기 / 복제</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">Ctrl+C · V · D</kbd></div>
-            <div class="sc-row flex items-center justify-between gap-2"><span>개체 곡선 연결 (키보드 없이 가능)</span><kbd class="px-1.5 py-0.5 rounded bg-sky-900/60 border border-sky-500/50 font-mono text-[11px] text-sky-200">개체 0.4초 길게 눌러 다른 개체로 드래그 (도구·편집 중 무관) / 선택 바 🔗연결 / Tab</kbd></div>
+            <div class="sc-row flex items-center justify-between gap-2"><span>개체 곡선 연결 (키보드 없이 가능)</span><kbd class="px-1.5 py-0.5 rounded bg-sky-900/60 border border-sky-500/50 font-mono text-[11px] text-sky-200">개체 어디든 0.4초 길게 눌러 다른 개체로 드래그 (가림판·차트·이미지·QR·인터넷 창 포함) / 선택 바 🔗연결·◀페이지·페이지▶ / Tab</kbd></div>
             <div class="sc-row flex items-center justify-between gap-2"><span>개체 위치 잠금 / 해제</span><kbd class="px-1.5 py-0.5 rounded bg-amber-900/50 border border-amber-500/50 font-mono text-[11px] text-amber-200">선택 바 🔒잠금</kbd></div>
             <div class="sc-row flex items-center justify-between gap-2"><span>선택 개체 · 연결선 삭제</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">Delete / Backspace</kbd></div>
             <div class="sc-row flex items-center justify-between gap-2"><span>판서·카드 숨기기 / 보이기</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">H</kbd></div>
@@ -3783,8 +3783,8 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
     /* final77: 구조화 결과 카드(curtain·ai)를 판서 페이지 소속으로 보관한다.
        텍스트와 같은 페이지 소속이며, 공통 개체(차트·이미지·QR 등)는 그대로 공통이다. */
     function cloneAnnObjects(arr) {
-      return cloneOverlays((arr || []).filter(item => item &&
-        (item.kind === 'curtain' || item.kind === 'ai')));
+      /* final85: 모든 개체 종류를 판서 페이지 소속으로 보관할 수 있다 */
+      return cloneOverlays((arr || []).filter(item => item && item.kind !== 'text'));
     }
 
     function makeAnnPage(strokes, history, historyIndex, id, texts, connectors, stageLabel, objects) {
@@ -4011,6 +4011,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
         createTextOverlay(item.left, item.top, { ...item, skipFocus: true, annPageId: page.id });
       });
       (page.objects || []).forEach(item => {
+        /* final85: 페이지 소속 개체는 종류와 무관하게 그 페이지에서 다시 만든다 */
         let el = null;
         if (item.kind === 'curtain') {
           el = addCurtainCard({ ...item, skipSync: true, annPageId: page.id });
@@ -4020,7 +4021,25 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
             height: item.height, zIndex: item.zIndex, locked: item.locked,
             annPageId: page.id, skipSync: true
           });
+        } else if (item.kind === 'image') {
+          el = createImageOverlay(item.assetKey, { ...item, skipSync: true });
+        } else if (item.kind === 'pin') {
+          el = createPinOverlay(item.left + 18, item.top + 18, { ...item, skipSync: true });
+        } else if (item.kind === 'octopus') {
+          el = createOctopusOverlay({ ...item, skipSync: true });
+        } else if (item.kind === 'fishbone') {
+          el = createFishboneOverlay({ ...item, skipSync: true });
+        } else if (item.kind === 'timeline') {
+          el = createTimelineOverlay({ ...item, skipSync: true });
+        } else if (VC_KINDS.includes(item.kind)) {
+          el = createVisualChartOverlay(item.kind, { ...item, skipSync: true });
+        } else if (item.kind === 'qrboard') {
+          el = createQrboardOverlay({ ...item, skipSync: true });
+        } else if (item.kind === 'ib-widget') {
+          el = createIbWidgetOverlay({ ...item, skipSync: true });
         }
+        if (!el && item.id) el = overlayLayer.querySelector(`.overlay-item[data-overlay-id="${item.id}"]`);
+        if (el) el.dataset.annPageId = page.id;
         if (el && item.groupId) {
           el.dataset.groupId = item.groupId;
           if (item.groupOff) el.dataset.groupOff = 'true';
@@ -4244,7 +4263,11 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
     /* final77: 저장된 페이지 소속 구조화 카드(curtain·ai) 검증 */
     function sanitizeStoredObject(item) {
       if (!item || typeof item !== 'object') return null;
-      if (item.kind !== 'curtain' && item.kind !== 'ai') return null;
+      /* final85: 페이지 소속 개체는 모든 종류를 저장/복원한다 */
+      const KINDS = ['curtain','ai','image','pin','octopus','fishbone','timeline',
+        'qrboard','ib-widget','pyramid','donut','storyboard','forcefield',
+        'iceberg','scamper','hats','journey'];
+      if (!KINDS.includes(item.kind)) return null;
       const num = (v, d) => (typeof v === 'number' && Number.isFinite(v)) ? v : d;
       const id = typeof item.id === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(item.id)
         ? item.id : ('ov_' + state.nextOverlayId++);
@@ -4266,12 +4289,29 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
           bgColor: typeof item.bgColor === 'string' ? item.bgColor.slice(0, 32) : '#dbeafe',
           textColor: typeof item.textColor === 'string' ? item.textColor.slice(0, 32) : '#18181b',
           fontSize: Math.max(14, Math.min(96, num(item.fontSize, 25))),
-          text: String(item.text || '').slice(0, 5000)
+          text: String(item.text || '').slice(0, 5000),
+          /* final85: 긁은 은박지 상태도 페이지 저장/복원에서 유지 */
+          ...(item.scratch ? { scratch: true,
+            scratchMask: typeof item.scratchMask === 'string' ? item.scratchMask.slice(0, 400000) : '' } : {})
         };
       }
       let data = {};
       try { data = JSON.parse(JSON.stringify(item.data || {})); } catch (_) { data = {}; }
-      return { ...base, data };
+      const extra = { ...base, data };
+      if (item.kind === 'image') {
+        extra.mediaType = item.mediaType === 'video' ? 'video' : 'image';
+        extra.assetKey = typeof item.assetKey === 'string' ? item.assetKey.slice(0, 128) : '';
+        extra.origWidth = Math.max(1, Math.min(8000, num(item.origWidth, base.width)));
+        extra.origHeight = Math.max(1, Math.min(8000, num(item.origHeight, base.height)));
+        extra.lockAspect = item.lockAspect !== false;
+        extra.savedPos = typeof item.savedPos === 'string' ? item.savedPos.slice(0, 200) : '';
+      }
+      if (item.kind === 'pin') {
+        extra.num = Math.max(1, Math.min(999, Math.round(num(item.num, 1))));
+        extra.color = typeof item.color === 'string' ? item.color.slice(0, 32) : '#ef4444';
+      }
+      if (item.scratch) { extra.scratch = true; extra.scratchMask = typeof item.scratchMask === 'string' ? item.scratchMask.slice(0, 400000) : ''; }
+      return extra;
     }
 
     function sanitizeStoredConnector(conn, textIds) {
@@ -5639,9 +5679,13 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
       let selectedCurve = null;
 
       state.connectors.forEach(conn => {
-        const fromEl = overlayLayer.querySelector(`.overlay-item[data-overlay-id="${conn.fromId}"]`);
-        const toEl = overlayLayer.querySelector(`.overlay-item[data-overlay-id="${conn.toId}"]`);
-        if (!fromEl || !toEl || !isVisibleOverlayEl(fromEl) || !isVisibleOverlayEl(toEl)) return;
+        const findEl = id => overlayLayer.querySelector(`.overlay-item[data-overlay-id="${id}"]`) ||
+          document.querySelector(`.iframe-card[data-overlay-id="${id}"]`);
+        const fromEl = findEl(conn.fromId);
+        const toEl = findEl(conn.toId);
+        const vis = el => el && (el.classList.contains('iframe-card')
+          ? el.style.display !== 'none' : isVisibleOverlayEl(el));
+        if (!fromEl || !toEl || !vis(fromEl) || !vis(toEl)) return;
 
         const curve = getConnectorCurve(fromEl, toEl);
         const connColor = conn.color || '#38bdf8';
@@ -12221,7 +12265,9 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
           left: parseFloat(el.style.left) || 0,
           top: parseFloat(el.style.top) || 0,
           zIndex: parseInt(el.style.zIndex, 10) || 20,
-          locked: el.dataset.locked === 'true'
+          locked: el.dataset.locked === 'true',
+          /* final85: 페이지 소속이면 종류와 무관하게 소속을 보존 */
+          ...(el.dataset.annPageId ? { annPageId: el.dataset.annPageId } : {})
         };
         if (kind === 'image') {
           list.push({
@@ -12337,6 +12383,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
           created = createIbWidgetOverlay({ ...item, skipSync: true });
         }
         const targetEl = created || (item.id ? overlayLayer.querySelector(`.overlay-item[data-overlay-id="${item.id}"]`) : null);
+        if (targetEl && item.annPageId) targetEl.dataset.annPageId = item.annPageId;
         if (targetEl && item.locked) {
           targetEl.dataset.locked = 'true';
           targetEl.classList.add('overlay-locked');
@@ -12454,6 +12501,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
         createTextOverlay(item.left, item.top, { ...item, skipFocus: true, annPageId: currentAnnPageId() });
       });
       snapObjects.forEach(item => {
+        /* final85: 실행취소 복원도 모든 개체 종류를 페이지 소속으로 되살린다 */
         let el = null;
         if (item.kind === 'curtain') {
           el = addCurtainCard({ ...item, skipSync: true, annPageId: currentAnnPageId() });
@@ -12463,11 +12511,30 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
             height: item.height, zIndex: item.zIndex, locked: item.locked,
             annPageId: currentAnnPageId(), skipSync: true
           });
+        } else if (item.kind === 'image') {
+          el = createImageOverlay(item.assetKey, { ...item, skipSync: true });
+        } else if (item.kind === 'pin') {
+          el = createPinOverlay(item.left + 18, item.top + 18, { ...item, skipSync: true });
+        } else if (item.kind === 'octopus') {
+          el = createOctopusOverlay({ ...item, skipSync: true });
+        } else if (item.kind === 'fishbone') {
+          el = createFishboneOverlay({ ...item, skipSync: true });
+        } else if (item.kind === 'timeline') {
+          el = createTimelineOverlay({ ...item, skipSync: true });
+        } else if (VC_KINDS.includes(item.kind)) {
+          el = createVisualChartOverlay(item.kind, { ...item, skipSync: true });
+        } else if (item.kind === 'qrboard') {
+          el = createQrboardOverlay({ ...item, skipSync: true });
+        } else if (item.kind === 'ib-widget') {
+          el = createIbWidgetOverlay({ ...item, skipSync: true });
         }
+        if (!el && item.id) el = overlayLayer.querySelector(`.overlay-item[data-overlay-id="${item.id}"]`);
+        if (el) el.dataset.annPageId = currentAnnPageId();
         if (el && item.groupId) {
           el.dataset.groupId = item.groupId;
           if (item.groupOff) el.dataset.groupOff = 'true';
         }
+        if (el && item.locked) { el.dataset.locked = 'true'; el.classList.add('overlay-locked'); }
       });
       const visibleIds = new Set(
         Array.from(overlayLayer.querySelectorAll('.overlay-item')).map(el => el.dataset.overlayId));
@@ -17225,7 +17292,9 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
         var pos = clampPos((item.left || 0) + off, (item.top || 0) + off, item.width, item.height);
         var opts = Object.assign({}, item, {
           id: 'ov_' + state.nextOverlayId++,
-          left: pos.left, top: pos.top, zIndex: undefined
+          left: pos.left, top: pos.top, zIndex: undefined,
+          /* final85: 페이지 소속 개체를 복사하면 붙여넣은 페이지 소속으로 */
+          annPageId: item.annPageId ? currentAnnPageId() : undefined
         });
         var el = null;
         if (item.kind === 'image') {
@@ -17261,7 +17330,14 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
         } else if (item.kind === 'ib-widget') {
           el = createIbWidgetOverlay(Object.assign({}, opts, { skipSync: true }));
           if (el) { selectOverlayElement(el); pushHistory(); }
+        } else if (item.kind === 'ai' && typeof window.__f77CreateAiOverlay === 'function') {
+          el = window.__f77CreateAiOverlay(
+            item.data ? JSON.parse(JSON.stringify(item.data)) : {},
+            { id: opts.id, left: pos.left, top: pos.top, width: item.width,
+              height: item.height, annPageId: opts.annPageId, skipSync: true });
+          if (el) { selectOverlayElement(el); pushHistory(); }
         }
+        if (el && opts.annPageId) el.dataset.annPageId = opts.annPageId;
         if (el) syncPersistentOverlaysFromDom();
         return el;
       }
@@ -21705,6 +21781,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       links: [],
       foilQuestion: cleanText(r.foilQuestion, 240),
       foilAnswer: cleanText(r.foilAnswer, 400),
+      foilQuizzes: [],
       persona: cleanText(r.persona, 80),
       opening: cleanText(r.opening, 600),
       thermometer: null,
@@ -21718,6 +21795,20 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       objectGroups: [],
       badge: cleanText(r.badge, 180)
     };
+    /* final85: 가림막 퀴즈는 판서 내용으로 여러 개(4~6개) */
+    if (Array.isArray(r.foilQuizzes)) {
+      out.foilQuizzes = r.foilQuizzes.slice(0, 6).map(function (q) {
+        return { q: cleanText(q && (q.q || q.question), 240),
+          a: cleanText(q && (q.a || q.answer), 400) };
+      }).filter(function (q) { return q.q && q.a; });
+    }
+    if (!out.foilQuizzes.length && out.foilQuestion && out.foilAnswer) {
+      out.foilQuizzes = [{ q: out.foilQuestion, a: out.foilAnswer }];
+    }
+    if (out.foilQuizzes.length) {
+      out.foilQuestion = out.foilQuizzes[0].q;
+      out.foilAnswer = out.foilQuizzes[0].a;
+    }
     if (Array.isArray(r.sections)) {
       out.sections = r.sections.slice(0, 6).map(function (s) {
         return { heading: cleanText(s && s.heading, 80) || '내용',
@@ -21973,6 +22064,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       links: [],
       foilQuestion: topic + '의 핵심을 한 문장으로 말하면?',
       foilAnswer: topic + '의 핵심은 근거를 들어 설명하는 것이에요.',
+      foilQuizzes: [],
       persona: topic,
       opening: '안녕하세요. ' + topic + '에 대해 무엇이든 물어보세요.',
       thermometer: { score: cards.length ? Math.min(92, 45 + cards.length * 6) : 55,
@@ -22027,6 +22119,34 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       base.sections = [{ heading:'찾은 연결', items: base.objectLinks.length
         ? base.objectLinks.map(function (l) { return l.fromText + ' ↔ ' + l.toText + ' — ' + l.label; })
         : ['글상자를 2개 이상 만들어 보세요. 예: 참새 · 오징어 · 호랑이'] }];
+    }
+    if (actionId === 'foil') {
+      /* final85: 판서에 적힌 글들로 다채로운 가림막 퀴즈 여러 개 */
+      var boardTexts = [];
+      ctx.objects.forEach(function (o) {
+        if (o.text && boardTexts.indexOf(o.text) < 0) boardTexts.push(o.text);
+      });
+      cards.forEach(function (c) { if (boardTexts.indexOf(c.message) < 0) boardTexts.push(c.message); });
+      var seeds = boardTexts.slice(0, 6);
+      var templates = [
+        function (t) { return { q: '“' + t + '” — 이 말의 뜻을 내 말로 설명하면?', a: t + '의 뜻을 근거를 들어 설명해 보세요.' }; },
+        function (t) { return { q: '“' + t + '”와 이어지는 다른 생각은?', a: t + '와 연결되는 개념이나 예를 떠올려 보세요.' }; },
+        function (t) { return { q: '“' + t + '”가 중요한 까닭은?', a: topic + ' 탐구에서 ' + t + '가 맡는 역할을 말해 보세요.' }; },
+        function (t) { return { q: '“' + t + '”의 반대나 짝이 되는 말은?', a: t + '와 반대되거나 짝을 이루는 말을 찾아 보세요.' }; },
+        function (t) { return { q: '“' + t + '”를 한 문장으로 정리하면?', a: t + '의 핵심을 한 문장으로 말해 보세요.' }; },
+        function (t) { return { q: '“' + t + '”에 대해 더 궁금한 점은?', a: t + '에 대한 새 질문을 만들어 보세요.' }; }
+      ];
+      base.foilQuizzes = seeds.length
+        ? seeds.map(function (t, i) { return templates[i % templates.length](t.slice(0, 60)); })
+        : [
+          { q: topic + '의 핵심을 한 문장으로 말하면?', a: topic + '의 핵심은 근거를 들어 설명하는 것이에요.' },
+          { q: topic + '에서 가장 중요한 근거는?', a: '관찰하거나 읽은 내용에서 근거를 골라 말해 보세요.' },
+          { q: topic + '에 대한 반대 생각은?', a: '다른 입장에서 이유를 들어 말해 보세요.' },
+          { q: topic + '을 친구에게 설명한다면?', a: '쉬운 말로 예를 들어 설명해 보세요.' }
+        ];
+      base.foilQuestion = base.foilQuizzes[0].q;
+      base.foilAnswer = base.foilQuizzes[0].a;
+      base.summary = '가림막 퀴즈 ' + base.foilQuizzes.length + '개를 다음 판서 페이지에 만들어요. 은박지를 긁으면 답이 드러나요.';
     }
     if (actionId === 'wordproblem') {
       base.graph = { type: 'bar', a: 3, b: 5, c: 2 };
@@ -22278,7 +22398,9 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       '스키마: {"title":"제목","summary":"한두 문장 요약","sections":[{"heading":"소제목","items":["항목"]}],' +
       '"missionSteps":["최대 5단계"],"question":"탐구 질문","chartCenter":"문어 중심","chartItems":["다리 항목"],' +
       '"qrZoneName":"QR 구역 이름","safety":["선생님만 볼 경고"],"links":[{"from":"개체","to":"개체","reason":"연결 이유"}],' +
-      '"foilQuestion":"가림막 질문","foilAnswer":"가려둘 답","persona":"대화 상대 이름","opening":"첫 말",' +
+      '"foilQuestion":"가림막 질문","foilAnswer":"가려둘 답",' +
+      '"foilQuizzes":[{"q":"질문","a":"긁으면 나올 답"}],' +
+      '"persona":"대화 상대 이름","opening":"첫 말",' +
       '"thermometer":{"score":0,"label":"상태","advice":"조언"},' +
       '"miniapp":{"title":"게임 제목","questions":[{"q":"문제","choices":["보기"],"answer":0,"explain":"설명"}]},' +
       '"graph":{"type":"line|parabola|triangle|rectangle|circle","a":1,"b":0,"c":0},' +
@@ -22302,6 +22424,8 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
         ? '숨은 연결 발견: 기존 글상자·개체 사이 의미 관계를 objectLinks에 넣으세요. 같은 부류는 type "same", 반대는 "opposite", 위계·상하는 "hierarchy"(상위를 from), 원인과 결과는 "cause"(원인을 from)로 하고 label에 "같은 동물", "반대", "원인 → 결과"처럼 짧게 쓰세요. fromId/toId는 맥락 개체 id를 그대로 쓰고 fromText/toText에 개체 글자를 적으세요. sections에는 찾은 연결을 한 줄씩 적으세요.'
         : actionId === 'yesterday'
         ? '어제 칠판 복습: 지난 페이지 글에서 복습 퀴즈를 miniapp.questions에 4~6개 넣으세요. 보기 3개, answer는 정답 인덱스, explain은 짧은 풀이입니다.'
+        : actionId === 'foil'
+        ? '가림막 퀴즈: 판서 내용(개체 글자·QR 카드·페이지 글)을 재료로 서로 다른 퀴즈를 foilQuizzes에 4~6개 넣으세요. 뜻 묻기, 까닭 묻기, 반대·짝 찾기, 한 문장 정리, 예 들기처럼 유형을 다채롭게 섞으세요. q는 질문, a는 은박지를 긁으면 나올 답입니다. foilQuestion/foilAnswer에는 첫 퀴즈를 넣으세요.'
         : actionId === 'miniapp'
         ? '즉석 미니앱: 요청 주제에 맞는 퀴즈·게임 문제를 miniapp에 넣으세요. 문제는 4~6개, 보기는 3개, answer는 정답 인덱스, explain은 짧은 풀이입니다. sections는 비워도 됩니다.'
         : actionId === 'keywords'
@@ -22845,8 +22969,9 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     syncCurrentAnnPage();
     var prevIdx = ctx.annPageIdx;
     var page = makeAnnPage([], [], -1, null, [], [], '');
-    ctx.annPages.push(page);
-    applyAnnPage(ctx, ctx.annPages.length - 1);
+    /* final85: 다음 페이지는 맨 뒤가 아니라 현재 페이지 바로 뒤에 끼운다 */
+    ctx.annPages.splice(prevIdx + 1, 0, page);
+    applyAnnPage(ctx, prevIdx + 1);
     if (typeof scheduleAnnPagesSave === 'function') scheduleAnnPagesSave();
     return { type:'page', prevIdx: prevIdx, pageId: page.id, page: null };
   }
@@ -22859,8 +22984,9 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     var prevIdx = ctx.annPageIdx;
     var prevHistIdx = state.historyIndex;
     var page = makeAnnPage([], [], -1, null, [], [], '');
-    ctx.annPages.push(page);
-    applyAnnPage(ctx, ctx.annPages.length - 1);
+    /* final85: 결과 페이지는 현재 페이지 바로 뒤에 끼운다 */
+    ctx.annPages.splice(prevIdx + 1, 0, page);
+    applyAnnPage(ctx, prevIdx + 1);
     if (typeof scheduleAnnPagesSave === 'function') scheduleAnnPagesSave();
     return { type:'structpage', prevIdx: prevIdx, prevHistIdx: prevHistIdx,
       pageId: page.id, page: null };
@@ -22911,8 +23037,9 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     if (rec.type === 'page' && rec.page) {
       var ctx = activeAnnContext();
       syncCurrentAnnPage();
-      ctx.annPages.push(rec.page);
-      applyAnnPage(ctx, ctx.annPages.length - 1);
+      var at = Math.min((rec.prevIdx || 0) + 1, ctx.annPages.length);
+      ctx.annPages.splice(at, 0, rec.page);
+      applyAnnPage(ctx, at);
       if (typeof scheduleAnnPagesSave === 'function') scheduleAnnPagesSave();
     }
     if (rec.type === 'timer' && !state.timerWidget.el) toggleTimerWidget();
@@ -23073,7 +23200,8 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     var cellH = Math.max.apply(null, uniq.map(function (el) { return el.offsetHeight || 72; })) + 64;
     var gridW = cols * cellW - 72;
     var rows = Math.ceil(uniq.length / cols);
-    var x0 = snap12(Math.max(36, (stageW() - gridW) / 2));
+    /* final85: 현 페이지 정리는 오른쪽이 아니라 왼쪽 기준으로 맞춘다 */
+    var x0 = 48;
     var y0 = snap12(Math.max(110, (stageH() - rows * cellH) / 2));
     uniq.forEach(function (el, i) {
       var w = el.offsetWidth || 180, h = el.offsetHeight || 72;
@@ -23169,17 +23297,24 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       var colors = ['#7dd3fc', '#86efac', '#fde68a', '#f9a8d4', '#c4b5fd', '#fdba74', '#5eead4', '#fca5a5'];
       resolved.forEach(function (g, gi) {
         var col = gi % cols, rowBlock = Math.floor(gi / cols);
+        /* final85: 왼쪽 기준으로 열을 세우고, 분류 라벨은 은박지 가림판으로
+           가려 긁으면 정답 분류가 드러나게 한다. 라벨 크기를 글자보다 넉넉히
+           잡아 '긁어 보세요' 안내와 분류 글자가 겹쳐 깨지지 않게 한다. */
         var x = 48 + col * (colW + 48);
-        var y = 104 + rowBlock * Math.max(300, Math.floor((stageH() - 220) / Math.ceil(resolved.length / cols)));
-        var label = createTextOverlay(snap12(x), snap12(y),
-          { text: '🏷️ ' + g.name, fontSize: 30, skipSync: true, skipFocus: true,
-            color: colors[gi % colors.length] });
+        var y = 104 + rowBlock * Math.max(320, Math.floor((stageH() - 220) / Math.ceil(resolved.length / cols)));
+        var labelW = Math.max(220, Math.min(360, colW, g.name.length * 44 + 140));
+        var label = addCurtainCard({
+          left: snap12(x), top: snap12(y), width: labelW, height: 92,
+          bgColor: '#fef3c7', textColor: '#18181b', fontSize: 36,
+          text: '🏷️ ' + g.name, scratch: true, scratchMask: '', skipSync: true
+        });
         if (label) { label.dataset.aiKeywordLabel = g.name; labelEls[g.name] = label; }
-        var cy = y + 76;
+        var cy = y + 122;
         g.els.forEach(function (el) {
-          el.style.left = snap12(x + 12) + 'px';
+          el.style.left = snap12(x) + 'px';
           el.style.top = snap12(cy) + 'px';
           cy += (el.offsetHeight || 64) + 34;
+          if (label) addBuiltInConnector(label, el, colors[gi % colors.length], 'same', '', true);
         });
       });
       (result.relations || []).forEach(function (rel) {
@@ -23215,9 +23350,14 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     var created = null;
     var beforeIds = {};
     overlayLayer.querySelectorAll('.overlay-item').forEach(function (el) { beforeIds[el.dataset.overlayId] = true; });
-    /* final77: 구조화 결과 적용 방식 */
-    var structNext = !!(STRUCT_ACTIONS[actionId] && structMode === 'next');
+    /* final77: 구조화 결과 적용 방식
+       final85: 구조화 기능은 현 페이지가 기본(선택 가능), 그 외 모든 AI 기능
+       결과는 판서의 다음 페이지에 만든다. 예외: 안전 코치 배지(선생님만 보는
+       표시), 음성 타이머·추첨 위젯과 수업 설계 미션 바(전역 운영 도구),
+       다음 페이지 생성·칠판 정리(이미 새 페이지로 감). */
     var structSame = !!(STRUCT_ACTIONS[actionId] && structMode === 'same');
+    var structNext = !structSame && actionId !== 'safety' &&
+      actionId !== 'nextpage' && actionId !== 'cleanup';
     var structPageId = null;
     var structSrc = selectedEl();
     if (structSame) {
@@ -23282,16 +23422,37 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       }
       created = title;
     } else if (actionId === 'foil') {
-      var foilW = Math.min(680, Math.max(420, stageW() - 240));
-      var foilX = snap12(Math.max(36, (stageW() - foilW) / 2 - 60));
-      var q = createTextOverlay(foilX, 96,
-        { text: '🎁 ' + (result.foilQuestion || result.question || result.title), fontSize: 38, skipSync:true });
-      created = addCurtainCard({
-        left: foilX, top: 192, width: foilW, height: 320,
-        bgColor: '#fef3c7', textColor: '#18181b', fontSize: 34,
-        text: result.foilAnswer || result.summary, scratch: true, scratchMask: '', skipSync: true
+      /* final85: 가림막 퀴즈 여러 개를 다음 판서 페이지에 겹치지 않게 격자 배치 */
+      var quizzes = (result.foilQuizzes && result.foilQuizzes.length)
+        ? result.foilQuizzes.slice(0, 6)
+        : [{ q: result.foilQuestion || result.question || result.title,
+             a: result.foilAnswer || result.summary }];
+      var foilTitle = createTextOverlay(48, 72,
+        { text: '🎁 가림막 퀴즈 ' + quizzes.length + '개 · 은박지를 긁어 답을 확인하세요',
+          fontSize: 36, skipSync: true });
+      var fCols = quizzes.length <= 2 ? quizzes.length : (stageW() >= 1150 ? 3 : 2);
+      var fRows = Math.ceil(quizzes.length / fCols);
+      var fGap = 36;
+      var fW = Math.min(560, Math.floor((stageW() - 96 - (fCols - 1) * fGap) / fCols));
+      var fAvailH = Math.max(240, stageH() - 250);
+      var fCellH = Math.floor((fAvailH - (fRows - 1) * fGap) / fRows);
+      var fQH = Math.max(64, Math.min(104, Math.floor(fCellH * 0.38)));
+      var fAH = Math.max(96, Math.min(230, fCellH - fQH - 14));
+      quizzes.forEach(function (quiz, qi) {
+        var fx = 48 + (qi % fCols) * (fW + fGap);
+        var fy = 150 + Math.floor(qi / fCols) * (fCellH + fGap);
+        var q = createTextOverlay(snap12(fx), snap12(fy),
+          { text: (qi + 1) + '. ' + quiz.q, fontSize: 29, skipSync: true });
+        var ans = addCurtainCard({
+          left: snap12(fx), top: snap12(fy + fQH + 14), width: fW, height: fAH,
+          bgColor: '#fef3c7', textColor: '#18181b', fontSize: 30,
+          text: quiz.a, scratch: true, scratchMask: '', skipSync: true,
+          annPageId: structPageId || undefined
+        });
+        if (q && ans) addBuiltInConnector(q, ans, '#fbbf24');
+        if (foilTitle && q) addBuiltInConnector(foilTitle, q, '#f59e0b');
+        if (!created) created = ans;
       });
-      if (q && created) addBuiltInConnector(q, created, '#fbbf24');
       if (created) selectOverlayElement(created);
     } else if (actionId === 'links') {
       var linkRows = result.links.slice(0, 4);
@@ -23366,8 +23527,8 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       var kwGap = structNext ? 36 : 56, kwBest = null;
       for (var kwC = 1; kwC <= Math.min(4, kws.length); kwC++) {
         var kwR = Math.ceil(kws.length / kwC);
-        var kwCandW = Math.min(structNext ? 400 : 360, Math.floor((stageW() - 96 - (kwC - 1) * kwGap) / kwC));
-        var kwCandH = Math.min(300, Math.floor((stageH() - 300 - (kwR - 1) * kwGap) / kwR));
+        var kwCandW = Math.min(structNext ? 360 : 360, Math.floor((stageW() - 96 - (kwC - 1) * kwGap) / kwC));
+        var kwCandH = Math.min(220, Math.floor((stageH() - 300 - (kwR - 1) * kwGap) / kwR));
         var kwScore = Math.min(kwCandW / 320, kwCandH / 240);
         if (!kwBest || kwScore >= kwBest.score - 0.001) {
           kwBest = { cols: kwC, rows: kwR, w: kwCandW, h: kwCandH, score: kwScore };
@@ -23377,8 +23538,8 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       var kwW = Math.max(120, kwBest.w);
       var kwH = Math.max(96, kwBest.h);
       var kwGridW = kwCols * kwW + (kwCols - 1) * kwGap;
-      var kwX0 = snap12(Math.max(36, (stageW() - kwGridW) / 2 - 40));
-      kwX0 = Math.min(kwX0, Math.max(12, stageW() - kwGridW - 12));
+      /* final85: 분류 카드는 왼쪽 기준으로 세운다 */
+      var kwX0 = 48;
       var kwColors = ['#dbeafe', '#dcfce7', '#fef3c7', '#fce7f3', '#e0e7ff', '#ffedd5', '#ccfbf1', '#f3e8ff'];
       var kwEls = {};
       kws.forEach(function (k, i) {
@@ -23408,8 +23569,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       });
       var kwTitleFont = (result.title.length > 56 ? 24 : result.title.length > 38 ? 28 : 36) + fontBoost;
       var kwTitleW = Math.min(stageW() - 72, result.title.length * kwTitleFont * 0.95 + 80);
-      created = createTextOverlay(
-        snap12(Math.max(36, Math.min((stageW() - kwTitleW) / 2 - 40, stageW() - kwTitleW - 36))), 84,
+      created = createTextOverlay(48, 84,
         { text: '🏷️ ' + result.title, fontSize: kwTitleFont, skipSync: true });
       kws.forEach(function (k) {
         if (created && kwEls[k.name]) addBuiltInConnector(created, kwEls[k.name], '#a78bfa');
@@ -23843,8 +24003,11 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
           esc(r.thermometer.label) + (r.thermometer.advice ? ' — ' + esc(r.thermometer.advice) : '') + '</li></ul></div>'
         : '') +
       (pending.actionId === 'foil'
-        ? '<div class="ai-sec"><h4>🎁 가림막 퀴즈</h4><ul><li>질문: ' + esc(r.foilQuestion || r.question || r.title) +
-          '</li><li>긁으면 나올 답: ' + esc(r.foilAnswer || r.summary) + '</li></ul></div>'
+        ? '<div class="ai-sec"><h4>🎁 가림막 퀴즈 ' + ((r.foilQuizzes || []).length || 1) + '개 (다음 판서 페이지)</h4><ul>' +
+          ((r.foilQuizzes && r.foilQuizzes.length) ? r.foilQuizzes : [{ q: r.foilQuestion, a: r.foilAnswer }])
+            .map(function (quiz, qi) {
+              return '<li>' + (qi + 1) + '. ' + esc(quiz.q) + '<br>긁으면 나올 답: ' + esc(quiz.a) + '</li>';
+            }).join('') + '</ul></div>'
         : '') +
       ((r.objectLinks || []).length
         ? '<div class="ai-sec"><h4>🕸️ 기존 개체 연결 ' + r.objectLinks.length + '개</h4><ul>' +
@@ -23869,21 +24032,24 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       (pending.note ? '<div class="ai-sec ai-warn"><h4>⚠️ 안내</h4><ul><li>' + esc(pending.note) + '</li></ul></div>' : '') +
       (STRUCT_ACTIONS[pending.actionId]
         ? '<div class="ai-sec"><h4>어디에 구조화할까요?</h4><ul>' +
-          '<li><b>다음 페이지에 구조화</b> (기본) · 원래 글은 이 페이지에 그대로 두고, 결과는 새 판서 페이지에 글씨 2pt 크게 만들어져요.</li>' +
-          '<li><b>이 페이지에서 바로 구조화</b> · 새 카드를 만들지 않고 지금 글상자 ' +
+          '<li><b>이 페이지에서 바로 구조화</b> (기본 추천) · 새 카드를 만들지 않고 지금 글상자 ' +
           overlayEls().filter(function (el) { return el.dataset.kind === 'text'; }).length +
-          '개 자체를 잇고·묶고·옮겨요. 분석·정리류는 최소 요약 배지만 붙어요. 원래 글은 지우지 않아요.</li>' +
+          '개 자체를 왼쪽 기준으로 잇고·묶고·옮겨요. 분류 라벨은 은박지로 가려 긁으면 드러나요. 분석·정리류는 최소 요약 배지만 붙어요. 원래 글은 지우지 않아요.</li>' +
+          '<li><b>다음 페이지에 구조화</b> · 원래 글은 이 페이지에 그대로 두고, 결과는 새 판서 페이지에 글씨 2pt 크게 만들어져요.</li>' +
           '</ul></div>'
-        : '<p class="ai-note">적용하면 칠판 개체로 만들어지고, Ctrl+Z로 되돌릴 수 있어요. 원본 개체는 지우지 않아요.</p>') +
+        : pending.actionId === 'safety'
+        ? '<p class="ai-note">안전 경고는 선생님 패널에만 보여요. 칠판에는 확인 배지만 남아요.</p>'
+        : '<p class="ai-note">적용하면 판서의 <b>다음 페이지</b>에 개체로 만들어지고, Ctrl+Z로 되돌릴 수 있어요. 원래 글은 이 페이지에 그대로 있어요.</p>') +
       /* final76: 미리보기에도 상태 안내 자리 (키워드 0개·8개 초과 안내가 조용히 사라지지 않게) */
       '<div id="ai-status"></div>' +
       (STRUCT_ACTIONS[pending.actionId]
         ? '<div class="ai-actions">' +
-          '<button type="button" class="ai-btn primary" id="ai-apply-next-btn">다음 페이지에 구조화</button>' +
-          '<button type="button" class="ai-btn" id="ai-apply-same-btn">이 페이지에서 바로 구조화</button>' +
+          '<button type="button" class="ai-btn primary" id="ai-apply-same-btn">이 페이지에서 바로 구조화</button>' +
+          '<button type="button" class="ai-btn" id="ai-apply-next-btn">다음 페이지에 구조화</button>' +
           '<button type="button" class="ai-btn" id="ai-regen-btn">다시 만들기</button>' +
           '<button type="button" class="ai-btn" id="ai-preview-cancel">취소</button></div></div>'
-        : '<div class="ai-actions"><button type="button" class="ai-btn primary" id="ai-apply-btn">칠판에 적용</button>' +
+        : '<div class="ai-actions"><button type="button" class="ai-btn primary" id="ai-apply-btn">' +
+          (pending.actionId === 'safety' ? '확인 배지 남기기' : '다음 페이지에 적용') + '</button>' +
           '<button type="button" class="ai-btn" id="ai-regen-btn">다시 만들기</button>' +
           '<button type="button" class="ai-btn" id="ai-preview-cancel">취소</button></div></div>');
     function doApply(structMode) {
@@ -23893,11 +24059,11 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       setTimeout(function () { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); }, 90);
       closePanel();
       if (typeof showToast === 'function') {
-        showToast(structMode === 'next'
-          ? '다음 판서 페이지에 구조화했어요. 원래 글은 앞 페이지에 있어요. Ctrl+Z로 되돌릴 수 있어요.'
-          : structMode === 'same'
+        showToast(structMode === 'same'
           ? '기존 글상자 자체를 구조화했어요. Ctrl+Z 한 번으로 원래 배치·연결이 돌아와요.'
-          : 'AI 결과를 칠판에 적용했어요. Ctrl+Z로 되돌릴 수 있어요.', 2200);
+          : p.actionId === 'safety'
+          ? '안전 코치 확인 배지를 남겼어요. 경고는 선생님 패널에만 있어요.'
+          : '다음 판서 페이지에 만들었어요. 원래 글은 앞 페이지에 있어요. Ctrl+Z로 되돌릴 수 있어요.', 2200);
       }
     }
     var applyBtn = document.getElementById('ai-apply-btn');
@@ -24728,6 +24894,10 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
      움직이면 일반 이동, 짧게 두 번 누르면 글자 편집. 연결 확정 후 두 개체 모두 원래 자리. -->
 <style>
   .overlay-item { touch-action: none; }
+  .overlay-item img, .overlay-item video { -webkit-user-drag: none; user-select: none; }
+  .iframe-card.f84-pressing { outline: 3px solid rgba(56,189,248,.55) !important; outline-offset: 4px; }
+  .iframe-card.f82-connect-source { outline: 3px solid #38bdf8 !important; outline-offset: 4px; }
+  .iframe-card.f82-connect-target { outline: 3.5px dashed #facc15 !important; outline-offset: 5px; }
   .overlay-item.f84-pressing {
     outline: 3px solid rgba(56, 189, 248, 0.55) !important;
     outline-offset: 4px;
@@ -24813,13 +24983,24 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
   }
   function isInteractive(e) {
     if (!e.target || !e.target.closest) return true;
-    if (e.target.closest('.overlay-card-controls, button, input, select, textarea, label, a, iframe, .overlay-resize-handle, .scratch-canvas, .qrb-card')) return true;
-    /* final84: 글자 위·편집 중이어도 오래 누르면 연결 모드. 짧은 클릭·두 번 클릭 편집은 그대로다. */
+    /* final85: 가림판 긁기 캔버스, 차트 노드 버튼, AI 카드 버튼, QR 카드 등
+       개체 안 어디를 눌러도 오래 누르면 연결 모드. 선택 바·크기 핸들·입력칸만 제외.
+       짧은 클릭·긁기·두 번 클릭 편집은 그대로다(먼저 움직이면 기존 동작). */
+    if (e.target.closest('.overlay-card-controls, .overlay-resize-handle, input, select, textarea, .video-progress')) return true;
     return false;
   }
   function visible(el) {
-    return !!el && el.isConnected && el.dataset.overlayId &&
-      (typeof isVisibleOverlayEl !== 'function' || isVisibleOverlayEl(el));
+    if (!el || !el.isConnected || !el.dataset.overlayId) return false;
+    if (el.classList.contains('iframe-card')) {
+      return el.offsetParent !== null || el.style.display !== 'none';
+    }
+    return typeof isVisibleOverlayEl !== 'function' || isVisibleOverlayEl(el);
+  }
+  function allConnectables() {
+    var list = Array.from(overlayLayer.querySelectorAll('.overlay-item'));
+    var il = document.getElementById('iframe-layer');
+    if (il) list = list.concat(Array.from(il.querySelectorAll('.iframe-card')));
+    return list;
   }
 
   function clearTimer() {
@@ -24829,7 +25010,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     document.body.classList.remove('f82-connecting');
     if (linkLayer) linkLayer.style.display = 'none';
     if (hintEl) { hintEl.style.display = 'none'; hintEl.classList.remove('on-target'); }
-    overlayLayer.querySelectorAll('.f82-connect-source, .f82-connect-target, .f84-pressing')
+    document.querySelectorAll('.f82-connect-source, .f82-connect-target, .f84-pressing')
       .forEach(function (el) { el.classList.remove('f82-connect-source', 'f82-connect-target', 'f84-pressing'); });
   }
   function endPress() {
@@ -24850,14 +25031,15 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
   }
   function targetAt(clientX, clientY) {
     var best = null, bestArea = Infinity, bestZ = -Infinity;
-    overlayLayer.querySelectorAll('.overlay-item').forEach(function (el) {
+    allConnectables().forEach(function (el) {
       if (!visible(el) || el === press.sourceEl) return;
       var r = el.getBoundingClientRect();
       if (!r.width || !r.height) return;
       if (clientX < r.left || clientX > r.right || clientY < r.top || clientY > r.bottom) return;
       var area = r.width * r.height;
       var z = parseInt(el.style.zIndex, 10) || 0;
-      if (area < bestArea || (area === bestArea && z > bestZ)) {
+      /* final85: 겹친 개체에서는 눈에 보이는 가장 위 개체를 도착으로 본다 */
+      if (z > bestZ || (z === bestZ && area < bestArea)) {
         best = el; bestArea = area; bestZ = z;
       }
     });
@@ -24936,6 +25118,20 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     /* 길게 누르는 동안 밀린 개체(묶음 포함)를 원래 자리로 되돌리고,
        시작됐을지 모를 판서 획·편집·기존 연결 대기를 취소한다 */
     restoreOrig();
+    /* final85: 길게 누르는 동안 조금 긁힌 은박지를 원래대로 되돌린다 */
+    if (press.scratchCvs && press.scratchSnap) {
+      (function (cvs, snap, srcEl) {
+        var img = new Image();
+        img.onload = function () {
+          var c = cvs.getContext('2d');
+          c.save(); c.globalCompositeOperation = 'source-over';
+          c.clearRect(0, 0, cvs.width, cvs.height);
+          c.drawImage(img, 0, 0, cvs.width, cvs.height); c.restore();
+          try { srcEl.dataset.scratchMask = cvs.toDataURL(); } catch (_) {}
+        };
+        img.src = snap;
+      })(press.scratchCvs, press.scratchSnap, press.sourceEl);
+    }
     if (state.isDrawing || state.currentStroke) {
       state.isDrawing = false;
       state.currentStroke = null;
@@ -24972,13 +25168,38 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     if (e.button !== undefined && e.button !== 0) return;
     if (e.altKey || e.shiftKey || e.ctrlKey || e.metaKey) return; /* Alt 개별·Shift 다중 선택 유지 */
     if (!guardsOk() || isInteractive(e)) return;
-    var el = e.target.closest ? e.target.closest('.overlay-item') : null;
-    if (!el || !overlayLayer.contains(el) || !visible(el)) return;
+    var el = e.target.closest ? e.target.closest('.overlay-item, .iframe-card') : null;
+    if (!el && stageContainer.contains(e.target)) {
+      /* final85: 펜·글씨 도구에서는 이미지·가림막이 pointer-events:none이라
+         이벤트 대상이 칠판이 된다. 좌표로 개체를 찾아 길게 누르기를 시작한다.
+         바로 움직이면 판서 획이 이기고, 0.4초 유지하면 연결 모드가 된다. */
+      var cand = null, candZ = -Infinity, candArea = Infinity;
+      allConnectables().forEach(function (item) {
+        if (!visible(item)) return;
+        var r = item.getBoundingClientRect();
+        if (!r.width || !r.height) return;
+        if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
+        var z = parseInt(item.style.zIndex, 10) || 0;
+        var area = r.width * r.height;
+        if (z > candZ || (z === candZ && area < candArea)) { cand = item; candZ = z; candArea = area; }
+      });
+      el = cand;
+    }
+    if (!el || !visible(el)) return;
+    /* final85: 가림판은 긁기와 경합한다. 누른 순간의 은박지 상태를 찍어 두고
+       연결 모드가 켜지면 그 상태로 되돌린다. 바로 문지르면 긁기가 이긴다. */
+    var scratchCvs = el.querySelector ? el.querySelector(':scope > .scratch-canvas') : null;
+    var scratchSnap = null;
+    if (scratchCvs) { try { scratchSnap = scratchCvs.toDataURL(); } catch (_) {} }
     var orig = new Map();
-    overlayLayer.querySelectorAll('.overlay-item').forEach(function (item) {
+    allConnectables().forEach(function (item) {
       orig.set(item, { left: parseFloat(item.style.left) || 0, top: parseFloat(item.style.top) || 0 });
     });
     press = {
+      scratchCvs: scratchCvs, scratchSnap: scratchSnap,
+      /* final85: 은박지 긁기·차트 노드 이동은 조금만 움직여도 그 동작이 이긴다 */
+      slop: (scratchCvs || ['octopus','fishbone','timeline'].indexOf(el.dataset.kind) >= 0 ||
+        el.querySelector && el.querySelector('.vc-node, .octo-node')) ? 14 : SLOP_PX,
       pointerId: e.pointerId, sourceEl: el,
       startX: e.clientX, startY: e.clientY, lastX: e.clientX, lastY: e.clientY,
       timer: null, active: false, cancelled: false, targetEl: null, orig: orig
@@ -24995,8 +25216,14 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       return;
     }
     if (!press.active) {
-      if (Math.hypot(e.clientX - press.startX, e.clientY - press.startY) > SLOP_PX) {
-        endPress(); /* 먼저 움직였으면 일반 이동 드래그로 넘긴다 */
+      if (Math.hypot(e.clientX - press.startX, e.clientY - press.startY) > (press.slop || SLOP_PX)) {
+        endPress(); /* 먼저 움직였으면 긁기·노드 이동·일반 이동이 이긴다 */
+        return;
+      }
+      /* final85: 판정 중에는 개체 내부 핸들러(노드 이동·긁기)가 먼저
+         상태를 바꾸지 않게 이동 이벤트를 붙잡는다 */
+      if (press.slop && press.slop < SLOP_PX) {
+        e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
       }
       return;
     }
@@ -25034,7 +25261,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
   ['click', 'dblclick'].forEach(function (type) {
     window.addEventListener(type, function (e) {
       if (Date.now() >= suppressClickUntil) return;
-      if (e.target && e.target.closest && e.target.closest('.overlay-item')) {
+      if (e.target && e.target.closest && e.target.closest('.overlay-item, .iframe-card')) {
         e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
       }
     }, true);
@@ -25047,7 +25274,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
   }, true);
 
   window.addEventListener('contextmenu', function (e) {
-    if (press && e.target && e.target.closest && e.target.closest('.overlay-item')) {
+    if (press && e.target && e.target.closest && e.target.closest('.overlay-item, .iframe-card')) {
       e.preventDefault();
     }
   }, true);
@@ -25163,6 +25390,195 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       return result;
     };
   }
+})();
+</script>
+
+<!-- final85: 모든 개체를 앞/뒤 판서 페이지로 보내기 (선택 바 버튼 2개)
+     공통 개체도 페이지 소속으로 바뀌어 그 페이지에서만 보인다.
+     뒷 페이지가 없으면 새 페이지를 만들어 보낸다. 실행취소 1단계. -->
+<style>
+  .f85-page-btn { background:#164e63 !important; }
+  .f85-page-btn:hover { background:#0e7490 !important; }
+</style>
+<script>
+(function () {
+  'use strict';
+  if (window.__f85MovePage) return;
+  window.__f85MovePage = true;
+
+  function refreshIframePageVisibility() {
+    var cur = '';
+    try { cur = currentAnnPageId(); } catch (_) {}
+    document.querySelectorAll('.iframe-card').forEach(function (card) {
+      var pid = card.dataset.annPageId || '';
+      card.style.display = (pid && pid !== cur) ? 'none' : '';
+    });
+    if (typeof updateConnectors === 'function') updateConnectors();
+  }
+  window.__f85RefreshIframePages = refreshIframePageVisibility;
+
+  /* 페이지가 바뀌면 인터넷 창 표시도 따라간다 */
+  if (typeof applyAnnPage === 'function') {
+    var origApplyAnnPage = applyAnnPage;
+    applyAnnPage = function (ctx, idx) {
+      var r = origApplyAnnPage(ctx, idx);
+      refreshIframePageVisibility();
+      return r;
+    };
+  }
+  var lastPageKey = '';
+  setInterval(function () {
+    var key = '';
+    try { key = currentAnnPageId(); } catch (_) {}
+    if (key !== lastPageKey) { lastPageKey = key; refreshIframePageVisibility(); }
+  }, 600);
+
+  /* 인터넷 창 저장/복원에 페이지 소속 포함 */
+  if (typeof serializeIframeCards === 'function') {
+    var origSerIframe = serializeIframeCards;
+    serializeIframeCards = function () {
+      var list = origSerIframe();
+      list.forEach(function (item) {
+        var card = document.querySelector('.iframe-card[data-overlay-id="' + item.id + '"]');
+        if (card && card.dataset.annPageId) item.annPageId = card.dataset.annPageId;
+      });
+      return list;
+    };
+  }
+  if (typeof restoreIframeCards === 'function') {
+    var origRestoreIframe = restoreIframeCards;
+    restoreIframeCards = function (items) {
+      origRestoreIframe(items);
+      (items || []).forEach(function (item) {
+        if (!item || !item.annPageId) return;
+        var card = document.querySelector('.iframe-card[data-overlay-id="' + item.id + '"]');
+        if (card) card.dataset.annPageId = item.annPageId;
+      });
+      refreshIframePageVisibility();
+    };
+  }
+
+  function moveToPage(el, delta) {
+    if (!el) return;
+    var ctx = activeAnnContext();
+    if (!ctx) return;
+    syncCurrentAnnPage();
+    var idx = ctx.annPageIdx;
+    var target = idx + delta;
+    if (target < 0) {
+      if (typeof showToast === 'function') showToast('첫 판서 페이지예요. 앞 페이지가 없어요.', 1400);
+      return;
+    }
+    var created = false;
+    if (target >= ctx.annPages.length) {
+      ctx.annPages.push(makeAnnPage([], [], -1, null, [], [], ''));
+      target = ctx.annPages.length - 1;
+      created = true;
+    }
+    /* serializeOverlays가 페이지 배열을 새로 만들 수 있어, 직렬화를 먼저 하고
+       대상 페이지를 그 뒤에 다시 집는다 (낡은 참조에 넣으면 사라진다) */
+    var moveItem = null;
+    if (el.classList.contains('overlay-item') && typeof serializeOverlays === 'function') {
+      moveItem = serializeOverlays().filter(function (it) {
+        return it.id === el.dataset.overlayId;
+      })[0] || null;
+    }
+    var targetPage = ctx.annPages[target];
+    /* 대상 페이지 저장본에 개체를 직접 넣어, 페이지 전환 때 다시 만들어지게 한다 */
+    if (moveItem) {
+      var item = moveItem;
+      if (item) {
+        item = JSON.parse(JSON.stringify(item));
+        item.annPageId = targetPage.id;
+        if (item.kind === 'text') {
+          targetPage.texts = (targetPage.texts || []).filter(function (t) { return t.id !== item.id; });
+          targetPage.texts.push(item);
+        } else {
+          targetPage.objects = (targetPage.objects || []).filter(function (o) { return o.id !== item.id; });
+          targetPage.objects.push(item);
+        }
+      }
+    }
+    el.dataset.annPageId = targetPage.id;
+    if (typeof clearOverlaySelection === 'function') clearOverlaySelection(true);
+    if (typeof clearPendingConnector === 'function') clearPendingConnector();
+    /* 현재 페이지 저장본에서는 빠지고, 대상 페이지에 소속된다.
+       연결선은 상대가 공통 개체면 함께 보이고, 다른 페이지 개체면
+       그 페이지에 보관돼 돌아오면 다시 이어진다. */
+    syncCurrentAnnPage();
+    if (typeof scheduleAnnPagesSave === 'function') scheduleAnnPagesSave();
+    if (typeof updateAnnPageUI === 'function') updateAnnPageUI();
+    refreshIframePageVisibility();
+    if (typeof updateConnectors === 'function') updateConnectors();
+    pushHistory();
+    if (typeof showToast === 'function') {
+      showToast((delta < 0 ? '앞' : '뒷') + ' 판서 페이지(' + (target + 1) + ' / ' +
+        ctx.annPages.length + ')로 보냈어요.' + (created ? ' 새 페이지를 만들었어요.' : '') +
+        ' Ctrl+Z로 되돌릴 수 있어요.', 1900);
+    }
+  }
+  window.__f85MoveToPage = moveToPage;
+
+  function makeBtn(label, title, delta, el) {
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'f85-page-btn px-1.5 py-0.5 rounded text-[10px] font-extrabold text-zinc-100 transition';
+    btn.textContent = label;
+    btn.title = title;
+    btn.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+    btn.addEventListener('mousedown', function (e) { e.stopPropagation(); });
+    btn.addEventListener('click', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      moveToPage(el, delta);
+    });
+    return btn;
+  }
+
+  function decorate() {
+    overlayLayer.querySelectorAll('.overlay-item').forEach(function (el) {
+      var ctrl = el.querySelector(':scope > .overlay-card-controls');
+      if (!ctrl || ctrl.dataset.f85PageBtns) return;
+      ctrl.dataset.f85PageBtns = '1';
+      var inner = ctrl.querySelector(':scope > div') || ctrl;
+      inner.appendChild(makeBtn('◀페이지', '이 개체를 앞 판서 페이지로 보내기', -1, el));
+      inner.appendChild(makeBtn('페이지▶', '이 개체를 뒷 판서 페이지로 보내기 (없으면 새 페이지)', 1, el));
+      if (el.classList.contains('selected') &&
+          typeof updateOverlayControlPosition === 'function') {
+        updateOverlayControlPosition(el);
+      }
+    });
+    document.querySelectorAll('.iframe-card').forEach(function (card) {
+      if (card.dataset.f85PageBtns) return;
+      var header = card.querySelector(':scope > div');
+      if (!header) return;
+      card.dataset.f85PageBtns = '1';
+      var actions = header.querySelector(':scope > div:last-child') || header;
+      var prev = document.createElement('button');
+      prev.type = 'button'; prev.className = 'iframe-head-btn f85-page-btn';
+      prev.textContent = '◀페이지'; prev.title = '이 창을 앞 판서 페이지로 보내기';
+      prev.onpointerdown = function (e) { e.stopPropagation(); };
+      prev.onclick = function (e) { e.stopPropagation(); moveToPage(card, -1); };
+      var next = document.createElement('button');
+      next.type = 'button'; next.className = 'iframe-head-btn f85-page-btn';
+      next.textContent = '페이지▶'; next.title = '이 창을 뒷 판서 페이지로 보내기 (없으면 새 페이지)';
+      next.onpointerdown = function (e) { e.stopPropagation(); };
+      next.onclick = function (e) { e.stopPropagation(); moveToPage(card, 1); };
+      actions.insertBefore(next, actions.firstChild);
+      actions.insertBefore(prev, actions.firstChild);
+    });
+  }
+  var decorating = false;
+  function decorateSafe() {
+    if (decorating) return;
+    decorating = true;
+    try { decorate(); } finally { decorating = false; }
+  }
+  var obs = new MutationObserver(decorateSafe);
+  obs.observe(overlayLayer, { childList: true, subtree: true });
+  var il = document.getElementById('iframe-layer');
+  if (il) obs.observe(il, { childList: true, subtree: true });
+  decorateSafe();
+  refreshIframePageVisibility();
 })();
 </script>
 </body></html>
