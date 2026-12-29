@@ -5479,7 +5479,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
         state.pendingConnectorFromId = overlayId;
         clearOverlaySelection(true);
         syncConnectorPendingUI();
-        showToast('연결할 다른 개체의 ✓ 버튼을 눌러주세요.', 1800);
+        showToast('연결할 다른 개체의 🔗 버튼을 누르거나 개체를 클릭하세요.', 1800);
         return;
       }
       const fromId = state.pendingConnectorFromId;
@@ -6859,10 +6859,9 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
         <button type="button" title="중앙 확대 배치" class="px-1.5 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 text-[10px] font-bold text-white transition">중앙</button>
         <button type="button" title="우측 축소 배치" class="px-1.5 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 text-[10px] font-bold text-white transition">우</button>
         <button type="button" class="aspect-toggle-btn ${wrap.dataset.lockAspect === 'true' ? 'locked' : ''}">${wrap.dataset.lockAspect === 'true' ? '비율고정' : '자유'}</button>
-        <button type="button" title="두 개체를 각각 체크해 마인드맵 곡선으로 연결" class="connect-toggle-btn">✓</button>
         <button type="button" title="삭제" class="px-1.5 py-0.5 rounded bg-zinc-800 hover:bg-rose-600/80 border border-zinc-600 text-[10px] font-bold text-rose-400 hover:text-white transition">✕</button>
       `;
-      const [btnL, btnC, btnR, btnAspect, btnConnect, btnDel] = controls.querySelectorAll('button');
+      const [btnL, btnC, btnR, btnAspect, btnDel] = controls.querySelectorAll('button');
       btnL.onclick = e => { e.stopPropagation(); alignOverlay(wrap, 'left'); };
       btnC.onclick = e => { e.stopPropagation(); alignOverlay(wrap, 'center'); };
       btnR.onclick = e => { e.stopPropagation(); alignOverlay(wrap, 'right'); };
@@ -6875,7 +6874,6 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
         syncPersistentOverlaysFromDom();
         pushHistory();
       };
-      btnConnect.onclick = e => { e.stopPropagation(); toggleConnectorCheck(id); };
       btnDel.onclick = e => {
         e.stopPropagation();
         removeConnectorsForOverlay(id);
@@ -7079,17 +7077,6 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
         applyCurtainStyle(wrap, { fontSize: (parseInt(wrap.dataset.fontSize, 10) || 38) + 4 }, true);
       };
       row1.appendChild(btnInc);
-
-      const btnConnect = document.createElement('button');
-      btnConnect.type = 'button';
-      btnConnect.title = '두 개체를 각각 체크해 마인드맵 곡선으로 연결';
-      btnConnect.className = 'connect-toggle-btn';
-      btnConnect.textContent = '✓';
-      btnConnect.onclick = e => {
-        e.stopPropagation();
-        toggleConnectorCheck(id);
-      };
-      row1.appendChild(btnConnect);
 
       const btnDel = document.createElement('button');
       btnDel.type = 'button';
@@ -7366,14 +7353,6 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
       };
       controls.appendChild(btnDone);
 
-      const btnConnect = document.createElement('button');
-      btnConnect.type = 'button';
-      btnConnect.title = '두 개체를 각각 체크해 마인드맵 곡선으로 연결';
-      btnConnect.className = 'connect-toggle-btn';
-      btnConnect.textContent = '✓';
-      btnConnect.onclick = e => { e.stopPropagation(); toggleConnectorCheck(id); };
-      controls.appendChild(btnConnect);
-
       const btnDel = document.createElement('button');
       btnDel.type = 'button';
       btnDel.className = 'px-1 py-0.5 rounded hover:bg-rose-600/80 text-[10px] font-bold text-rose-400 hover:text-white transition';
@@ -7420,17 +7399,6 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
 
       const controls = document.createElement('div');
       controls.className = 'overlay-card-controls';
-
-      const btnConnect = document.createElement('button');
-      btnConnect.type = 'button';
-      btnConnect.title = '두 개체를 각각 체크해 마인드맵 곡선으로 연결';
-      btnConnect.className = 'connect-toggle-btn';
-      btnConnect.textContent = '✓';
-      btnConnect.onclick = e => {
-        e.stopPropagation();
-        toggleConnectorCheck(id);
-      };
-      controls.appendChild(btnConnect);
 
       const btnDel = document.createElement('button');
       btnDel.type = 'button';
@@ -13225,9 +13193,6 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
         applyWordShapeStyle(wrap,
           { fontSize: Math.min(56, (parseFloat(wrap._wsData.fontSize) || 35) + 3) }, true);
       });
-      mkBtn('✓', '두 개체를 각각 체크해 곡선으로 연결', 'connect-toggle-btn', () => {
-        toggleConnectorCheck(id);
-      });
       mkBtn('✕', '도형 삭제', 'ws-btn-del', () => {
         removeConnectorsForOverlay(id);
         wrap.remove();
@@ -17218,7 +17183,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
               ctrl.dataset.eduControlsAdded = '1';
               const row = ctrl.querySelector(':scope > div') || ctrl;
 
-              /* 🔗 연결 버튼 (Tab 대체) */
+              /* final96: 🔗 연결 버튼 하나로 통일 (중복 ✓ 버튼 제거, Tab 대체) */
               const connBtn = document.createElement('button');
               connBtn.type = 'button';
               connBtn.className = 'btn-overlay-connect px-1.5 py-0.5 rounded bg-sky-700/90 hover:bg-sky-600 border border-sky-400/50 text-[10px] font-bold text-white leading-none transition shrink-0';
@@ -25390,7 +25355,6 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     }
     mk('A-', '글씨 작게 (묶음·다중 선택 시 전체)', function () { aiFontStep(wrap, -0.1); });
     mk('A+', '글씨 크게 (묶음·다중 선택 시 전체)', function () { aiFontStep(wrap, 0.1); });
-    mk('✓', '연결 대기/연결', function () { toggleConnectorCheck(wrap.dataset.overlayId); });
     mk('🔒', '잠금/해제', function () {
       wrap.dataset.locked = wrap.dataset.locked === 'true' ? 'false' : 'true';
       if (typeof syncPersistentOverlaysFromDom === 'function') syncPersistentOverlaysFromDom();
@@ -26178,18 +26142,109 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     return badge || (linked.involved && linked.involved[0]) || anchor;
   }
 
+
+  /* final96: AI 결과는 같은 페이지 빈 자리가 기본.
+     새 개체 묶음을 기존 개체와 겹치지 않는 자리로 옮기고,
+     자리가 없으면 단계적으로 줄여 배치한 뒤 안내를 남긴다. */
+  var lastAiPlaceNote = '';
+  function aiElRect(el) {
+    return { x: parseFloat(el.style.left) || 0, y: parseFloat(el.style.top) || 0,
+      w: el.offsetWidth || parseFloat(el.style.width) || 0,
+      h: el.offsetHeight || parseFloat(el.style.height) || 0 };
+  }
+  function relocateAiEls(newEls, existingRects) {
+    lastAiPlaceNote = '';
+    if (!newEls.length || !existingRects.length) return;
+    var rects = newEls.map(aiElRect);
+    var bx = Math.min.apply(null, rects.map(function (r) { return r.x; }));
+    var by = Math.min.apply(null, rects.map(function (r) { return r.y; }));
+    var bw0 = Math.max.apply(null, rects.map(function (r) { return r.x + r.w; })) - bx;
+    var bh0 = Math.max.apply(null, rects.map(function (r) { return r.y + r.h; })) - by;
+    var gap = 14, topMin = 64, botMax = stageH() - 104;
+    function fits(cx, cy, scale) {
+      for (var i = 0; i < rects.length; i++) {
+        var r = rects[i];
+        var x = cx + (r.x - bx) * scale, y = cy + (r.y - by) * scale;
+        var w = r.w * scale, h = r.h * scale;
+        for (var j = 0; j < existingRects.length; j++) {
+          var e = existingRects[j];
+          if (x < e.x + e.w + gap && x + w + gap > e.x &&
+              y < e.y + e.h + gap && y + h + gap > e.y) return false;
+        }
+      }
+      return true;
+    }
+    function applyAt(cx, cy, scale) {
+      newEls.forEach(function (el, i) {
+        var r = rects[i];
+        el.style.left = Math.round(cx + (r.x - bx) * scale) + 'px';
+        el.style.top = Math.round(cy + (r.y - by) * scale) + 'px';
+        if (scale < 1) {
+          el.style.width = Math.max(120, Math.round(r.w * scale)) + 'px';
+          el.style.height = Math.max(80, Math.round(r.h * scale)) + 'px';
+          var cv = el.querySelector('canvas');
+          if (cv && el._aiData) {
+            requestAnimationFrame(function () { renderAiOverlay(el); });
+          }
+        }
+        if (el.classList.contains('selected') &&
+            typeof updateOverlayControlPosition === 'function') {
+          updateOverlayControlPosition(el);
+        }
+      });
+      if (typeof updateConnectors === 'function') updateConnectors();
+    }
+    var scales = [1, 0.85, 0.7, 0.55, 0.42];
+    for (var si = 0; si < scales.length; si++) {
+      var scale = scales[si];
+      var bw = bw0 * scale, bh = bh0 * scale;
+      if (bw > stageW() - 32 || bh > botMax - topMin) continue;
+      var best = null, bestScore = Infinity;
+      for (var cy = topMin; cy + bh <= botMax; cy += 24) {
+        for (var cx = 16; cx + bw <= stageW() - 16; cx += 24) {
+          if (!fits(cx, cy, scale)) continue;
+          var score = Math.abs(cx - bx) + Math.abs(cy - by);
+          if (score < bestScore) { bestScore = score; best = { x: cx, y: cy }; }
+        }
+      }
+      if (best) {
+        applyAt(best.x, best.y, scale);
+        if (scale < 1) {
+          lastAiPlaceNote = '빈 자리가 좁아 조금 줄여 같은 페이지에 올렸어요. ' +
+            '크게 보려면 다음 페이지에 적용해 주세요.';
+        }
+        return;
+      }
+    }
+    /* 그래도 없으면 가장 작게 줄여 화면 안에 올리고 안내한다 */
+    var fs2 = 0.42;
+    var fx = Math.max(16, Math.min(bx, stageW() - bw0 * fs2 - 16));
+    var fy = Math.max(topMin, Math.min(by, botMax - bh0 * fs2));
+    applyAt(fx, fy, fs2);
+    lastAiPlaceNote = '같은 페이지에 빈 자리가 없어 작게 줄여 올렸어요. ' +
+      '다음 페이지에 적용하면 크게 볼 수 있어요.';
+  }
+  window.__f96PlaceNote = function () { return lastAiPlaceNote; };
+
   function applyResult(actionId, result, ctx, structMode) {
     var specials = [];
     var created = null;
     var beforeIds = {};
-    overlayLayer.querySelectorAll('.overlay-item').forEach(function (el) { beforeIds[el.dataset.overlayId] = true; });
-    /* final77: 구조화 결과 적용 방식
-       final85: 구조화 기능은 현 페이지가 기본(선택 가능), 그 외 모든 AI 기능
-       결과는 판서의 다음 페이지에 만든다. 예외: 안전 코치 배지(선생님만 보는
-       표시), 음성 타이머·추첨 위젯과 수업 설계 미션 바(전역 운영 도구),
-       다음 페이지 생성·칠판 정리(이미 새 페이지로 감). */
+    var existingRects = [];
+    overlayLayer.querySelectorAll('.overlay-item').forEach(function (el) {
+      beforeIds[el.dataset.overlayId] = true;
+      if (el.offsetWidth > 0 && el.offsetHeight > 0) existingRects.push(aiElRect(el));
+    });
+    /* final96: AI 결과는 같은 페이지 빈 자리가 기본이고 다음 페이지는 선택이다.
+       구조화 현 페이지 기본과 운영 도구 예외(안전 코치 배지, 미션 바,
+       타이머·추첨 위젯)는 유지한다. 다음 페이지 생성·칠판 정리는
+       원래 새 페이지로 가고, 이미지 만들기·찾기는 같은 페이지 교체다. */
     var structSame = !!(STRUCT_ACTIONS[actionId] && structMode === 'same');
-    var structNext = !structSame && actionId !== 'safety' &&
+    var placeNext = structMode === 'next';
+    var structNext = placeNext && !structSame && actionId !== 'safety' &&
+      actionId !== 'nextpage' && actionId !== 'cleanup' && actionId !== 'textimage' &&
+      actionId !== 'imagesearch';
+    var placeSame = !structSame && !structNext && actionId !== 'safety' &&
       actionId !== 'nextpage' && actionId !== 'cleanup' && actionId !== 'textimage' &&
       actionId !== 'imagesearch';
     var structPageId = null;
@@ -26585,6 +26640,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
         if (!el.dataset.annPageId) el.dataset.annPageId = structPageId;
       });
     }
+    if (placeSame && newEls.length) relocateAiEls(newEls, existingRects);
     if (newEls.length > 1 && window.__f67AssignGroup) window.__f67AssignGroup(newEls);
     if (typeof setTool === 'function') setTool('select');
     if (typeof syncPersistentOverlaysFromDom === 'function') syncPersistentOverlaysFromDom();
@@ -27156,7 +27212,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
           esc(r.thermometer.label) + (r.thermometer.advice ? ' — ' + esc(r.thermometer.advice) : '') + '</li></ul></div>'
         : '') +
       (pending.actionId === 'foil'
-        ? '<div class="ai-sec"><h4>🎁 가림막 퀴즈 ' + ((r.foilQuizzes || []).length || 1) + '개 (다음 판서 페이지)</h4><ul>' +
+        ? '<div class="ai-sec"><h4>🎁 가림막 퀴즈 ' + ((r.foilQuizzes || []).length || 1) + '개</h4><ul>' +
           ((r.foilQuizzes && r.foilQuizzes.length) ? r.foilQuizzes : [{ q: r.foilQuestion, a: r.foilAnswer }])
             .map(function (quiz, qi) {
               return '<li>' + (qi + 1) + '. ' + esc(quiz.q) + '<br>긁으면 나올 답: ' + esc(quiz.a) + '</li>';
@@ -27261,7 +27317,10 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
         ? '<p class="ai-note">다음 페이지가 아니라 <b>같은 페이지</b>에 올려요. 이동·크기·연결·페이지 보내기는 다른 이미지 개체와 같아요.</p>'
         : pending.actionId === 'safety'
         ? '<p class="ai-note">안전 경고는 선생님 패널에만 보여요. 칠판에는 확인 배지만 남아요.</p>'
-        : '<p class="ai-note">적용하면 판서의 <b>다음 페이지</b>에 개체로 만들어지고, Ctrl+Z로 되돌릴 수 있어요. 원래 글은 이 페이지에 그대로 있어요.</p>') +
+        : (pending.actionId === 'nextpage' || pending.actionId === 'cleanup')
+        ? '<p class="ai-note">적용하면 판서의 <b>다음 페이지</b>에 개체로 만들어지고, Ctrl+Z로 되돌릴 수 있어요. 원래 글은 이 페이지에 그대로 있어요.</p>'
+        : '<p class="ai-note">기본은 <b>같은 페이지</b>에서 기존 개체와 겹치지 않는 빈 자리에 올려요. ' +
+          '빈 자리가 좁으면 조금 줄여 배치하고, 크게 보고 싶으면 <b>다음 페이지</b>를 고르세요. Ctrl+Z로 되돌릴 수 있어요.</p>') +
       /* final76: 미리보기에도 상태 안내 자리 (키워드 0개·8개 초과 안내가 조용히 사라지지 않게) */
       '<div id="ai-status"></div>' +
       (STRUCT_ACTIONS[pending.actionId]
@@ -27275,7 +27334,14 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
             : (pending.actionId === 'textimage' || pending.actionId === 'imagesearch')
             ? (pending.ctx && pending.ctx.selected && pending.ctx.selected.kind === 'text'
                 ? '글자를 이미지로 바꾸기' : '같은 페이지에 올리기')
-            : '다음 페이지에 적용') + '</button>' +
+            : (pending.actionId === 'nextpage' || pending.actionId === 'cleanup')
+            ? '다음 페이지에 적용'
+            : '같은 페이지 빈 자리에 적용') + '</button>' +
+          ((pending.actionId !== 'safety' && pending.actionId !== 'textimage' &&
+            pending.actionId !== 'imagesearch' && pending.actionId !== 'nextpage' &&
+            pending.actionId !== 'cleanup')
+            ? '<button type="button" class="ai-btn" id="ai-apply-next-btn">다음 페이지에 적용</button>'
+            : '') +
           '<button type="button" class="ai-btn" id="ai-regen-btn">' +
           (pending.actionId === 'imagesearch' ? '다시 찾기' : '다시 만들기') + '</button>' +
           '<button type="button" class="ai-btn" id="ai-preview-cancel">취소</button></div></div>');
@@ -27381,7 +27447,9 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
         renderApplyFailure(p, structMode,
           (p.actionId === 'textimage' || p.actionId === 'imagesearch')
             ? '적용은 끝났지만 이미지 개체가 만들어지지 않았어요.'
-            : '적용은 끝났지만 다음 페이지에 새 개체가 만들어지지 않았어요.');
+            : structMode === 'next'
+            ? '적용은 끝났지만 다음 페이지에 새 개체가 만들어지지 않았어요.'
+            : '적용은 끝났지만 새 개체가 만들어지지 않았어요.');
         return;
       }
       setTimeout(function () { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); }, 90);
@@ -27393,7 +27461,10 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
           ? '안전 코치 확인 배지를 남겼어요. 경고는 선생님 패널에만 있어요.'
           : (p.actionId === 'textimage' || p.actionId === 'imagesearch')
           ? '같은 페이지에 이미지로 올렸어요. Ctrl+Z로 되돌릴 수 있어요.'
-          : '다음 판서 페이지에 만들었어요. 원래 글은 앞 페이지에 있어요. Ctrl+Z로 되돌릴 수 있어요.', 2200);
+          : structMode === 'next' || p.actionId === 'nextpage' || p.actionId === 'cleanup'
+          ? '다음 판서 페이지에 만들었어요. 원래 글은 앞 페이지에 있어요. Ctrl+Z로 되돌릴 수 있어요.'
+          : (lastAiPlaceNote ||
+             '같은 페이지 빈 자리에 올렸어요. Ctrl+Z로 되돌릴 수 있어요.'), 2600);
       }
     }
     var applyBtn = document.getElementById('ai-apply-btn');
@@ -27469,7 +27540,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
   /* final89: 구현 실패 리포트. 자동 발송하지 않고, 선생님이 확인한 뒤
      메일 앱으로 보내거나 내용을 복사해 뮤즈에게 붙여넣을 수 있게 한다.
      API 키·학생 이름·칠판 내용은 넣지 않는다. */
-  var APP_BUILD_LABEL = 'DamPle+ Class Studio final93';
+  var APP_BUILD_LABEL = 'DamPle+ Class Studio final96';
   function reportSafeText(text, max) {
     return cleanText(text, max || 300)
       .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[이메일 제외]')
@@ -27535,7 +27606,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     panel.classList.remove('hidden');
     var a = ACTION_BY_ID[p.actionId];
     bodyEl.innerHTML =
-      '<div class="ai-banner err"><b>다음 페이지에 만들지 못했어요.</b><br>' +
+      '<div class="ai-banner err"><b>결과물을 만들지 못했어요.</b><br>' +
       esc(reason) + '</div>' +
       '<p class="ai-note">미리보기로 돌아가 다시 적용하거나, 아래 리포트를 보내면 고칠 수 있어요. ' +
       '칠판 원본은 그대로 있어요.</p>' +
