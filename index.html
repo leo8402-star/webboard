@@ -7258,28 +7258,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
       controls.addEventListener('mousedown', e => e.stopPropagation());
       controls.addEventListener('click', e => e.stopPropagation());
 
-      TEXT_COLOR_SWATCHES.forEach(hex => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'mini-swatch';
-        b.style.background = hex;
-        b.title = '글씨 색상 변경';
-        b.onpointerdown = e => {
-          e.stopPropagation();
-          soloCtrlActive = false;
-        };
-        b.onmousedown = e => {
-          e.stopPropagation();
-          e.preventDefault();
-        };
-        b.onclick = e => {
-          e.stopPropagation();
-          selectOverlayElement(wrap);
-          applyTextOverlayStyle(wrap, { color: hex }, true);
-        };
-        controls.appendChild(b);
-      });
-
+      /* final91: 글씨 색상은 하단 독 색상 팔레트로 충분해 선택 바 동그라미 제거 */
       const btnDec = document.createElement('button');
       btnDec.type = 'button';
       btnDec.title = '글씨 작게';
@@ -22706,7 +22685,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
         ? '모델이 혼잡해 다른 모델로도 다시 시도했지만 모두 바빠요. 잠시 뒤 다시 시도해 주세요.'
         : '모델이 혼잡해 다른 모델로 다시 시도하고 있어요.';
     } else if (status === 429 || /quota|rate limit|resource exhausted/i.test(m)) {
-      text = '사용량 한도에 걸렸어요. 다른 모델로 다시 시도했으니, 그래도 안 되면 잠시 뒤 다시 시도해 주세요.';
+      text = '사용량 한도에 걸렸어요. 무료 등급에서는 이 모델 한도가 0이라 아예 안 될 수 있어요. 결제 연결된 키를 쓰거나 잠시 뒤 다시 시도해 주세요.';
     } else if (status === 404 || /not found|no longer available/i.test(m)) {
       text = '선택한 모델을 쓸 수 없어 다른 모델로 다시 시도했어요. 계속 안 되면 설정에서 모델을 바꿔 보세요.';
     } else if (status === 400 || status === 401 || status === 403 || /api key/i.test(m)) {
@@ -22716,6 +22695,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     }
     var err = new Error(text);
     err.detail = m;
+    err.isQuota = (status === 429 || /quota|rate limit|resource exhausted/i.test(m));
     err.status = status;
     return err;
   }
@@ -23025,7 +23005,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       generatedImage: null
     };
     if (r.generatedImage && typeof r.generatedImage.src === 'string' &&
-        /^data:image\/(png|jpeg|webp|svg\+xml);/.test(r.generatedImage.src) &&
+        (/^(data:image\/(png|jpeg|webp|svg\+xml);|https:\/\/image\.pollinations\.ai\/)/.test(r.generatedImage.src)) &&
         r.generatedImage.src.length < 12000000) {
       out.generatedImage = {
         src: r.generatedImage.src,
@@ -23697,6 +23677,39 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
         width: width, height: height, demo: !!demo, model: model || '' }
     };
   }
+
+  /* final91: Gemini 이미지 한도(무료 등급 0 등)에 걸리면 키 없는 무료 이미지
+     서비스로 한 번 더 시도한다. 보내는 것은 만들 것·스타일 문구뿐이며,
+     학생 이름·API 키는 보내지 않는다. 무료 서비스라 안정성·품질은 보장되지 않는다. */
+  function callFreeImage(subject, style, signal) {
+    var prompt = subject + (style === 'photo'
+      ? ', photorealistic photograph, natural light, bright, centered, no text, no watermark'
+      : ", warm friendly children's book illustration, bright colors, centered, no text, no watermark");
+    var url = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt) +
+      '?width=1024&height=768&nologo=true&seed=' + Math.floor(Math.random() * 1e9);
+    return new Promise(function (resolve, reject) {
+      var img = new Image();
+      img.crossOrigin = 'anonymous';
+      var timer = setTimeout(function () { cleanup(); reject(new Error('timeout')); }, 60000);
+      function cleanup() { clearTimeout(timer); img.onload = img.onerror = null; }
+      if (signal) signal.addEventListener('abort', function () {
+        cleanup(); var e = new Error('aborted'); e.name = 'AbortError'; reject(e);
+      });
+      img.onload = function () {
+        cleanup();
+        var src = url;
+        try {
+          var cv = document.createElement('canvas');
+          cv.width = img.naturalWidth || 1024; cv.height = img.naturalHeight || 768;
+          cv.getContext('2d').drawImage(img, 0, 0);
+          src = cv.toDataURL('image/jpeg', 0.9);
+        } catch (_) { /* CORS 막히면 주소 그대로 쓴다 */ }
+        resolve({ src: src, model: '무료 이미지 서비스(Pollinations)' });
+      };
+      img.onerror = function () { cleanup(); reject(new Error('free image failed')); };
+      img.src = url;
+    });
+  }
   function callGeminiImage(subject, style, signal) {
     var prompt = 'Create one image for a Korean elementary school classroom board. ' +
       'Subject: "' + subject + '". ' +
@@ -23732,8 +23745,14 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
               attempt++;
               return tryNext();
             }
-            lastCallStatus = 'fail';
             var err = koreanGeminiError(res.status, msg, attempt > 0);
+            if (err.isQuota) {
+              return callFreeImage(subject, style, signal).then(function (free) {
+                lastCallStatus = 'ok'; lastUsedModel = free.model;
+                return free;
+              }, function () { lastCallStatus = 'fail'; throw err; });
+            }
+            lastCallStatus = 'fail';
             if (res.status === 400 && /image|modality|aspect/i.test(msg)) {
               err.message = '이미지 생성 요청이 거절됐어요. 주제를 바꿔 다시 시도해 주세요. ' +
                 '이미지 모델은 계정·요금제에 따라 쓸 수 없을 수도 있어요.';
@@ -26365,7 +26384,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       '>🎨 그림<small>일러스트로</small></button></div>' +
       '<p class="ai-note">' + (isDemo()
         ? '지금은 데모 모드라 자리표시 그림으로 흐름만 보여드려요. API 키를 넣으면 실제 이미지가 만들어져요.'
-        : '이미지 생성은 텍스트보다 사용량이 클 수 있어요. 만든 이미지는 보드 JSON 저장 시 파일 안에 함께 들어가요.') +
+        : '이미지 생성은 텍스트보다 사용량이 클 수 있고, 무료 등급 키는 이미지 한도가 0이라 안 될 수 있어요. 그때는 무료 이미지 서비스로 한 번 더 시도해요(만들 것 문구만 전송). 만든 이미지는 보드 JSON 저장 시 파일 안에 함께 들어가요.') +
       '</p><div id="ai-status"></div>' +
       '<div class="ai-actions"><button type="button" class="ai-btn primary" id="ai-img-make">이미지 만들기</button>' +
       '<button type="button" class="ai-btn" id="ai-img-cancel">취소</button></div></div>';
@@ -26520,7 +26539,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       (pending.actionId === 'textimage' && r.generatedImage
         ? '<div class="ai-sec"><h4>🖼️ ' + esc(r.generatedImage.subject) + ' · ' +
           (r.generatedImage.style === 'photo' ? '실사' : '그림') +
-          (r.generatedImage.demo ? ' · 데모 자리표시' : '') + '</h4>' +
+          (r.generatedImage.demo ? ' · 데모 자리표시' : (r.generatedImage.model ? ' · ' + esc(r.generatedImage.model) : '')) + '</h4>' +
           '<img class="ai-img-preview" alt="' + esc(r.generatedImage.subject) + ' 이미지 미리보기" src="' +
           r.generatedImage.src + '">' +
           '<p class="ai-note">' +
@@ -26819,7 +26838,8 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     view = 'error';
     bodyEl.innerHTML =
       '<div class="ai-banner err"><b>만들지 못했어요.</b><br>' + esc(err.message || String(err)) +
-      (err.detail ? '<br><span style="font-size:11px;opacity:.75">' + esc(err.detail) + '</span>' : '') + '</div>' +
+      (err.detail ? '<details style="margin-top:6px"><summary style="font-size:11px;opacity:.8;cursor:pointer">오류 원문 보기</summary>' +
+        '<div style="font-size:11px;opacity:.75;word-break:break-all;max-height:120px;overflow:auto">' + esc(err.detail) + '</div></details>' : '') + '</div>' +
       '<p class="ai-note">키·모델·인터넷 연결을 확인해 주세요. 데모 모드로 흐름만 먼저 볼 수도 있어요.</p>' +
       failureReportHtml(actionId, userText, err.message || String(err)) +
       '<div class="ai-actions"><button type="button" class="ai-btn primary" id="ai-retry-btn">다시 시도</button>' +
