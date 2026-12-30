@@ -3214,7 +3214,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
   <div id="web-modal" class="hidden fixed inset-0 z-[4500] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="w-full max-w-md rounded-2xl bg-zinc-900 border border-zinc-700 p-5 shadow-2xl space-y-3">
       <h2 class="text-sm font-extrabold text-zinc-100">🌐 인터넷 창 추가</h2>
-      <p class="text-xs text-zinc-400 leading-relaxed">주소(URL)를 붙여넣으면 배경이 아니라 칠판 위 작은 창으로 열립니다. 창의 ⛶ 버튼으로 전체화면↔윈도우 전환이 돼요. 일부 사이트는 창 열기를 막아 빈 화면일 수 있는데, 그때는 창의 「새 탭」으로 여세요.</p>
+      <p class="text-xs text-zinc-400 leading-relaxed">주소(URL)를 붙여넣으면 칠판 위 작은 창으로 열려요. ⛶로 전체화면 전환도 돼요.<br>네이버·구글처럼 막은 사이트는 안 열릴 수 있어요. 그때는 창에 이유가 자세히 떠요.</p>
       <input id="web-url-input" type="text" placeholder="https://example.com" class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-700 text-xs text-white focus:outline-none focus:border-purple-500">
       <div class="flex justify-end gap-2 pt-1">
         <button id="btn-web-cancel" type="button" class="px-3.5 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-zinc-300">취소</button>
@@ -6314,10 +6314,8 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
           if (pendingLeft === null || pendingTop === null) return;
           el.style.left = pendingLeft + 'px';
           el.style.top = pendingTop + 'px';
-          if (isOverlay) {
-            updateOverlayControlPosition(el);
-            updateConnectors(true);
-          }
+          if (isOverlay) updateOverlayControlPosition(el);
+          updateConnectors(true); /* final102: 자료 창 이동 때도 연결선 추적 */
         };
 
         const onMove = ev => {
@@ -6367,10 +6365,8 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
           if (window.__f67SnapEnd) window.__f67SnapEnd();
           if (moved) {
             applyDragFrame();
-            if (isOverlay) {
-              updateOverlayControlPosition(el);
-              updateConnectors();
-            }
+            if (isOverlay) updateOverlayControlPosition(el);
+            updateConnectors();
             if (typeof opts.onCommit === 'function') opts.onCommit();
           }
         };
@@ -6418,10 +6414,8 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
             if (pendingW === null || pendingH === null) return;
             el.style.width = pendingW + 'px';
             el.style.height = pendingH + 'px';
-            if (isOverlay) {
-              updateOverlayControlPosition(el);
-              updateConnectors(true);
-            }
+            if (isOverlay) updateOverlayControlPosition(el);
+            updateConnectors(true);
           };
 
           const onMove = ev => {
@@ -6468,10 +6462,8 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
             setIframesPointerDisabled(false);
             if (resized) {
               applyResizeFrame();
-              if (isOverlay) {
-                updateOverlayControlPosition(el);
-                updateConnectors();
-              }
+              if (isOverlay) updateOverlayControlPosition(el);
+              updateConnectors();
               if (typeof opts.onCommit === 'function') opts.onCommit();
             }
           };
@@ -7512,6 +7504,8 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
         card._screenStream.getTracks().forEach(t => { try { t.stop(); } catch (_) {} });
         if (state.screenStream === card._screenStream) { state.screenStream = null; screenVideo.srcObject = null; }
       }
+      /* final102: 창을 닫으면 연결선도 함께 정리한다 */
+      if (typeof removeConnectorsForOverlay === 'function') removeConnectorsForOverlay(card.dataset.overlayId);
       card.remove();
       if (iframeLayer.children.length === 0) setIframeInteractMode(false);
       else updateIframeModeBar();
@@ -7795,13 +7789,21 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
               const msg = document.createElement('div');
               msg.textContent = '이 사이트는 창에서 열 수 없어 새 탭으로 열어야 해요.';
               msg.style.cssText = 'font-size:19px;font-weight:900;line-height:1.5;max-width:420px;';
+              const reason = document.createElement('div');
+              reason.className = 'web-blocked-reason';
+              /* final102: 폼 설명은 짧게, 안 열릴 때는 이유를 자세히 */
+              reason.textContent = '이유: ' + (host || '이 사이트') + '가 보안 정책으로 다른 창 안에 들어가는 것을 막아 놨어요. ' +
+                '로그인·개인정보를 지키려는 사이트 정책이라 앱 오류가 아니고, 앱에서 풀 수도 없어요. ' +
+                '네이버·다음·구글·페이스북·인스타그램이 대표적이에요. ' +
+                '위키백과·유튜브 영상·학교 자료 페이지처럼 허용한 사이트는 창에서 바로 열려요.';
+              reason.style.cssText = 'font-size:14px;font-weight:600;line-height:1.6;max-width:460px;color:#78350f;';
               const openBig = document.createElement('button');
               openBig.type = 'button'; openBig.textContent = '새 탭으로 열기';
               openBig.style.cssText = 'padding:12px 26px;border-radius:12px;border:0;background:#f59e0b;' +
                 'color:#18181b;font-size:17px;font-weight:900;cursor:pointer;';
               openBig.onpointerdown = e => { e.stopPropagation(); soloCtrlActive = false; };
               openBig.onclick = e => { e.stopPropagation(); window.open(card.dataset.openUrl, '_blank', 'noopener'); };
-              panel.append(msg, openBig);
+              panel.append(msg, reason, openBig);
               card.appendChild(panel);
             } else {
               iframe.src = embed || url;
@@ -7811,7 +7813,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
                    final100: 교사가 닫은 창에서는 이동해도 다시 띄우지 않는다 */
                 note.className = 'web-blocked-note' + (card.dataset.noteClosed ? ' hidden' : '');
                 const noteText = document.createElement('span');
-                noteText.textContent = '화면이 비어 있으면 창 열기가 막힌 사이트예요.';
+                noteText.textContent = '화면이 비어 있으면 이 사이트가 보안 정책으로 창 열기를 막은 거예요. 앱 오류가 아니니 새 탭으로 여세요.';
                 const noteOpen = document.createElement('button');
                 noteOpen.type = 'button'; noteOpen.textContent = '새 탭으로 열기';
                 noteOpen.onclick = e => { e.stopPropagation(); window.open(card.dataset.openUrl, '_blank', 'noopener'); };
@@ -7830,7 +7832,12 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
                   } catch (_) { blocked = false; /* 다른 사이트가 실제로 열림 */ }
                   if (!blocked && iframe.contentWindow && (() => { try { return iframe.contentWindow.location.origin === location.origin; } catch (_) { return false; } })()) note.classList.add('hidden');
                 };
-                noteTimer = setTimeout(() => { if (!loaded && card.isConnected && !card.dataset.noteClosed) note.classList.remove('hidden'); }, 6000);
+                noteTimer = setTimeout(() => {
+                  if (!loaded && card.isConnected && !card.dataset.noteClosed) {
+                    noteText.textContent = '로딩이 오래 걸리고 있어요. 사이트가 느리거나, 창 열기를 막았거나, 주소가 틀렸을 수 있어요. 잠시 기다리거나 새 탭으로 열어 확인해 보세요.';
+                    note.classList.remove('hidden');
+                  }
+                }, 6000);
               }
             }
             syncNav();
@@ -7839,9 +7846,12 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
           const navigateTo = raw => {
             const url = normalizeUrl(raw);
             if (!url) {
-              showToast('유효한 인터넷 주소(URL)를 입력해 주세요. 예: naver.com');
+              showToast('주소가 올바르지 않아 이동하지 않았어요. 예: ko.wikipedia.org 처럼 점이 있는 주소를 넣어 주세요.');
               if (addressInput) addressInput.value = history[histIdx];
               return false;
+            }
+            if (/^http:\/\//i.test(String(raw || '').trim()) && url.startsWith('https://')) {
+              showToast('보안 때문에 http 주소는 https로 바꿔 열었어요. 안 열리면 새 탭으로 여세요.');
             }
             if (url === history[histIdx]) { renderUrl(url, false); return true; }
             history = history.slice(0, histIdx + 1);
@@ -29267,7 +29277,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     /* final85: 가림판 긁기 캔버스, 차트 노드 버튼, AI 카드 버튼, QR 카드 등
        개체 안 어디를 눌러도 오래 누르면 연결 모드. 선택 바·크기 핸들·입력칸만 제외.
        짧은 클릭·긁기·두 번 클릭 편집은 그대로다(먼저 움직이면 기존 동작). */
-    if (e.target.closest('.overlay-card-controls, .overlay-resize-handle, input, select, textarea, .video-progress')) return true;
+    if (e.target.closest('.overlay-card-controls, .overlay-resize-handle, input, select, textarea, .video-progress, .iframe-head-btn')) return true;
     return false;
   }
   function visible(el) {
@@ -29908,6 +29918,121 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
   if (il) obs.observe(il, { childList: true, subtree: true });
   decorateSafe();
   refreshIframePageVisibility();
+})();
+</script>
+
+<!-- final102: 카메라 창 화면 정지 + 자료 창 🔗 연결 버튼
+     카메라 창 머리글에 ⏸ 정지/▶ 재개 버튼과 정지 배지를 달고,
+     모든 자료 창 머리글에 🔗 버튼을 달아 선택 바 연결과 같은 경로로 잇는다.
+     길게 눌러 연결은 기존 final82~85 경로 그대로다. -->
+<style>
+  .iframe-card .f102-freeze-btn.frozen { background:#d97706 !important; color:#fff !important; }
+  .iframe-card .f102-connect-btn.connecting { background:#0284c7 !important; color:#fff !important; }
+  .iframe-card.f102-connect-pending { outline:3px solid #38bdf8 !important; outline-offset:4px; }
+  .iframe-card .f102-frozen-badge {
+    position:absolute; left:10px; top:44px; z-index:9; pointer-events:none;
+    background:rgba(217,119,6,.94); color:#fff; font-size:13px; font-weight:900;
+    padding:5px 12px; border-radius:999px; box-shadow:0 6px 18px rgba(0,0,0,.45);
+    font-family:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;
+  }
+</style>
+<script>
+(function () {
+  'use strict';
+  if (window.__f102CameraFreezeConnect) return;
+  window.__f102CameraFreezeConnect = true;
+
+  function headerActions(card) {
+    var header = card.querySelector(':scope > div');
+    if (!header) return null;
+    return header.querySelector(':scope > div:last-child') || header;
+  }
+  function mkHeadBtn(label, title, cls) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'iframe-head-btn ' + cls;
+    b.textContent = label;
+    b.title = title;
+    b.onpointerdown = function (e) { e.stopPropagation(); };
+    return b;
+  }
+
+  function setFrozen(card, frozen) {
+    var video = card.querySelector('video.screen-share-video');
+    if (!video) return;
+    card.dataset.frozen = frozen ? '1' : '';
+    var btn = card.querySelector('.f102-freeze-btn');
+    if (btn) {
+      btn.textContent = frozen ? '▶' : '⏸';
+      btn.title = frozen ? '실시간 화면으로 재개' : '카메라 화면 정지';
+      btn.classList.toggle('frozen', frozen);
+      btn.setAttribute('aria-pressed', frozen ? 'true' : 'false');
+    }
+    var badge = card.querySelector('.f102-frozen-badge');
+    if (frozen && !badge) {
+      badge = document.createElement('div');
+      badge.className = 'f102-frozen-badge';
+      badge.textContent = '⏸ 화면 정지됨';
+      card.appendChild(badge);
+    } else if (!frozen && badge) {
+      badge.remove();
+    }
+    if (frozen) { try { video.pause(); } catch (_) {} }
+    else { video.play().catch(function () {}); }
+  }
+  window.__f102SetCameraFrozen = setFrozen;
+
+  function decorateCard(card) {
+    var actions = headerActions(card);
+    if (!actions) return;
+    /* 🔗 연결 버튼: 모든 자료 창 공통 (카메라·화면 공유·인터넷·유튜브·HTML) */
+    if (!card.querySelector('.f102-connect-btn')) {
+      var cBtn = mkHeadBtn('🔗', '다른 개체와 연결선으로 잇기 (연결할 개체를 클릭하거나 그 개체의 🔗를 누르세요)', 'f102-connect-btn');
+      cBtn.onclick = function (e) {
+        e.stopPropagation();
+        if (typeof toggleConnectorCheck === 'function') toggleConnectorCheck(card.dataset.overlayId);
+        syncPending();
+      };
+      var fsBtn = actions.querySelector('.fs-btn');
+      if (fsBtn) actions.insertBefore(cBtn, fsBtn); else actions.appendChild(cBtn);
+    }
+    /* ⏸ 정지 버튼: 카메라 창만 */
+    if (card.dataset.windowKind === 'camera' && !card.querySelector('.f102-freeze-btn')) {
+      var fBtn = mkHeadBtn('⏸', '카메라 화면 정지', 'f102-freeze-btn');
+      fBtn.setAttribute('aria-pressed', 'false');
+      fBtn.onclick = function (e) {
+        e.stopPropagation();
+        setFrozen(card, card.dataset.frozen !== '1');
+      };
+      var cBtn2 = actions.querySelector('.f102-connect-btn');
+      if (cBtn2) actions.insertBefore(fBtn, cBtn2); else actions.appendChild(fBtn);
+    }
+  }
+
+  function syncPending() {
+    var pending = (typeof state !== 'undefined') ? state.pendingConnectorFromId : null;
+    document.querySelectorAll('.iframe-card').forEach(function (card) {
+      var isPending = !!pending && card.dataset.overlayId === pending;
+      card.classList.toggle('f102-connect-pending', isPending);
+      var btn = card.querySelector('.f102-connect-btn');
+      if (btn) btn.classList.toggle('connecting', isPending);
+    });
+  }
+
+  var decorating = false;
+  function decorateSafe() {
+    if (decorating) return;
+    decorating = true;
+    try {
+      document.querySelectorAll('.iframe-card').forEach(decorateCard);
+      syncPending();
+    } finally { decorating = false; }
+  }
+  var il = document.getElementById('iframe-layer');
+  if (il) new MutationObserver(decorateSafe).observe(il, { childList: true, subtree: true });
+  /* 연결 대기 상태는 개체 쪽 🔗·클릭·Esc로도 바뀌므로 가볍게 동기화한다 */
+  setInterval(syncPending, 250);
+  decorateSafe();
 })();
 </script>
 </body></html>
