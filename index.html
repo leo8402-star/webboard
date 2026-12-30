@@ -478,7 +478,8 @@
     .iframe-card .iframe-nav-btn { flex:none; width:24px; height:24px; padding:0; border-radius:6px; background:#27272a; color:#e4e4e7; font-size:13px; font-weight:900; line-height:1; }
     .iframe-card .iframe-nav-btn:hover:not(:disabled) { background:#3f3f46; color:#fff; }
     .iframe-card .iframe-nav-btn:disabled { opacity:.32; cursor:default; }
-    .iframe-card .iframe-address { flex:1 1 auto; min-width:60px; height:24px; padding:0 9px; border-radius:999px; border:1px solid #3f3f46; background:#09090b; color:#f4f4f5; font-size:12.5px; font-weight:600; outline:none; }
+    .iframe-card[data-browser="1"] > div:first-child { padding-left:6px; padding-right:6px; gap:4px; }
+    .iframe-card .iframe-address { flex:1 1 auto; min-width:40px; height:24px; padding:0 9px; border-radius:999px; border:1px solid #3f3f46; background:#09090b; color:#f4f4f5; font-size:12.5px; font-weight:600; outline:none; }
     .iframe-card .iframe-address:focus { border-color:#38bdf8; background:#18181b; }
     .iframe-card .screen-share-video { width:100%; flex:1; min-height:0; background:#000; object-fit:contain; }
     .iframe-card > .overlay-resize-handle { right:5px; bottom:5px; width:22px; height:22px; z-index:20; }
@@ -4878,13 +4879,16 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
 
     /* final98: 카메라 실시간 화면을 작은 창 개체로. 배경 웹캠 모드는 그대로 둔다.
        배경 웹캠이 켜져 있으면 트랙을 복제해 창을 닫아도 배경은 꺼지지 않는다. */
+    let cameraWindowOpening = false;
     async function startCameraWindow() {
+      if (cameraWindowOpening) return null;
       const existing = iframeLayer.querySelector('.iframe-card[data-window-kind="camera"]');
       if (existing) { showToast('카메라 창이 이미 열려 있어요.'); return existing; }
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         showToast('현재 환경에서는 카메라를 지원하지 않습니다.');
         return null;
       }
+      cameraWindowOpening = true;
       try {
         let stream;
         const bgTrack = state.webcamStream && state.webcamStream.getVideoTracks()[0];
@@ -4913,6 +4917,8 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
           showToast('카메라를 열 수 없어요. 다른 앱에서 사용 중인지 확인해 주세요.');
         }
         return null;
+      } finally {
+        cameraWindowOpening = false;
       }
     }
 
@@ -7736,10 +7742,24 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
           const normalizeUrl = raw => {
             let v = String(raw || '').trim();
             if (!v) return null;
-            if (!/^[a-z][a-z0-9+.-]*:/i.test(v)) v = 'https://' + v;
+            /* final100: localhost:8080·example.com:8080 같은 호스트:포트를
+               스킴으로 오인하지 않는다 */
+            if (!/^https?:\/\//i.test(v) &&
+                !/^[a-z][a-z0-9+.-]*:(\/\/|[^\d/]|$)/i.test(v)) v = 'https://' + v;
             try {
               const u = new URL(v);
-              return /^https?:$/.test(u.protocol) ? u.href : null;
+              if (!/^https?:$/.test(u.protocol)) return null;
+              /* final100: '토끼'·'hello' 같은 한 단어와 공백 든 호스트는
+                 퓨니코드 엉터리 주소로 이동하지 않고 잘못된 주소로 본다 */
+              const host = u.hostname;
+              const isLocal = host === 'localhost' || host.startsWith('[') ||
+                /^\d{1,3}(\.\d{1,3}){3}$/.test(host);
+              if (!isLocal && (!host.replace(/\.$/, '').includes('.') ||
+                  host.includes('%20') || host.startsWith('.'))) return null;
+              if (u.protocol === 'http:' && location.protocol === 'https:' && !isLocal) {
+                u.protocol = 'https:';
+              }
+              return u.href;
             } catch (_) { return null; }
           };
           let history = [card.dataset.openUrl || src];
@@ -7787,7 +7807,9 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
               iframe.src = embed || url;
               if (!embed) {
                 const note = document.createElement('div');
-                note.className = 'web-blocked-note';
+                /* 차단된 창은 성공한 창과 구분할 수 없어 안내는 기본으로 보이고,
+                   final100: 교사가 닫은 창에서는 이동해도 다시 띄우지 않는다 */
+                note.className = 'web-blocked-note' + (card.dataset.noteClosed ? ' hidden' : '');
                 const noteText = document.createElement('span');
                 noteText.textContent = '화면이 비어 있으면 창 열기가 막힌 사이트예요.';
                 const noteOpen = document.createElement('button');
@@ -7795,7 +7817,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
                 noteOpen.onclick = e => { e.stopPropagation(); window.open(card.dataset.openUrl, '_blank', 'noopener'); };
                 const noteClose = document.createElement('button');
                 noteClose.type = 'button'; noteClose.textContent = '✕'; noteClose.className = 'note-close'; noteClose.title = '안내 닫기';
-                noteClose.onclick = e => { e.stopPropagation(); note.remove(); };
+                noteClose.onclick = e => { e.stopPropagation(); card.dataset.noteClosed = '1'; note.remove(); };
                 note.append(noteText, noteOpen, noteClose);
                 card.appendChild(note);
                 let loaded = false;
@@ -7808,7 +7830,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
                   } catch (_) { blocked = false; /* 다른 사이트가 실제로 열림 */ }
                   if (!blocked && iframe.contentWindow && (() => { try { return iframe.contentWindow.location.origin === location.origin; } catch (_) { return false; } })()) note.classList.add('hidden');
                 };
-                noteTimer = setTimeout(() => { if (!loaded && card.isConnected) note.classList.remove('hidden'); }, 6000);
+                noteTimer = setTimeout(() => { if (!loaded && card.isConnected && !card.dataset.noteClosed) note.classList.remove('hidden'); }, 6000);
               }
             }
             syncNav();
@@ -7817,7 +7839,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
           const navigateTo = raw => {
             const url = normalizeUrl(raw);
             if (!url) {
-              showToast('유효한 인터넷 주소(URL)를 입력해 주세요.');
+              showToast('유효한 인터넷 주소(URL)를 입력해 주세요. 예: naver.com');
               if (addressInput) addressInput.value = history[histIdx];
               return false;
             }
@@ -7894,8 +7916,14 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
     function extractYoutubeEmbed(url) {
       try {
         const u = new URL(url.trim());
+        /* final100: ?v= 파라미터가 있는 일반 사이트까지 영상으로 바꾸지 않는다 */
+        const host = u.hostname.toLowerCase();
+        const isYtHost = host === 'youtube.com' || host.endsWith('.youtube.com') ||
+          host === 'youtube-nocookie.com' || host.endsWith('.youtube-nocookie.com');
+        const isShortHost = host === 'youtu.be' || host.endsWith('.youtu.be');
+        if (!isYtHost && !isShortHost) return null;
         let vid = '';
-        if (u.hostname.includes('youtu.be')) vid = u.pathname.slice(1);
+        if (isShortHost) vid = u.pathname.slice(1);
         else if (u.searchParams.get('v')) vid = u.searchParams.get('v');
         else if (u.pathname.includes('/embed/')) vid = u.pathname.split('/embed/')[1];
         else if (u.pathname.includes('/shorts/')) vid = u.pathname.split('/shorts/')[1];
@@ -18937,6 +18965,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
             duplicateIframe(iframeInfo(card), 1);
             showToast('개체를 복제했습니다.', 1200);
           }, 'px-1.5 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 text-[10px] font-bold text-zinc-200 leading-none transition shrink-0');
+          if (card.dataset.browser === '1') btn.textContent = '⧉';
           var act = header.lastElementChild; if (act) act.insertBefore(btn, act.firstChild); else header.appendChild(btn);
         });
       }
@@ -27225,6 +27254,10 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     });
     if (placeSame && newEls.length) relocateAiEls(newEls, existingRects);
     aiResolveOverlaps(newEls);
+    /* final100: 축소 배치로 줄바꿈이 늘어 답이 잘리면 글씨를 맞추거나 스크롤로 연다 */
+    newEls.forEach(function (el) {
+      if (el.dataset.kind === 'curtain') aiFitCurtain(el, 14);
+    });
     if (newEls.length > 1 && window.__f67AssignGroup) window.__f67AssignGroup(newEls);
     if (typeof setTool === 'function') setTool('select');
     if (typeof syncPersistentOverlaysFromDom === 'function') syncPersistentOverlaysFromDom();
