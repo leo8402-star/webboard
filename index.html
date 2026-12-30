@@ -4842,13 +4842,44 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
       updateStageInfoBadge();
     }
 
+    let screenShareOpening = false;
     async function startScreenShare() {
+      if (screenShareOpening) return;
       if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
         showToast('현재 환경에서는 화면 공유를 지원하지 않습니다.');
         return;
       }
+      screenShareOpening = true;
+      /* final109: 탭을 공유하면 브라우저가 그 탭으로 화면을 넘겨버려 담플로
+         다시 돌아와야 했다. CaptureController의 no-focus-change로 공유를
+         시작해도 담플 탭에 머물게 하고, 담플 자기 탭은 선택지에서 빼
+         거울처럼 겹쳐 보이는 공유도 막는다. 지원하지 않는 브라우저는
+         기존 방식으로 연다. */
+      let controller = null;
       try {
-        const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+        if (typeof CaptureController !== 'undefined') {
+          controller = new CaptureController();
+          controller.setFocusBehavior('no-focus-change');
+        }
+      } catch (e) { controller = null; }
+      const shareOptions = {
+        video: true,
+        audio: false,
+        preferCurrentTab: false,
+        selfBrowserSurface: 'exclude'
+      };
+      if (controller) shareOptions.controller = controller;
+      try {
+        let stream;
+        try {
+          stream = await navigator.mediaDevices.getDisplayMedia(shareOptions);
+        } catch (err) {
+          /* 옛 브라우저가 새 옵션을 거부하면 기본 옵션으로 한 번만 다시 연다.
+             사용자가 취소한 경우(NotAllowedError)는 다시 묻지 않는다. */
+          if (!err || err.name !== 'TypeError') throw err;
+          controller = null;
+          stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+        }
         /* final81: 배경으로 깔지 않고 칠판 위 작은 창으로 띄운다 */
         const old = iframeLayer.querySelector('.iframe-card[data-window-kind="screen"]');
         if (old) removeIframeCard(old, { skipHistory: true });
@@ -4860,13 +4891,19 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
           if (card.isConnected) removeIframeCard(card, { skipHistory: true });
           if (state.screenStream === stream) { state.screenStream = null; screenVideo.srcObject = null; }
         });
-        showToast('화면 공유 창이 열렸어요. ⛶ 버튼으로 전체화면 전환이 돼요.');
+        if (controller) {
+          showToast('화면 공유 창이 열렸어요. 공유한 탭으로 넘어가지 않고 담플 화면에 머물러요. ⛶ 버튼으로 전체화면 전환이 돼요.');
+        } else {
+          showToast('화면 공유 창이 열렸어요. 이 브라우저는 탭 공유 시 그 탭으로 넘어갈 수 있어요. 창·화면 공유는 전환이 적어요. ⛶ 버튼으로 전체화면 전환이 돼요.');
+        }
       } catch (err) {
         if (err && err.name === 'NotAllowedError') {
           showToast('화면 공유가 취소되었거나 현재 창 권한으로 제한되었습니다.');
         } else {
           showToast('화면 공유를 시작할 수 없습니다.');
         }
+      } finally {
+        screenShareOpening = false;
       }
     }
 
