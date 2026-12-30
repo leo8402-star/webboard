@@ -2524,33 +2524,33 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
         <button id="tool-select" type="button" class="tool-btn active" title="선택 / 이동 (1)">
                   <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M18 11V6a2 2 0 0 0-4 0v3"></path><path d="M14 10V4a2 2 0 0 0-4 0v6"></path><path d="M10 10.5V6a2 2 0 0 0-4 0v8"></path><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"></path></svg>
                   <span class="dock-lbl">선택</span>
-                </button>
+                <span class="dock-key" aria-hidden="true">1</span></button>
         <button id="tool-pen" type="button" class="tool-btn" title="펜 (2 · 휠로 굵기 5단계)">
                   <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M12 19l7-7 3 3-7 7-3-3z"></path><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"></path><path d="M2 2l7.586 7.586"></path></svg>
                   <span class="dock-lbl">펜</span>
-                </button>
+                <span class="dock-key" aria-hidden="true">2</span></button>
         <button id="tool-highlighter" type="button" class="tool-btn" title="형광펜 (3 · 휠로 굵기 5단계)">
                   <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M9 11l-6 6v3h9l3-3"></path><path d="M22 12l-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"></path></svg>
                   <span class="dock-lbl">형광펜</span>
-                </button>
+                <span class="dock-key" aria-hidden="true">3</span></button>
         <button id="tool-pin" type="button" class="tool-btn" title="번호핀 (4)">
                   <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
                   <span class="dock-lbl">번호핀</span>
-                </button>
+                <span class="dock-key" aria-hidden="true">4</span></button>
         <button id="tool-text" type="button" class="tool-btn" title="글씨 입력 (5)">
                   <span class="font-serif text-base font-bold leading-none">T</span>
                   <span class="dock-lbl">글씨</span>
-                </button>
+                <span class="dock-key" aria-hidden="true">5</span></button>
         <button id="tool-eraser" type="button" class="tool-btn" title="지우개 - 다시 누르면 획/부분 전환 (6)">
                   <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M20 20H7L3 16c-.8-.8-.8-2 0-2.8L13.8 2.4c.8-.8 2-.8 2.8 0L21 6.8c.8.8.8 2 0 2.8L11 20"></path></svg>
                   <span id="eraser-mode-label" class="text-[11px]">획지우개</span>
-                </button>
+                <span class="dock-key" aria-hidden="true">6</span></button>
         <button id="tool-shape-btn" type="button" class="tool-btn" title="도형 및 영역 오려내기 (7~0)">
                   <span id="shape-btn-icon" class="inline-flex items-center">
                     <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="5" y1="19" x2="19" y2="5"></line></svg>
                   </span>
                   <span class="dock-lbl">도형</span>
-                </button>
+                <span class="dock-key" aria-hidden="true">7-0</span></button>
       </div></div>
       <div class="dock-group"><div class="dock-pill">
         <div id="color-palette" class="flex items-center gap-1.5 px-1">
@@ -2572,27 +2572,27 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
         <button id="btn-undo" type="button" class="tool-btn" title="실행 취소 (Ctrl+Z)">
                   <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><polyline points="9 14 4 9 9 4"></polyline><path d="M20 20v-7a4 4 0 0 0-4-4H4"></path></svg>
                   <span class="dock-lbl">되돌림</span>
-                </button>
+                <span class="dock-key" aria-hidden="true">⌃Z</span></button>
         <button id="btn-redo" type="button" class="tool-btn" title="다시 실행 (Ctrl+Y)">
                   <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><polyline points="15 14 20 9 15 4"></polyline><path d="M4 20v-7a4 4 0 0 1 4-4h12"></path></svg>
                   <span class="dock-lbl">다시</span>
-                </button>
+                <span class="dock-key" aria-hidden="true">⌃Y</span></button>
         <button id="btn-hide-ann" type="button" class="tool-btn" title="판서 및 카드 숨기기/보이기 (H)">
                   <span id="icon-hide-ann" class="inline-flex items-center">
                     <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
                   </span>
                   <span class="dock-lbl">숨기기</span>
-                </button>
+                <span class="dock-key" aria-hidden="true">H</span></button>
         <button id="btn-clear-all" type="button" class="tool-btn !text-white hover:bg-white/15" title="모두 지우기 (C)">
                   <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.1"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>
                   <span class="dock-lbl">비우기</span>
-                </button>
+                <span class="dock-key" aria-hidden="true">C</span></button>
       </div></div>
       <div class="dock-group"><div class="dock-pill">
         <button id="btn-attention-menu" type="button" class="tool-btn" title="🎯 집중: 스포트라이트·한 줄 읽기 자·2배 돋보기(F) / 레이저(L) / 가림막(M) / 집중 벨([) · 박수 리듬(]) / 미션 바 / 소음 신호등">
                   <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="5"></circle><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"></circle></svg>
                   <span class="dock-lbl">집중</span>
-                </button>
+                <span class="dock-key" aria-hidden="true">F</span></button>
         <button id="btn-timer" type="button" class="tool-btn" title="수업 타이머 열기/닫기">
                   <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="12" cy="13" r="8"></circle><polyline points="12 9 12 13 15 15"></polyline><path d="M9 2h6"></path></svg>
                   <span class="dock-lbl">타이머</span>
@@ -30093,4 +30093,18 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
   normalizeAll();
 })();
 </script>
+
+<style>
+  /* final106: 독 아이콘 오른쪽 아래 단축키 첨자 — 배경색·박스 없이 글자만 작게, 조금 흐리게 */
+  #bottom-dock .tool-btn > .dock-key {
+    display:block !important;
+    position:absolute; right:2px; bottom:1px;
+    font-size:8px; font-weight:600; line-height:1; letter-spacing:-.02em;
+    color:#ffffff; opacity:.38;
+    background:transparent !important; border:none !important; box-shadow:none !important;
+    padding:0 !important; margin:0 !important; border-radius:0 !important;
+    pointer-events:none; user-select:none; -webkit-user-select:none;
+    text-shadow:none;
+  }
+</style>
 </body></html>
