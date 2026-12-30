@@ -474,6 +474,12 @@
     .iframe-card .iframe-head-btn:hover { background:#3f3f46; color:#fff; }
     .iframe-card .iframe-head-btn.fs-btn { background:#7c3aed; color:#fff; }
     .iframe-card .iframe-head-btn.fs-btn:hover { background:#8b5cf6; }
+    /* final99: 브라우저처럼 주소 입력·뒤로/앞으로/새로고침 */
+    .iframe-card .iframe-nav-btn { flex:none; width:24px; height:24px; padding:0; border-radius:6px; background:#27272a; color:#e4e4e7; font-size:13px; font-weight:900; line-height:1; }
+    .iframe-card .iframe-nav-btn:hover:not(:disabled) { background:#3f3f46; color:#fff; }
+    .iframe-card .iframe-nav-btn:disabled { opacity:.32; cursor:default; }
+    .iframe-card .iframe-address { flex:1 1 auto; min-width:60px; height:24px; padding:0 9px; border-radius:999px; border:1px solid #3f3f46; background:#09090b; color:#f4f4f5; font-size:12.5px; font-weight:600; outline:none; }
+    .iframe-card .iframe-address:focus { border-color:#38bdf8; background:#18181b; }
     .iframe-card .screen-share-video { width:100%; flex:1; min-height:0; background:#000; object-fit:contain; }
     .iframe-card > .overlay-resize-handle { right:5px; bottom:5px; width:22px; height:22px; z-index:20; }
     .iframe-card .web-blocked-note { position:absolute; right:36px; bottom:10px; max-width:calc(100% - 80px); z-index:8; display:flex; align-items:center; gap:8px; padding:9px 11px; border-radius:10px; background:rgba(24,24,27,.94); border:1px solid rgba(251,191,36,.55); color:#fde68a; font-size:12.5px; font-weight:700; line-height:1.45; box-shadow:0 10px 26px rgba(0,0,0,.5); }
@@ -2621,7 +2627,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
                   <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><rect x="3" y="3" width="18" height="18" rx="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><path d="M21 15l-5-5L5 21"></path></svg>
                   <span class="dock-lbl">사진·영상</span>
                 </button>
-        <button id="btn-resource-menu" type="button" title="자료 추가 (인터넷 창 · 유튜브 · HTML 학습자료 · 동영상 · 화면 공유 창)" class="tool-btn">
+        <button id="btn-resource-menu" type="button" title="자료 추가 (인터넷 창 · 유튜브 · HTML 학습자료 · 동영상 · 화면 공유 · 카메라 창)" class="tool-btn">
                   <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="12" cy="12" r="9"></circle><path d="M2 12h20"></path><path d="M12 3a14 14 0 0 1 0 18"></path><path d="M12 3a14 14 0 0 0 0 18"></path></svg>
                   <span class="dock-lbl">자료추가</span>
                 </button>
@@ -3012,6 +3018,9 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
     </button>
     <button type="button" id="btn-res-screen" class="w-full px-2.5 py-2 rounded-lg hover:bg-zinc-800 text-xs font-semibold text-zinc-100 text-left flex items-center gap-2 transition">
       <span>🖥</span><span>화면 / 탭 공유 창</span>
+    </button>
+    <button type="button" id="btn-res-camera" class="w-full px-2.5 py-2 rounded-lg hover:bg-zinc-800 text-xs font-semibold text-zinc-100 text-left flex items-center gap-2 transition">
+      <span>📷</span><span>카메라 창 추가</span>
     </button>
   </div>
 
@@ -4864,6 +4873,46 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
         } else {
           showToast('화면 공유를 시작할 수 없습니다.');
         }
+      }
+    }
+
+    /* final98: 카메라 실시간 화면을 작은 창 개체로. 배경 웹캠 모드는 그대로 둔다.
+       배경 웹캠이 켜져 있으면 트랙을 복제해 창을 닫아도 배경은 꺼지지 않는다. */
+    async function startCameraWindow() {
+      const existing = iframeLayer.querySelector('.iframe-card[data-window-kind="camera"]');
+      if (existing) { showToast('카메라 창이 이미 열려 있어요.'); return existing; }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showToast('현재 환경에서는 카메라를 지원하지 않습니다.');
+        return null;
+      }
+      try {
+        let stream;
+        const bgTrack = state.webcamStream && state.webcamStream.getVideoTracks()[0];
+        if (bgTrack && bgTrack.readyState === 'live') {
+          stream = new MediaStream([bgTrack.clone()]);
+        } else {
+          stream = await tryGetCameraStream(cameraSelect.value || state.currentDeviceId || '');
+          const track = stream.getVideoTracks()[0];
+          const settings = track && track.getSettings ? track.getSettings() : {};
+          if (settings.deviceId) { state.currentDeviceId = settings.deviceId; refreshCameraList(settings.deviceId); }
+        }
+        const card = createIframeCard('📷 카메라', '', { windowKind: 'camera', stream, width: 640, height: 400 });
+        const vt = stream.getVideoTracks()[0];
+        if (vt) vt.addEventListener('ended', () => {
+          if (card.isConnected) removeIframeCard(card, { skipHistory: true });
+        });
+        showToast('카메라 창이 열렸어요. 창을 닫으면 카메라가 꺼져요.');
+        return card;
+      } catch (err) {
+        const name = err && err.name ? err.name : '';
+        if (name === 'NotAllowedError' || name === 'SecurityError') {
+          showToast('카메라 권한이 차단되었어요. 주소창에서 카메라를 허용해 주세요.');
+        } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+          showToast('연결된 카메라를 찾지 못했어요.');
+        } else {
+          showToast('카메라를 열 수 없어요. 다른 앱에서 사용 중인지 확인해 주세요.');
+        }
+        return null;
       }
     }
 
@@ -7453,7 +7502,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
       if (!card) return;
       if (document.fullscreenElement === card) document.exitFullscreen().catch(() => {});
       if (card.dataset.blobUrl) { try { URL.revokeObjectURL(card.dataset.blobUrl); } catch (_) {} }
-      if (card.dataset.windowKind === 'screen' && card._screenStream) {
+      if ((card.dataset.windowKind === 'screen' || card.dataset.windowKind === 'camera') && card._screenStream) {
         card._screenStream.getTracks().forEach(t => { try { t.stop(); } catch (_) {} });
         if (state.screenStream === card._screenStream) { state.screenStream = null; screenVideo.srcObject = null; }
       }
@@ -7467,7 +7516,9 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
       const btn = card && card.querySelector('.fs-btn');
       if (!btn) return;
       const full = document.fullscreenElement === card || card.classList.contains('window-maximized');
-      btn.textContent = full ? '🗗 윈도우' : '⛶ 전체화면';
+      btn.textContent = card.dataset.browser === '1'
+        ? (full ? '🗗' : '⛶')
+        : (full ? '🗗 윈도우' : '⛶ 전체화면');
       btn.title = full ? '작은 창으로 돌아가기' : '전체화면으로 열기';
     }
 
@@ -7522,11 +7573,12 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
         const kind = card.dataset.windowKind || 'html';
         const src = card.dataset.src || '';
         /* 화면 공유·로컬 HTML(blob)은 저장할 수 없어 제외 */
-        if (kind === 'screen' || card.dataset.blobUrl || !/^https?:\/\//i.test(src)) return;
+        if (kind === 'screen' || kind === 'camera' || card.dataset.blobUrl || !/^https?:\/\//i.test(src)) return;
         const saved = card.classList.contains('window-maximized') ? parseSavedPos(card) : null;
         list.push({
           id: card.dataset.overlayId, title: card.dataset.title || '자료', src,
           windowKind: kind, openUrl: card.dataset.openUrl || src,
+          browser: card.dataset.browser === '1',
           left: saved ? saved.left : (parseFloat(card.style.left) || 0),
           top: saved ? saved.top : (parseFloat(card.style.top) || 0),
           width: saved ? saved.width : (card.offsetWidth || parseFloat(card.style.width) || 560),
@@ -7541,12 +7593,14 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
       const wanted = new Map(items.filter(it => it && it.id && /^https?:\/\//i.test(it.src || '')).map(it => [it.id, it]));
       iframeLayer.querySelectorAll('.iframe-card').forEach(card => {
         const kind = card.dataset.windowKind || 'html';
-        if (kind === 'screen' || card.dataset.blobUrl) return;
+        if (kind === 'screen' || kind === 'camera' || card.dataset.blobUrl) return;
         if (!wanted.has(card.dataset.overlayId)) removeIframeCard(card, { skipHistory: true });
       });
       wanted.forEach(it => {
         const existing = iframeLayer.querySelector('.iframe-card[data-overlay-id="' + it.id + '"]');
         if (existing) {
+          if (it.browser) existing.dataset.browser = '1';
+          if (existing._webSyncTo && (it.openUrl || it.src)) existing._webSyncTo(it.openUrl || it.src);
           if (!existing.classList.contains('window-maximized') && document.fullscreenElement !== existing) {
             existing.style.left = it.left + 'px'; existing.style.top = it.top + 'px';
             existing.style.width = it.width + 'px'; existing.style.height = it.height + 'px';
@@ -7562,7 +7616,10 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
       const id = opts.id || ('if_' + state.nextOverlayId++);
       const isYoutube = !opts.blobUrl && (opts.windowKind === 'youtube' || title === 'YouTube' || String(src || '').includes('youtube.com/embed/'));
       const windowKind = opts.windowKind || (isYoutube ? 'youtube' : (opts.blobUrl ? 'html' : 'web'));
-      const isScreen = windowKind === 'screen';
+      const isScreen = windowKind === 'screen' || windowKind === 'camera';
+      /* final99: 인터넷 창은 브라우저처럼 주소창을 단다.
+         인터넷 창에서 유튜브로 바뀌어도 주소창은 남고, 유튜브 메뉴로 연 영상 창은 그대로다. */
+      const isBrowser = !isScreen && !opts.blobUrl && (windowKind === 'web' || !!opts.browser);
       const stageW = stageContainer.clientWidth || window.innerWidth || 1280;
       const stageH = stageContainer.clientHeight || window.innerHeight || 720;
       const w = Math.min(opts.width || (isYoutube ? 320 : 640), Math.max(280, stageW - 24));
@@ -7582,6 +7639,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
       card.dataset.src = src || '';
       card.dataset.openUrl = opts.openUrl || src || '';
       if (isYoutube) card.dataset.youtube = 'true';
+      if (isBrowser) card.dataset.browser = '1';
       if (opts.blobUrl) card.dataset.blobUrl = opts.blobUrl;
       card.style.left = left + 'px';
       card.style.top = top + 'px';
@@ -7594,7 +7652,33 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
       titleSpan.className = 'text-xs font-bold text-zinc-200 truncate min-w-0';
       titleSpan.textContent = title;
       titleSpan.title = card.dataset.openUrl || title;
-      header.appendChild(titleSpan);
+      let navBackBtn = null, navFwdBtn = null, navReloadBtn = null, addressInput = null;
+      if (isBrowser) {
+        const mkNav = (label, titleText) => {
+          const b = document.createElement('button');
+          b.type = 'button'; b.textContent = label; b.title = titleText;
+          b.className = 'iframe-nav-btn';
+          b.onpointerdown = e => { e.stopPropagation(); soloCtrlActive = false; };
+          header.appendChild(b);
+          return b;
+        };
+        navBackBtn = mkNav('←', '뒤로');
+        navFwdBtn = mkNav('→', '앞으로');
+        navReloadBtn = mkNav('⟳', '새로고침');
+        addressInput = document.createElement('input');
+        addressInput.type = 'text';
+        addressInput.className = 'iframe-address';
+        addressInput.value = card.dataset.openUrl || src || '';
+        addressInput.placeholder = '주소 입력 후 Enter';
+        addressInput.setAttribute('aria-label', '인터넷 주소');
+        addressInput.spellcheck = false;
+        addressInput.autocomplete = 'off';
+        addressInput.onpointerdown = e => { e.stopPropagation(); soloCtrlActive = false; };
+        addressInput.onfocus = () => addressInput.select();
+        header.appendChild(addressInput);
+      } else {
+        header.appendChild(titleSpan);
+      }
 
       const actions = document.createElement('div');
       actions.className = 'flex items-center gap-1 shrink-0';
@@ -7607,10 +7691,10 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
         return b;
       };
       if (!isScreen && card.dataset.openUrl) {
-        const openBtn = mkBtn('새 탭', '새 탭에서 열기 (창이 빈 화면일 때)');
+        const openBtn = mkBtn(isBrowser ? '↗' : '새 탭', '새 탭에서 열기 (창이 빈 화면일 때)');
         openBtn.onclick = e => { e.stopPropagation(); window.open(card.dataset.openUrl, '_blank', 'noopener'); };
       }
-      const fsBtn = mkBtn('⛶ 전체화면', '전체화면으로 열기', 'fs-btn');
+      const fsBtn = mkBtn(isBrowser ? '⛶' : '⛶ 전체화면', '전체화면으로 열기', 'fs-btn');
       fsBtn.onclick = e => { e.stopPropagation(); toggleIframeCardFullscreen(card); };
       const closeBtn = mkBtn('✕', '창 닫기');
       closeBtn.onclick = e => { e.stopPropagation(); removeIframeCard(card); };
@@ -7630,37 +7714,156 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
         if (opts.blobUrl) {
           iframe.setAttribute('sandbox', 'allow-scripts allow-forms allow-popups allow-modals allow-downloads');
         }
-        iframe.src = src;
         iframe.className = 'w-full flex-1 bg-white border-0';
         iframe.style.minHeight = '0';
         iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen';
         iframe.allowFullscreen = true;
         card.appendChild(iframe);
 
-        if (windowKind === 'web') {
-          const note = document.createElement('div');
-          note.className = 'web-blocked-note';
-          const noteText = document.createElement('span');
-          noteText.textContent = '화면이 비어 있으면 창 열기가 막힌 사이트예요.';
-          const noteOpen = document.createElement('button');
-          noteOpen.type = 'button'; noteOpen.textContent = '새 탭으로 열기';
-          noteOpen.onclick = e => { e.stopPropagation(); window.open(card.dataset.openUrl, '_blank', 'noopener'); };
-          const noteClose = document.createElement('button');
-          noteClose.type = 'button'; noteClose.textContent = '✕'; noteClose.className = 'note-close'; noteClose.title = '안내 닫기';
-          noteClose.onclick = e => { e.stopPropagation(); note.remove(); };
-          note.append(noteText, noteOpen, noteClose);
-          card.appendChild(note);
-          let loaded = false;
-          iframe.addEventListener('load', () => {
-            loaded = true;
-            let blocked = false;
+        if (!isBrowser) {
+          iframe.src = src;
+        } else {
+          /* final99: 브라우저처럼 주소 이동. 뒤로/앞으로는 이 창 안에서만 오가고,
+             유튜브 주소는 영상(embed)으로, 네이버 등 차단 사이트는 안내 패널로 바뀐다. */
+          const KNOWN_BLOCKED = ['naver.com','daum.net','google.com','google.co.kr',
+            'facebook.com','instagram.com','twitter.com','x.com','github.com'];
+          const isBlockedHost = url => {
             try {
-              const href = iframe.contentWindow && iframe.contentWindow.location.href;
-              blocked = !href || href === 'about:blank';
-            } catch (_) { blocked = false; /* 다른 사이트가 실제로 열림 */ }
-            if (!blocked && iframe.contentWindow && (() => { try { return iframe.contentWindow.location.origin === location.origin; } catch (_) { return false; } })()) note.classList.add('hidden');
-          });
-          setTimeout(() => { if (!loaded && card.isConnected) note.classList.remove('hidden'); }, 6000);
+              const host = new URL(url).hostname.toLowerCase();
+              return KNOWN_BLOCKED.some(d => host === d || host.endsWith('.' + d));
+            } catch (_) { return false; }
+          };
+          const normalizeUrl = raw => {
+            let v = String(raw || '').trim();
+            if (!v) return null;
+            if (!/^[a-z][a-z0-9+.-]*:/i.test(v)) v = 'https://' + v;
+            try {
+              const u = new URL(v);
+              return /^https?:$/.test(u.protocol) ? u.href : null;
+            } catch (_) { return null; }
+          };
+          let history = [card.dataset.openUrl || src];
+          let histIdx = 0;
+          let noteTimer = null;
+          const syncNav = () => {
+            if (navBackBtn) navBackBtn.disabled = histIdx <= 0;
+            if (navFwdBtn) navFwdBtn.disabled = histIdx >= history.length - 1;
+          };
+          const renderUrl = (url, pushBoardHistory) => {
+            const embed = extractYoutubeEmbed(url);
+            let host = '';
+            try { host = new URL(url).hostname; } catch (_) {}
+            card.dataset.openUrl = url;
+            card.dataset.src = embed || url;
+            card.dataset.windowKind = embed ? 'youtube' : 'web';
+            if (embed) card.dataset.youtube = 'true'; else delete card.dataset.youtube;
+            card.dataset.title = embed ? 'YouTube' : '🌐 ' + host;
+            titleSpan.textContent = card.dataset.title;
+            titleSpan.title = url;
+            if (addressInput) addressInput.value = url;
+            card.querySelectorAll('.web-blocked-panel, .web-blocked-note').forEach(el => el.remove());
+            if (noteTimer) { clearTimeout(noteTimer); noteTimer = null; }
+            iframe.onload = null;
+            if (!embed && isBlockedHost(url)) {
+              /* final98: 차단 화면(ERR_BLOCKED_BY_RESPONSE) 대신 안내와 새 탭 버튼 */
+              iframe.removeAttribute('src');
+              const panel = document.createElement('div');
+              panel.className = 'web-blocked-panel';
+              panel.style.cssText = 'position:absolute;left:0;right:0;top:34px;bottom:0;z-index:8;' +
+                'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;' +
+                'background:#fffbeb;color:#451a03;text-align:center;padding:24px;';
+              const msg = document.createElement('div');
+              msg.textContent = '이 사이트는 창에서 열 수 없어 새 탭으로 열어야 해요.';
+              msg.style.cssText = 'font-size:19px;font-weight:900;line-height:1.5;max-width:420px;';
+              const openBig = document.createElement('button');
+              openBig.type = 'button'; openBig.textContent = '새 탭으로 열기';
+              openBig.style.cssText = 'padding:12px 26px;border-radius:12px;border:0;background:#f59e0b;' +
+                'color:#18181b;font-size:17px;font-weight:900;cursor:pointer;';
+              openBig.onpointerdown = e => { e.stopPropagation(); soloCtrlActive = false; };
+              openBig.onclick = e => { e.stopPropagation(); window.open(card.dataset.openUrl, '_blank', 'noopener'); };
+              panel.append(msg, openBig);
+              card.appendChild(panel);
+            } else {
+              iframe.src = embed || url;
+              if (!embed) {
+                const note = document.createElement('div');
+                note.className = 'web-blocked-note';
+                const noteText = document.createElement('span');
+                noteText.textContent = '화면이 비어 있으면 창 열기가 막힌 사이트예요.';
+                const noteOpen = document.createElement('button');
+                noteOpen.type = 'button'; noteOpen.textContent = '새 탭으로 열기';
+                noteOpen.onclick = e => { e.stopPropagation(); window.open(card.dataset.openUrl, '_blank', 'noopener'); };
+                const noteClose = document.createElement('button');
+                noteClose.type = 'button'; noteClose.textContent = '✕'; noteClose.className = 'note-close'; noteClose.title = '안내 닫기';
+                noteClose.onclick = e => { e.stopPropagation(); note.remove(); };
+                note.append(noteText, noteOpen, noteClose);
+                card.appendChild(note);
+                let loaded = false;
+                iframe.onload = () => {
+                  loaded = true;
+                  let blocked = false;
+                  try {
+                    const href = iframe.contentWindow && iframe.contentWindow.location.href;
+                    blocked = !href || href === 'about:blank';
+                  } catch (_) { blocked = false; /* 다른 사이트가 실제로 열림 */ }
+                  if (!blocked && iframe.contentWindow && (() => { try { return iframe.contentWindow.location.origin === location.origin; } catch (_) { return false; } })()) note.classList.add('hidden');
+                };
+                noteTimer = setTimeout(() => { if (!loaded && card.isConnected) note.classList.remove('hidden'); }, 6000);
+              }
+            }
+            syncNav();
+            if (pushBoardHistory && typeof pushHistory === 'function') pushHistory();
+          };
+          const navigateTo = raw => {
+            const url = normalizeUrl(raw);
+            if (!url) {
+              showToast('유효한 인터넷 주소(URL)를 입력해 주세요.');
+              if (addressInput) addressInput.value = history[histIdx];
+              return false;
+            }
+            if (url === history[histIdx]) { renderUrl(url, false); return true; }
+            history = history.slice(0, histIdx + 1);
+            history.push(url);
+            histIdx = history.length - 1;
+            renderUrl(url, true);
+            return true;
+          };
+          card._webNavigate = navigateTo;
+          /* 실행취소·보드 불러오기로 주소가 바뀌면 주소창·화면도 따라간다 */
+          card._webSyncTo = url => {
+            const target = normalizeUrl(url);
+            if (!target || target === history[histIdx]) return;
+            const at = history.lastIndexOf(target);
+            if (at >= 0) histIdx = at;
+            else { history = [target]; histIdx = 0; }
+            renderUrl(target, false);
+          };
+          if (navBackBtn) navBackBtn.onclick = e => {
+            e.stopPropagation();
+            if (histIdx > 0) { histIdx -= 1; renderUrl(history[histIdx], true); }
+          };
+          if (navFwdBtn) navFwdBtn.onclick = e => {
+            e.stopPropagation();
+            if (histIdx < history.length - 1) { histIdx += 1; renderUrl(history[histIdx], true); }
+          };
+          if (navReloadBtn) navReloadBtn.onclick = e => {
+            e.stopPropagation();
+            renderUrl(history[histIdx], false);
+          };
+          if (addressInput) {
+            addressInput.addEventListener('keydown', e => {
+              e.stopPropagation();
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                if (navigateTo(addressInput.value)) addressInput.blur();
+              } else if (e.key === 'Escape') {
+                e.preventDefault();
+                addressInput.value = history[histIdx];
+                addressInput.blur();
+              }
+            });
+          }
+          renderUrl(history[0], false);
         }
       }
 
@@ -16657,6 +16860,11 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
         startScreenShare();
       });
 
+      document.getElementById('btn-res-camera').addEventListener('click', () => {
+        closeAllPopovers();
+        startCameraWindow();
+      });
+
       // 일시정지 / 마이크 / 녹화 / 스캔 저장 / 자료 창 조작
       document.getElementById('btn-freeze').addEventListener('click', toggleFreeze);
 
@@ -16947,7 +17155,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
           return;
         }
         const embed = extractYoutubeEmbed(parsed.href);
-        if (embed) createIframeCard('YouTube', embed, { windowKind: 'youtube', openUrl: parsed.href });
+        if (embed) createIframeCard('YouTube', embed, { windowKind: 'youtube', openUrl: parsed.href, browser: true });
         else createIframeCard('🌐 ' + parsed.hostname, parsed.href, { windowKind: 'web', openUrl: parsed.href });
         input.value = '';
         document.getElementById('web-modal').classList.add('hidden');
@@ -18601,6 +18809,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
           src: card.dataset.src || '',
           windowKind: card.dataset.windowKind || undefined,
           openUrl: card.dataset.openUrl || undefined,
+          browser: card.dataset.browser === '1',
           blobUrl: card.dataset.blobUrl || undefined,
           left: parseFloat(card.style.left) || 0,
           top: parseFloat(card.style.top) || 0,
@@ -18612,7 +18821,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
         var pos = clampPos(info.left + off, info.top + off, info.width, info.height);
         var card = createIframeCard(info.title, info.src, {
           left: pos.left, top: pos.top, width: info.width, height: info.height, blobUrl: info.blobUrl,
-          windowKind: info.windowKind, openUrl: info.openUrl
+          windowKind: info.windowKind, openUrl: info.openUrl, browser: info.browser
         });
         lastIframeCard = card;
         return card;
@@ -18720,7 +18929,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
           }
         });
         root.querySelectorAll('.iframe-card').forEach(function (card) {
-          if (card.dataset.copyBtnAdded || card.dataset.windowKind === 'screen') return;
+          if (card.dataset.copyBtnAdded || card.dataset.windowKind === 'screen' || card.dataset.windowKind === 'camera') return;
           var header = card.firstElementChild;
           if (!header) return;
           card.dataset.copyBtnAdded = '1';
@@ -25797,6 +26006,57 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     return conn;
   }
   window.__aiAddConnector = addBuiltInConnector;
+
+  /* final98: 긴 글 겹침 방지 — 실제 글자 폭으로 줄 수·높이를 재서 배치한다 */
+  var _aiMeasureCtx = null;
+  function aiTextLines(text, width, font) {
+    if (!_aiMeasureCtx) _aiMeasureCtx = document.createElement('canvas').getContext('2d');
+    _aiMeasureCtx.font = '700 ' + font + 'px "Malgun Gothic","Apple SD Gothic Neo",sans-serif';
+    var maxW = Math.max(40, width - 24), lines = 0;
+    String(text || '').split('\n').forEach(function (para) {
+      if (!para) { lines += 1; return; }
+      var cur = '';
+      for (var i = 0; i < para.length; i++) {
+        var ch = para[i];
+        if (cur && _aiMeasureCtx.measureText(cur + ch).width > maxW) { lines += 1; cur = ch === ' ' ? '' : ch; }
+        else cur += ch;
+      }
+      lines += 1;
+    });
+    return Math.max(1, lines);
+  }
+  function aiTextHeight(text, width, font, pad) {
+    return Math.ceil(aiTextLines(text, width, font) * font * 1.45 + (pad == null ? 20 : pad) + 8);
+  }
+  function aiFitFont(text, width, height, base, min) {
+    for (var f = base; f > min; f -= 2) {
+      if (aiTextHeight(text, width, f, 18) <= height) return f;
+    }
+    return min;
+  }
+  /* 가림막 카드 안 글자가 상자를 넘치면 글씨를 줄여 맞추고,
+     그래도 넘치면 스크롤로라도 전부 볼 수 있게 한다 */
+  function aiFitCurtain(card, minFont) {
+    if (!card) return;
+    var ed = card.querySelector('.curtain-editor');
+    if (!ed) return;
+    var font = parseFloat(card.dataset.fontSize) || 35;
+    var min = minFont || 20;
+    while (font > min && ed.scrollHeight > ed.clientHeight + 4) {
+      font = Math.max(min, font - 2);
+      ed.style.fontSize = font + 'px';
+      card.dataset.fontSize = String(font);
+    }
+    if (ed.scrollHeight > ed.clientHeight + 4) {
+      ed.style.overflowY = 'auto'; ed.style.maxHeight = '100%';
+    }
+  }
+  function aiCapTextEl(el, maxW) {
+    if (!el) return el;
+    var w = Math.max(160, Math.min(maxW || (stageW() - 96), stageW() - 48));
+    if ((el.offsetWidth || 0) > w) { el.style.width = w + 'px'; el.style.maxWidth = w + 'px'; }
+    return el;
+  }
   function placeCard(actionId, result, w, h, opts) {
     opts = opts || {};
     var width = w || Math.min(880, Math.max(560, stageW() - 360));
@@ -25957,6 +26217,8 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     });
     var title = createTextOverlay(48, 72,
       { text: '🕸️ ' + result.title, fontSize: 38 + fontBoost, skipSync: true });
+    if (title) { title.style.width = (stageW() - 96) + 'px'; title.style.maxWidth = (stageW() - 96) + 'px'; }
+    var netTop = 72 + (title ? title.offsetHeight : 56) + 28;
     if (nodeTexts.length < 2 || !links.length) {
       var reason = addCurtainCard({ left: 48, top: 160,
         width: Math.min(860, stageW() - 96), height: 210,
@@ -25982,13 +26244,15 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     var elsByText = {}, items = [];
     nodeTexts.forEach(function (t) {
       var w = Math.max(150, Math.min(360, widthCap, t.length * 42 + 72));
-      var card = addCurtainCard({ left: 48, top: 160, width: w, height: 112,
+      var cardH = Math.max(96, Math.min(190, aiTextHeight(t, w, 35 + fontBoost, 24)));
+      var card = addCurtainCard({ left: 48, top: 160, width: w, height: cardH,
         bgColor: levelColors[(levels[t] || 0) % levelColors.length],
         textColor: '#18181b', fontSize: 35 + fontBoost, text: t,
         skipSync: true, annPageId: structPageId || undefined });
       if (card) { elsByText[t] = card; items.push({ key: t, el: card }); }
     });
-    layoutLayeredEls(items, edges, 196, stageH() - 150);
+    items.forEach(function (it) { aiFitCurtain(it.el, 22); });
+    layoutLayeredEls(items, edges, netTop + 40, stageH() - 150);
     links.forEach(function (l) {
       var a = elsByText[l.fromText], b = elsByText[l.toText];
       if (a && b) addBuiltInConnector(a, b, REL_COLORS[l.type] || '#4ade80',
@@ -26015,7 +26279,9 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     var cols = items.length <= 4 ? items.length : 4;
     var gap = 44;
     var cardW = Math.min(300, Math.floor((stageW() - 96 - (cols - 1) * gap) / cols));
-    var cardH = 150;
+    var cardH = Math.max(130, Math.min(240, Math.max.apply(null, items.map(function (it, i) {
+      return aiTextHeight((i + 1) + '. ' + it.text + (it.note ? '\n' + it.note : ''), cardW, 35 + fontBoost, 24);
+    }))));
     var rowsN = Math.ceil(items.length / cols);
     var rowGap = Math.max(56, Math.min(120,
       Math.floor((stageH() - 300 - rowsN * cardH) / Math.max(1, rowsN - 1 || 1))));
@@ -26043,6 +26309,8 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     var secs = (result.sections || []).slice(0, 6);
     var title = createTextOverlay(48, 72,
       { text: '✨ ' + result.title, fontSize: 38 + fontBoost, skipSync: true });
+    if (title) { title.style.width = (stageW() - 96) + 'px'; title.style.maxWidth = (stageW() - 96) + 'px'; }
+    var cardsTop = 72 + (title ? title.offsetHeight : 56) + 26;
     if (!secs.length) {
       var reason3 = addCurtainCard({ left: 48, top: 160,
         width: Math.min(860, stageW() - 96), height: 210,
@@ -26056,14 +26324,14 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     var gap = 36;
     var cardW = Math.min(430, Math.floor((stageW() - 96 - (cols - 1) * gap) / cols));
     var rowsN = Math.ceil(secs.length / cols);
-    var cardH = Math.max(190, Math.min(320,
-      Math.floor((stageH() - 280 - (rowsN - 1) * gap) / rowsN)));
+    var cardH = Math.max(170, Math.min(340,
+      Math.floor((stageH() - cardsTop - 108 - (rowsN - 1) * gap) / rowsN)));
     var gridW2 = cols * cardW + (cols - 1) * gap;
     var x02 = Math.max(48, Math.round((stageW() - gridW2) / 2));
     var prev = null, first = null;
     secs.forEach(function (sec, i) {
       var x = x02 + (i % cols) * (cardW + gap);
-      var y = 170 + Math.floor(i / cols) * (cardH + gap);
+      var y = cardsTop + Math.floor(i / cols) * (cardH + gap);
       var body = sec.items.slice(0, 5).join('\n');
       var card = addCurtainCard({ left: snap12(x), top: snap12(y),
         width: cardW, height: cardH, bgColor: '#fef3c7', textColor: '#18181b',
@@ -26211,34 +26479,45 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       overlayEls().forEach(function (el) {
         if (el.dataset.aiKeywordLabel) el.remove();
       });
-      /* 키워드별 열 배치 + 라벨 1개씩. 내용 카드는 만들지 않는다. */
+      /* 키워드별 열 배치 + 라벨 1개씩. 내용 카드는 만들지 않는다.
+         final98: 행 높이를 실제 개체 높이로 재서 다음 행 라벨과 겹치지 않게 한다 */
       var cols = Math.min(resolved.length, stageW() >= 1500 ? 4 : 3);
       var colW = Math.floor((stageW() - 96 - (cols - 1) * 48) / cols);
       var labelEls = {};
       var colors = ['#7dd3fc', '#86efac', '#fde68a', '#f9a8d4', '#c4b5fd', '#fdba74', '#5eead4', '#fca5a5'];
-      resolved.forEach(function (g, gi) {
-        var col = gi % cols, rowBlock = Math.floor(gi / cols);
-        /* final85: 왼쪽 기준으로 열을 세우고, 분류 라벨은 은박지 가림판으로
-           가려 긁으면 정답 분류가 드러나게 한다. 라벨 크기를 글자보다 넉넉히
-           잡아 '긁어 보세요' 안내와 분류 글자가 겹쳐 깨지지 않게 한다. */
-        var x = 48 + col * (colW + 48);
-        var y = 104 + rowBlock * Math.max(320, Math.floor((stageH() - 220) / Math.ceil(resolved.length / cols)));
-        var labelW = Math.max(220, Math.min(360, colW, g.name.length * 44 + 140));
-        var label = addCurtainCard({
-          left: snap12(x), top: snap12(y), width: labelW, height: 92,
-          bgColor: '#fef3c7', textColor: '#18181b', fontSize: 36,
-          text: '🏷️ ' + g.name, scratch: true, scratchMask: '', skipSync: true
+      var rowY98 = 104;
+      for (var gi0 = 0; gi0 < resolved.length; gi0 += cols) {
+        var rowGroups = resolved.slice(gi0, gi0 + cols);
+        var rowH98 = 0;
+        rowGroups.forEach(function (g) {
+          var gh = 122 + g.els.reduce(function (acc, el) {
+            return acc + (el.offsetHeight || 64) + 34;
+          }, 0);
+          if (gh > rowH98) rowH98 = gh;
         });
-        if (label) { label.dataset.aiKeywordLabel = g.name; labelEls[g.name] = label; }
-        var cy = y + 122;
-        g.els.forEach(function (el) {
-          el.style.left = snap12(x) + 'px';
-          el.style.top = snap12(cy) + 'px';
-          cy += (el.offsetHeight || 64) + 34;
-          /* final86: 범주→개체 포함선만, 관계 라벨 없음 */
-          if (label) addBuiltInConnector(label, el, colors[gi % colors.length], null, '', true);
+        rowGroups.forEach(function (g, ci) {
+          var gi = gi0 + ci;
+          var x = 48 + ci * (colW + 48);
+          var y = rowY98;
+          var labelW = Math.max(200, Math.min(360, colW, g.name.length * 44 + 140));
+          var labelH = Math.max(92, aiTextHeight('🏷️ ' + g.name, labelW, 36, 26));
+          var label = addCurtainCard({
+            left: snap12(x), top: snap12(y), width: labelW, height: labelH,
+            bgColor: '#fef3c7', textColor: '#18181b', fontSize: 36,
+            text: '🏷️ ' + g.name, scratch: true, scratchMask: '', skipSync: true
+          });
+          if (label) { label.dataset.aiKeywordLabel = g.name; labelEls[g.name] = label; aiFitCurtain(label, 24); }
+          var cy = y + labelH + 30;
+          g.els.forEach(function (el) {
+            aiCapTextEl(el, colW);
+            el.style.left = snap12(x) + 'px';
+            el.style.top = snap12(cy) + 'px';
+            cy += (el.offsetHeight || 64) + 34;
+            if (label) addBuiltInConnector(label, el, colors[gi % colors.length], null, '', true);
+          });
         });
-      });
+        rowY98 += rowH98 + 24;
+      }
       /* final86: 분류에서는 범주끼리·개체끼리 관계선을 만들지 않는다 */
       if (typeof updateConnectors === 'function') updateConnectors();
       var firstLabel = labelEls[resolved[0].name];
@@ -26274,7 +26553,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
   }
   function relocateAiEls(newEls, existingRects) {
     lastAiPlaceNote = '';
-    if (!newEls.length || !existingRects.length) return;
+    if (!newEls.length) return; /* final98: 빈 판에서도 화면을 넘으면 줄인다 */
     var rects = newEls.map(aiElRect);
     var bx = Math.min.apply(null, rects.map(function (r) { return r.x; }));
     var by = Math.min.apply(null, rects.map(function (r) { return r.y; }));
@@ -26302,6 +26581,19 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
         if (scale < 1) {
           el.style.width = Math.max(120, Math.round(r.w * scale)) + 'px';
           el.style.height = Math.max(80, Math.round(r.h * scale)) + 'px';
+          /* final98: 상자만 줄이면 글자가 넘쳐 겹친다. 글씨도 같은 비율로 줄인다 */
+          var baseFont = parseFloat(el.dataset.fontSize) || 0;
+          if (baseFont) {
+            var nf = Math.max(15, Math.round(baseFont * scale * 0.9));
+            el.dataset.fontSize = String(nf);
+            el.querySelectorAll('.text-box-editor,.curtain-editor').forEach(function (ed) {
+              ed.style.fontSize = nf + 'px';
+            });
+          }
+          if (el._aiData) {
+            el._aiData.fontScale = Math.max(0.45, (el._aiData.fontScale || 1) * scale);
+            el.style.setProperty('--ai-fs', el._aiData.fontScale);
+          }
           var cv = el.querySelector('canvas');
           if (cv && el._aiData) {
             requestAnimationFrame(function () { renderAiOverlay(el); });
@@ -26346,6 +26638,60 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
   }
   window.__f96PlaceNote = function () { return lastAiPlaceNote; };
 
+
+  /* final98: 축소 배치 뒤 줄바꿈이 늘어 겹치면 아래 개체를 밀어 해소하고,
+     화면을 넘으면 묶음 전체를 한 번 더 줄인다 */
+  function aiResolveOverlaps(els) {
+    var list = els.filter(function (el) { return el.isConnected && el.offsetWidth > 0; });
+    if (list.length < 2) return;
+    function resolve() {
+      for (var iter = 0; iter < 40; iter++) {
+        var moved = false;
+        var rects = list.map(function (el) {
+          return { el: el, x: el.offsetLeft, y: el.offsetTop,
+            w: el.offsetWidth, h: el.offsetHeight, page: el.dataset.annPageId || '' };
+        }).sort(function (a, b) { return a.y - b.y || a.x - b.x; });
+        for (var i = 0; i < rects.length; i++) {
+          for (var j = i + 1; j < rects.length; j++) {
+            var a = rects[i], b = rects[j];
+            if (a.page && b.page && a.page !== b.page) continue;
+            var ox = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+            var oy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+            if (ox > 4 && oy > 4) {
+              b.el.style.top = Math.round(b.y + oy + 6) + 'px';
+              b.y += oy + 6; moved = true;
+            }
+          }
+        }
+        if (!moved) break;
+      }
+    }
+    resolve();
+    var minY = Math.min.apply(null, list.map(function (el) { return el.offsetTop; }));
+    var maxB = Math.max.apply(null, list.map(function (el) { return el.offsetTop + el.offsetHeight; }));
+    var avail = stageH() - 104 - Math.max(64, minY);
+    if (maxB - minY > avail && avail > 160) {
+      var scale = avail / (maxB - minY);
+      var minX = Math.min.apply(null, list.map(function (el) { return el.offsetLeft; }));
+      list.forEach(function (el) {
+        el.style.left = Math.round(minX + (el.offsetLeft - minX) * scale) + 'px';
+        el.style.top = Math.round(minY + (el.offsetTop - minY) * scale) + 'px';
+        el.style.width = Math.max(110, Math.round(el.offsetWidth * scale)) + 'px';
+        el.style.height = Math.max(70, Math.round(el.offsetHeight * scale)) + 'px';
+        var bf = parseFloat(el.dataset.fontSize) || 0;
+        if (bf) {
+          var nf = Math.max(14, Math.round(bf * scale * 0.92));
+          el.dataset.fontSize = String(nf);
+          el.querySelectorAll('.text-box-editor,.curtain-editor').forEach(function (ed) {
+            ed.style.fontSize = nf + 'px';
+          });
+        }
+        if (el.dataset.kind === 'curtain') aiFitCurtain(el, 14);
+      });
+      resolve();
+    }
+    if (typeof updateConnectors === 'function') updateConnectors();
+  }
   function applyResult(actionId, result, ctx, structMode) {
     var specials = [];
     var created = null;
@@ -26407,63 +26753,143 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       if (qr) selectOverlayElement(qr);
     } else if (actionId === 'nextpage' || actionId === 'cleanup') {
       specials.push(createNextPage());
-      var title = createTextOverlay(72, 84, { text: result.title, fontSize: 44, skipSync:true });
+      /* final98: 고정 간격(58/64px)이라 긴 문장이 다음 줄과 겹쳤다.
+         실제 개체 높이만큼 내려가고, 열이 차면 다음 장으로 넘긴다. */
       var secs = result.sections.slice(0, 4);
       var twoCol = stageW() >= 1100 && secs.length > 1;
+      var colW98 = twoCol ? Math.floor(stageW() / 2) - 120 : stageW() - 180;
       var colX = [72, Math.round(stageW() / 2) + 24];
-      var colY = [168, 168];
-      secs.forEach(function (s, si) {
+      var title = null, colY = [168, 168], pageNo98 = 0;
+      function cleanupTitle() {
+        var t = createTextOverlay(72, 84,
+          { text: result.title + (pageNo98 ? ' (계속)' : ''), fontSize: 44, skipSync:true });
+        if (t) { t.style.width = (stageW() - 144) + 'px'; t.style.maxWidth = (stageW() - 144) + 'px'; }
+        colY = [84 + (t ? t.offsetHeight : 60) + 30, 84 + (t ? t.offsetHeight : 60) + 30];
+        return t;
+      }
+      title = cleanupTitle();
+      secs.forEach(function (sec, si) {
         var col = twoCol ? (si % 2) : 0;
+        var secH = aiTextHeight(sec.heading, colW98, 38, 16) + 14 +
+          sec.items.slice(0, 4).reduce(function (acc, it) {
+            return acc + aiTextHeight('• ' + it, colW98 - 24, 35, 16) + 12;
+          }, 0);
+        if (colY[col] + secH > stageH() - 108 && colY[col] > 200) {
+          /* 이 열이 찼으면 반대 열, 그것도 차면 다음 장 */
+          var other = twoCol ? 1 - col : col;
+          if (twoCol && colY[other] + secH <= stageH() - 108) col = other;
+          else { specials.push(createNextPage()); pageNo98 += 1; cleanupTitle(); }
+        }
         var x = colX[col], y = colY[col];
-        var head = createTextOverlay(x, y, { text: s.heading, fontSize: 38, skipSync:true });
+        var head = createTextOverlay(x, y, { text: sec.heading, fontSize: 38, skipSync:true });
+        if (head) { head.style.width = colW98 + 'px'; head.style.maxWidth = colW98 + 'px'; }
         if (title && head) addBuiltInConnector(title, head, '#38bdf8');
-        y += 64;
-        s.items.slice(0, 4).forEach(function (item) {
+        y += (head ? head.offsetHeight : 54) + 14;
+        sec.items.slice(0, 4).forEach(function (item) {
           var itemEl = createTextOverlay(x + 24, y, { text: '• ' + item, fontSize: 35, skipSync:true });
-          if (itemEl) itemEl.style.maxWidth = (twoCol ? Math.round(stageW() / 2) - 120 : stageW() - 180) + 'px';
-          y += 58;
+          if (itemEl) { itemEl.style.width = (colW98 - 24) + 'px'; itemEl.style.maxWidth = (colW98 - 24) + 'px'; }
+          y += (itemEl ? itemEl.offsetHeight : 50) + 12;
         });
-        colY[col] = y + 24;
+        colY[col] = y + 22;
       });
       if (result.question) {
-        var qy = Math.max(colY[0], twoCol ? colY[1] : 0) + 12;
-        createTextOverlay(72, Math.min(qy, Math.max(200, stageH() - 150)),
+        var qH98 = aiTextHeight('❓ ' + result.question, stageW() - 180, 38, 16);
+        var qy = Math.max(colY[0], twoCol ? colY[1] : 0) + 6;
+        if (qy + qH98 > stageH() - 108) {
+          specials.push(createNextPage()); pageNo98 += 1; cleanupTitle();
+          qy = colY[0];
+        }
+        var qEl98 = createTextOverlay(72, qy,
           { text: '❓ ' + result.question, fontSize: 38, skipSync:true });
+        if (qEl98) { qEl98.style.width = (stageW() - 180) + 'px'; qEl98.style.maxWidth = (stageW() - 180) + 'px'; }
       }
       created = title;
     } else if (actionId === 'foil') {
-      /* final85: 가림막 퀴즈 여러 개를 다음 판서 페이지에 겹치지 않게 격자 배치 */
+      /* final98: 질문 높이가 고정(최대 142px)이라 긴 질문이 답 카드 위로
+         넘쳐 겹쳤다. 질문·답 글자 길이로 높이를 재고 행마다 맞추며,
+         한 장에 안 들어가면 다음 장으로 나눈다. */
       var quizzes = (result.foilQuizzes && result.foilQuizzes.length)
         ? result.foilQuizzes.slice(0, 6)
         : [{ q: result.foilQuestion || result.question || result.title,
              a: result.foilAnswer || result.summary }];
-      var foilTitle = createTextOverlay(48, 72,
-        { text: '🎁 가림막 퀴즈 ' + quizzes.length + '개 · 은박지를 긁어 답을 확인하세요',
-          fontSize: 38, skipSync: true });
+      var fGap = 32;
       var fCols = quizzes.length <= 2 ? quizzes.length : (stageW() >= 1150 ? 3 : 2);
-      var fRows = Math.ceil(quizzes.length / fCols);
-      var fGap = 36;
       var fW = Math.min(560, Math.floor((stageW() - 96 - (fCols - 1) * fGap) / fCols));
-      var fAvailH = Math.max(240, stageH() - 250);
-      var fCellH = Math.floor((fAvailH - (fRows - 1) * fGap) / fRows);
-      var fQH = Math.max(96, Math.min(142, Math.floor(fCellH * 0.47)));
-      var fAH = Math.max(96, Math.min(230, fCellH - fQH - 14));
-      quizzes.forEach(function (quiz, qi) {
-        var fx = 48 + (qi % fCols) * (fW + fGap);
-        var fy = 150 + Math.floor(qi / fCols) * (fCellH + fGap);
-        var q = createTextOverlay(snap12(fx), snap12(fy),
-          { text: (qi + 1) + '. ' + quiz.q, fontSize: 38, skipSync: true });
-        if (q) q.style.width = fW + 'px';
-        var ans = addCurtainCard({
-          left: snap12(fx), top: snap12(fy + fQH + 14), width: fW, height: fAH,
-          bgColor: '#fef3c7', textColor: '#18181b', fontSize: 38,
-          text: quiz.a, scratch: true, scratchMask: '', skipSync: true,
-          annPageId: structPageId || undefined
+      var foilTitleText = '🎁 가림막 퀴즈 ' + quizzes.length + '개 · 은박지를 긁어 답을 확인하세요';
+      var fTitleH = aiTextHeight(foilTitleText, stageW() - 96, 38, 16);
+      var fTop = 72 + fTitleH + 26;
+      var fBottom = stageH() - 108;
+      /* 질문·답 글씨는 들어갈 만큼만 단계적으로 줄인다(최소 28px) */
+      var fQFont = 38, fAFont = 38;
+      function foilCell(q, qf, af) {
+        return { qh: Math.max(64, aiTextHeight('9. ' + q.q, fW, qf, 18)),
+                 ah: Math.max(96, aiTextHeight(q.a || '', fW, af, 26)) };
+      }
+      function foilRows(qf, af) {
+        var rows = [];
+        for (var i = 0; i < quizzes.length; i += fCols) {
+          var row = quizzes.slice(i, i + fCols).map(function (q) { return foilCell(q, qf, af); });
+          rows.push({ cells: row,
+            qh: Math.max.apply(null, row.map(function (c) { return c.qh; })),
+            ah: Math.max.apply(null, row.map(function (c) { return c.ah; })) });
+        }
+        return rows;
+      }
+      var fRows = foilRows(fQFont, fAFont);
+      function foilTotalH(rows) {
+        return rows.reduce(function (acc, r) { return acc + r.qh + 12 + r.ah + fGap; }, 0) - fGap;
+      }
+      while (foilTotalH(fRows) > fBottom - fTop && (fQFont > 28 || fAFont > 28)) {
+        if (fAFont >= fQFont && fAFont > 28) fAFont -= 2; else if (fQFont > 28) fQFont -= 2;
+        fRows = foilRows(fQFont, fAFont);
+      }
+      var foilPageId = structPageId || undefined, foilPageNo = 0;
+      var foilTitle = null;
+      function foilMakeTitle() {
+        var t = createTextOverlay(48, 72,
+          { text: foilTitleText + (foilPageNo ? ' (계속)' : ''), fontSize: 38, skipSync: true });
+        if (t) {
+          t.style.width = (stageW() - 96) + 'px'; t.style.maxWidth = (stageW() - 96) + 'px';
+          if (foilPageId) t.dataset.annPageId = foilPageId;
+        }
+        return t;
+      }
+      foilTitle = foilMakeTitle();
+      var fy = fTop, qi = 0;
+      fRows.forEach(function (row) {
+        var rowH = row.qh + 12 + row.ah;
+        if (structNext && fy + rowH > fBottom && fy > fTop) {
+          var rec98 = createStructPage();
+          specials.push(rec98);
+          foilPageId = rec98.pageId; foilPageNo += 1;
+          foilTitle = foilMakeTitle();
+          fy = fTop;
+        }
+        row.cells.forEach(function (cell, ci) {
+          var quiz = quizzes[qi];
+          var fx = 48 + ci * (fW + fGap);
+          var q = createTextOverlay(snap12(fx), snap12(fy),
+            { text: (qi + 1) + '. ' + quiz.q, fontSize: fQFont, skipSync: true });
+          if (q) {
+            q.style.width = fW + 'px'; q.style.maxWidth = fW + 'px';
+            if (foilPageId) q.dataset.annPageId = foilPageId;
+          }
+          var ans = addCurtainCard({
+            left: snap12(fx), top: snap12(fy + row.qh + 12), width: fW, height: row.ah,
+            bgColor: '#fef3c7', textColor: '#18181b', fontSize: fAFont,
+            text: quiz.a, scratch: true, scratchMask: '', skipSync: true,
+            annPageId: foilPageId
+          });
+          if (q && ans) addBuiltInConnector(q, ans, '#fbbf24');
+          if (foilTitle && q) addBuiltInConnector(foilTitle, q, '#f59e0b');
+          if (!created) created = ans;
+          qi += 1;
         });
-        if (q && ans) addBuiltInConnector(q, ans, '#fbbf24');
-        if (foilTitle && q) addBuiltInConnector(foilTitle, q, '#f59e0b');
-        if (!created) created = ans;
+        fy += rowH + fGap;
       });
+      if (foilPageNo > 0) {
+        lastAiPlaceNote = '퀴즈가 길어 ' + (foilPageNo + 1) + '장으로 나눠 만들었어요. 페이지 화살표로 넘겨 보세요.';
+      }
       if (created) selectOverlayElement(created);
     } else if (actionId === 'links') {
       /* final87: 다음 페이지에는 노드 카드를 층으로 놓고
@@ -26509,26 +26935,53 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     } else if (actionId === 'expandq') {
       var srcQ = structNext ? null : (structSame ? structSrc : selectedEl());
       var centerText = result.question || result.title;
-      var cardW2 = Math.min(420, Math.floor((stageW() - 120) / 3)), cardH2 = 148, gap2 = 18;
+      var cardW2 = Math.min(420, Math.floor((stageW() - 120) / 3)), gap2 = 18;
       var cols2 = stageW() >= 1250 ? 3 : 2;
       var rows = [];
-      result.sections.slice(0, 3).forEach(function (s) {
-        s.items.slice(0, 3).forEach(function (item) { rows.push(s.heading.replace(/ 질문$/, '') + ' · ' + item); });
+      result.sections.slice(0, 3).forEach(function (sec) {
+        sec.items.slice(0, 3).forEach(function (item) { rows.push(sec.heading.replace(/ 질문$/, '') + ' · ' + item); });
       });
       if (!rows.length) rows = [centerText];
       var gridW = cols2 * cardW2 + (cols2 - 1) * gap2;
       var startX = snap12(Math.max(36, (stageW() - gridW) / 2 - 40));
-      created = createTextOverlay(snap12(Math.max(36, (stageW() - 560) / 2 - 40)), 76,
-        { text: '🌿 ' + centerText, fontSize: 38 + fontBoost, skipSync: true });
+      /* final98: 카드 높이 고정(148px)이라 긴 질문이 넘쳤다. 실측 높이로 행을 맞춘다 */
+      var expTitle = null, expPageId = structPageId || undefined, expPageNo = 0;
+      function expMakeTitle() {
+        var t = createTextOverlay(snap12(Math.max(36, (stageW() - 760) / 2 - 40)), 76,
+          { text: '🌿 ' + centerText + (expPageNo ? ' (계속)' : ''), fontSize: 38 + fontBoost, skipSync: true });
+        if (t) {
+          t.style.width = Math.min(760, stageW() - 96) + 'px';
+          t.style.maxWidth = Math.min(760, stageW() - 96) + 'px';
+          if (expPageId) t.dataset.annPageId = expPageId;
+        }
+        return t;
+      }
+      expTitle = expMakeTitle();
+      created = expTitle;
       if (srcQ && created && srcQ !== created) addBuiltInConnector(srcQ, created, '#4ade80');
-      rows.forEach(function (text, i) {
-        var x = startX + (i % cols2) * (cardW2 + gap2);
-        var y = 186 + Math.floor(i / cols2) * (cardH2 + gap2);
-        var card = addCurtainCard({ left: x, top: y, width: cardW2, height: cardH2,
-          bgColor: '#dcfce7', textColor: '#18181b', fontSize: 35 + fontBoost, text: text, skipSync: true,
-          annPageId: structPageId || undefined });
-        if (card && created) addBuiltInConnector(created, card, '#4ade80');
-      });
+      var expTop = 76 + (expTitle ? expTitle.offsetHeight : 56) + 40;
+      var expY = expTop;
+      for (var ri = 0; ri < rows.length; ri += cols2) {
+        var rowTexts = rows.slice(ri, ri + cols2);
+        var rowH2 = Math.max(120, Math.min(300, Math.max.apply(null, rowTexts.map(function (t) {
+          return aiTextHeight(t, cardW2, 35 + fontBoost, 26);
+        }))));
+        if (expY + rowH2 > stageH() - 108 && expY > expTop) {
+          var expRec = createStructPage();
+          specials.push(expRec);
+          expPageId = expRec.pageId; expPageNo += 1;
+          expTitle = expMakeTitle();
+          expY = expTop;
+        }
+        rowTexts.forEach(function (text, ci) {
+          var x = startX + ci * (cardW2 + gap2);
+          var card = addCurtainCard({ left: x, top: expY, width: cardW2, height: rowH2,
+            bgColor: '#dcfce7', textColor: '#18181b', fontSize: 35 + fontBoost, text: text, skipSync: true,
+            annPageId: expPageId });
+          if (card && expTitle) addBuiltInConnector(expTitle, card, '#4ade80');
+        });
+        expY += rowH2 + gap2;
+      }
       if (created) selectOverlayElement(created);
       if (typeof updateConnectors === 'function') updateConnectors();
     } else if (actionId === 'keywords') {
@@ -26557,10 +27010,14 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
             return acc + Math.max(1, Math.ceil(('• ' + item).length / kwCpl));
           }, 0);
         return { k: k, i: i, items: items,
-          h: Math.max(120, Math.ceil(lines * kwFont * 1.32 + 30)) };
+          /* final98: 한 장보다 큰 카드는 상한을 두고 안에서 스크롤 */
+          h: Math.max(120, Math.min(stageH() - 108 - (76 + aiTextHeight('🏷️ ' + result.title, stageW() - 96, result.title.length > 44 ? 30 : 36, 16) + 26),
+            Math.ceil(lines * kwFont * 1.32 + 30))) };
       });
       /* 행 단위로 페이지에 나눠 담는다 */
-      var kwTopY = 156, kwBottomY = stageH() - 108;
+      var kwTitleH = aiTextHeight('🏷️ ' + result.title, stageW() - 96,
+        result.title.length > 44 ? 30 : 36, 16);
+      var kwTopY = 76 + kwTitleH + 26, kwBottomY = stageH() - 108;
       var kwPages = [[]], kwPageY = kwTopY;
       for (var kwRi = 0; kwRi < kwCards.length; kwRi += kwCols) {
         var kwRow = kwCards.slice(kwRi, kwRi + kwCols);
@@ -26582,6 +27039,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
         var titleEl = createTextOverlay(48, 76,
           { text: '🏷️ ' + result.title + (pageIdx > 0 ? ' (계속)' : ''),
             fontSize: kwTitleFont, skipSync: true });
+        if (titleEl) { titleEl.style.width = (stageW() - 96) + 'px'; titleEl.style.maxWidth = (stageW() - 96) + 'px'; }
         if (pageIdx === 0) created = titleEl;
         pageRows.forEach(function (pr) {
           pr.row.forEach(function (c, ci) {
@@ -26760,7 +27218,13 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
         if (!el.dataset.annPageId) el.dataset.annPageId = structPageId;
       });
     }
+    /* final98: 어떤 기능이든 새 가림막 카드 글자가 상자를 넘치지 않게 맞춘다 */
+    newEls.forEach(function (el) {
+      if (el.dataset.kind === 'curtain') aiFitCurtain(el, 20);
+      if (el.dataset.kind === 'text') aiCapTextEl(el);
+    });
     if (placeSame && newEls.length) relocateAiEls(newEls, existingRects);
+    aiResolveOverlaps(newEls);
     if (newEls.length > 1 && window.__f67AssignGroup) window.__f67AssignGroup(newEls);
     if (typeof setTool === 'function') setTool('select');
     if (typeof syncPersistentOverlaysFromDom === 'function') syncPersistentOverlaysFromDom();
