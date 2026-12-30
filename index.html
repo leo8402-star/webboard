@@ -847,7 +847,7 @@
     #bottom-dock .tool-btn svg, #bottom-dock .dock-pill > button svg { width:19px; height:19px; stroke-width:1.7; }
     /* 독 안에서는 아이콘 중심으로 (텍스트는 툴팁 title 로 유지), 기능 표시 텍스트는 보존 */
     #bottom-dock #btn-focus span, #bottom-dock #btn-laser span, #bottom-dock #btn-curtain span,
-    #bottom-dock #btn-timer span, #bottom-dock #btn-picker span, #bottom-dock #btn-octopus span, #bottom-dock #btn-qr span, #bottom-dock #btn-bw span,
+    #bottom-dock #btn-octopus span, #bottom-dock #btn-qr span, #bottom-dock #btn-bw span,
     #bottom-dock #btn-dim-popover span, #bottom-dock #btn-add-image span, #bottom-dock #btn-resource-menu span,
     #bottom-dock #btn-bg-menu span, #bottom-dock #btn-save-scan span, #bottom-dock #tool-shape-btn span:last-child { display:none; }
     #eraser-mode-label { font-size:10px !important; }
@@ -2589,18 +2589,10 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
                 <span class="dock-key" aria-hidden="true">C</span></button>
       </div></div>
       <div class="dock-group"><div class="dock-pill">
-        <button id="btn-attention-menu" type="button" class="tool-btn" title="🎯 집중: 스포트라이트·한 줄 읽기 자·2배 돋보기(F) / 레이저(L) / 가림막(M) / 집중 벨([) · 박수 리듬(]) / 미션 바 / 소음 신호등">
+        <button id="btn-attention-menu" type="button" class="tool-btn" title="🎯 집중: 스포트라이트·한 줄 읽기 자(F) / 레이저(L) / 가림막(M) / 집중 벨([) · 박수 리듬(]) / 타이머 / 추첨 / 미션 바 / 소음 신호등">
                   <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="5"></circle><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"></circle></svg>
                   <span class="dock-lbl">집중</span>
                 <span class="dock-key" aria-hidden="true">F</span></button>
-        <button id="btn-timer" type="button" class="tool-btn" title="수업 타이머 열기/닫기">
-                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="12" cy="13" r="8"></circle><polyline points="12 9 12 13 15 15"></polyline><path d="M9 2h6"></path></svg>
-                  <span class="dock-lbl">타이머</span>
-                </button>
-        <button id="btn-picker" type="button" class="tool-btn" title="번호 추첨기 열기/닫기">
-                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><polyline points="16 3 21 3 21 8"></polyline><line x1="4" y1="20" x2="21" y2="3"></line><polyline points="21 16 21 21 16 21"></polyline><line x1="15" y1="15" x2="21" y2="21"></line><line x1="4" y1="4" x2="9" y2="9"></line></svg>
-                  <span class="dock-lbl">추첨</span>
-                </button>
         <button id="btn-ai-menu" type="button" class="tool-btn" title="AI 추천 열기/닫기 (API 모드)">
                   <span class="ai-dock-ic" aria-hidden="true">✨</span>
                   <span class="dock-lbl">AI</span>
@@ -3485,7 +3477,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
             <div class="sc-row flex items-center justify-between gap-2"><span>노드·뼈대·항목 추가 / 삭제</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">+ 버튼 / Delete</kbd></div>
             <div class="sc-row flex items-center justify-between gap-2"><span>차트 색상 · 글씨 크기</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">선택 바 색상 / A-·A+</kbd></div>
             <div class="sc-row flex items-center justify-between gap-2"><span>여정 지도 감정 표정 바꾸기</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">표정 아이콘 클릭</kbd></div>
-            <div class="sc-row flex items-center justify-between gap-2"><span>🎯 집중: 스포트라이트·읽기 자·돋보기 / 레이저 / 가림막 (F는 마지막 모드)</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">F / L / M</kbd></div>
+            <div class="sc-row flex items-center justify-between gap-2"><span>🎯 집중: 스포트라이트·읽기 자 / 레이저 / 가림막 / 타이머·추첨 (F는 마지막 모드)</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">F / L / M</kbd></div>
             <div class="sc-row flex items-center justify-between gap-2"><span>🔔 집중 벨 / 👏 박수 리듬</span><kbd class="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] text-zinc-100">[ / ]</kbd></div>
           </div>
         </section>
@@ -17030,8 +17022,6 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
 
       // 수업 보조 도구
       /* final55: 포커스/레이저/가림막은 🎯 집중 팝오버로 통합 (F/L/M 단축키 유지) */
-      document.getElementById('btn-timer').addEventListener('click', toggleTimerWidget);
-      document.getElementById('btn-picker').addEventListener('click', togglePickerWidget);
       document.getElementById('btn-octopus').addEventListener('click', e => {
         e.stopPropagation();
         const pop = document.getElementById('chart-popover');
@@ -20169,7 +20159,6 @@ var qrcodegen;
 .att-pop { width:300px; max-width:calc(100vw - 16px); padding:10px; max-height:calc(100vh - 90px); overflow-y:auto; }
 .att-pop .att-sec { font-size:11px; font-weight:800; color:#7dd3fc; letter-spacing:.02em; margin:8px 2px 5px; }
 .att-pop .att-sec:first-child { margin-top:0; }
-.att-pop .att-grid { display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; }
 .att-pop .att-grid2 { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
 .att-pop button.att-item {
   display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
@@ -20433,7 +20422,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
    final55 고도화 모듈 (재배포 필요 기능 제외)
    final61: 분할 비교 극단 조합 감사 수정 4건 — 백틱 시 슬롯 버튼 잔류, 배경/슬라이드 전환 시 토글·바 700ms 지연과 빠른 왕복 시 비교 생존(타이밍 의존), 슬롯 버튼 주기 재생성으로 길게 누른 클릭 소실, 미션 편집창이 분할 바를 덮던 겹침. final60: 웹캠 분할 비교 바를 토글 버튼으로 필요할 때만 켜고 끄기(기본 숨김). final59: 극단 조합 감사 수정(편집창 단계 추가/창 축소 시 화면 밖 이탈, 미션 하단 이동 시 분할 바 화면 밖 밀림, 백틱 시 편집창 잔류, 드래그 후 빠른 클릭 무시). final58: 미션 바 28pt·드래그 이동(위치 저장)·시작 시 숨김. final57: 집중 벨 [ · 박수 ] 단축키, 미션 바 최대 5단계·가로/세로. final56: 극단 조합 감사 수정 3건 — 효과음 초기화 오류(벨·박수·카운트다운·폭죽 무음),
    좁은 화면 미션 바↔분할 바 겹침, 소음 위젯이 탐구 단계 배너를 덮던 열림 위치.
-   - 🎯 집중 팝오버(포커스/읽기 자/돋보기/레이저/가림막/벨/박수/미션/소음)
+   - 🎯 집중 팝오버(포커스/읽기 자/레이저/가림막/벨/박수/타이머/추첨/미션/소음)
    - 가림막 은박지, 타이머 5초 집중·칭찬 폭죽, 비밀 집중왕
    - QR 익명 토글, QR 카드 드래그 흡수(문어/저울/일반화), 저울 기울기
    - 판서 페이지 복기·겹쳐보기, 웹캠 2~4분할 비교, 오늘의 칠판 공유(HTML)
@@ -20641,16 +20630,15 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     if (bigOverlayEl) { bigOverlayEl.remove(); bigOverlayEl = null; }
   }
 
-  /* ---------- 시선 집중 모드 (스포트라이트/읽기 자/돋보기) ---------- */
+  /* ---------- 시선 집중 모드 (스포트라이트/읽기 자) ---------- */
   var att = {
-    lastMode: 'spot',        /* spot | ruler | mag */
+    lastMode: 'spot',        /* spot | ruler */
     rulerOn: false, rulerH: 64,
-    magOn: false, magR: 150,
     missionOn: false,
     noiseOn: false
   };
   function attAnyOn() {
-    return !!(state.focusMode || att.rulerOn || att.magOn || state.laserMode);
+    return !!(state.focusMode || att.rulerOn || state.laserMode);
   }
   function setSpot(on) {
     state.focusMode = !!on;
@@ -20664,20 +20652,13 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
   function setGazeMode(mode, on) {
     att.lastMode = mode;
     if (mode === 'spot') {
-      att.rulerOn = false; att.magOn = false;
+      att.rulerOn = false;
       setSpot(on === undefined ? !state.focusMode : on);
     } else if (mode === 'ruler') {
       var nextR = on === undefined ? !att.rulerOn : on;
-      att.rulerOn = nextR; att.magOn = false;
+      att.rulerOn = nextR;
       if (state.focusMode) setSpot(false);
       if (att.rulerOn && state.pointerY < -500) { state.pointerX = stageW() / 2; state.pointerY = stageH() / 2; }
-      if (typeof markFxDirty === 'function') markFxDirty();
-      syncAttUI();
-    } else if (mode === 'mag') {
-      var nextM = on === undefined ? !att.magOn : on;
-      att.magOn = nextM; att.rulerOn = false;
-      if (state.focusMode) setSpot(false);
-      if (att.magOn && state.pointerX < -500) { state.pointerX = stageW() / 2; state.pointerY = stageH() / 2; }
       if (typeof markFxDirty === 'function') markFxDirty();
       syncAttUI();
     }
@@ -20692,11 +20673,11 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
   /* Esc: 시선 모드/레이저가 켜져 있으면 그것부터 끈다 (웹캠 전환보다 우선) */
   window.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
-    if (!att.rulerOn && !att.magOn && !state.laserMode) return;
+    if (!att.rulerOn && !state.laserMode) return;
     if (guardKeys(e)) return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    att.rulerOn = false; att.magOn = false;
+    att.rulerOn = false;
     if (state.laserMode) toggleLaser(false);
     if (typeof markFxDirty === 'function') markFxDirty();
     syncAttUI();
@@ -20705,58 +20686,32 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
   /* F키: 마지막 선택 모드 토글 (스포트라이트면 기존 핸들러에 맡긴다) */
   window.addEventListener('keydown', function (e) {
     if ((e.key || '').toLowerCase() !== 'f') return;
-    if (att.lastMode === 'spot' && !att.rulerOn && !att.magOn) return;
+    if (att.lastMode === 'spot' && !att.rulerOn) return;
     e.preventDefault();
     e.stopImmediatePropagation();
     if (guardKeys(e)) return;
     setGazeMode(att.lastMode);
   }, true);
 
-  /* Alt+휠: 읽기 자 높이 / 돋보기 크기 (스포트라이트는 기존 핸들러) */
+  /* Alt+휠: 읽기 자 높이 (스포트라이트는 기존 핸들러) */
   window.addEventListener('wheel', function (e) {
-    if (!e.altKey || (!att.rulerOn && !att.magOn)) return;
+    if (!e.altKey || !att.rulerOn) return;
     if (e.target.closest && e.target.closest('#bottom-dock, .dock-popover, #qrboard-modal, #shortcut-modal')) return;
     e.preventDefault();
     e.stopPropagation();
     var delta = e.deltaY < 0 ? 1 : -1;
     if (att.rulerOn) att.rulerH = Math.max(28, Math.min(220, att.rulerH + delta * 8));
-    if (att.magOn) att.magR = Math.max(70, Math.min(320, att.magR + delta * 14));
     if (typeof markFxDirty === 'function') markFxDirty();
   }, { capture: true, passive: false });
 
   stageContainer.addEventListener('pointermove', function () {
-    if (att.rulerOn || att.magOn) { if (typeof markFxDirty === 'function') markFxDirty(); }
+    if (att.rulerOn) { if (typeof markFxDirty === 'function') markFxDirty(); }
   });
   stageContainer.addEventListener('pointerleave', function () {
-    if (att.rulerOn || att.magOn) { if (typeof markFxDirty === 'function') markFxDirty(); }
+    if (att.rulerOn) { if (typeof markFxDirty === 'function') markFxDirty(); }
   });
-  /* 돋보기 켜진 동안만 주기 갱신 (웹캠·영상 배경에서도 확대상이 얼지 않게) */
-  setInterval(function () {
-    if (att.magOn && typeof markFxDirty === 'function') markFxDirty();
-  }, 150);
-
-  /* 돋보기 소스: 합성 캔버스(오버레이 포함)를 저해상도로 캐시 */
-  var magSource = null, magSourceAt = 0;
-  function getMagSource() {
-    var now = performance.now();
-    if (magSource && now - magSourceAt < 120) return magSource;
-    try {
-      if (!magSource) magSource = document.createElement('canvas');
-      var scale = 0.75;
-      magSource.width = Math.max(2, Math.round(bgCanvas.width * scale));
-      magSource.height = Math.max(2, Math.round(bgCanvas.height * scale));
-      var mctx = magSource.getContext('2d');
-      /* fx(돋보기 자신)가 합성에 들어가지 않게 잠시 비운다 */
-      fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
-      renderCompositeFrame(mctx, magSource.width, magSource.height, true);
-      /* 비운 fx(레이저·현재 획)는 다음 프레임에 다시 그리도록 표시 */
-      if (typeof markFxDirty === 'function') markFxDirty();
-      magSourceAt = now;
-      return magSource;
-    } catch (_) { return null; }
-  }
   function drawGazeOverlays(ctx, w, h) {
-    var px = state.pointerX, py = state.pointerY;
+    var py = state.pointerY;
     if (att.rulerOn && py > -500) {
       var top = Math.max(0, py - att.rulerH / 2);
       var bottom = Math.min(h, py + att.rulerH / 2);
@@ -20771,47 +20726,9 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       ctx.fillRect(0, bottom - 2, w, 4);
       ctx.restore();
     }
-    if (att.magOn && px > -500 && py > -500) {
-      var src = getMagSource();
-      if (!src) return;
-      var r = att.magR;
-      var sxScale = src.width / Math.max(1, w);
-      var syScale = src.height / Math.max(1, h);
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(px, py, r, 0, Math.PI * 2);
-      ctx.clip();
-      ctx.fillStyle = '#0b1512';
-      ctx.fillRect(px - r, py - r, r * 2, r * 2);
-      /* 2배 확대: 소스에서 r/2 반경 영역을 지름 2r로 */
-      ctx.drawImage(src,
-        (px - r / 2) * sxScale, (py - r / 2) * syScale, r * sxScale, r * syScale,
-        px - r, py - r, r * 2, r * 2);
-      ctx.restore();
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(px, py, r, 0, Math.PI * 2);
-      ctx.strokeStyle = 'rgba(255,255,255,0.95)';
-      ctx.lineWidth = 3;
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(px, py, r + 4, 0, Math.PI * 2);
-      ctx.strokeStyle = 'rgba(13,148,136,0.9)';
-      ctx.lineWidth = 3;
-      ctx.stroke();
-      /* 손잡이 */
-      ctx.beginPath();
-      ctx.moveTo(px + r * 0.72, py + r * 0.72);
-      ctx.lineTo(px + r * 0.72 + 44, py + r * 0.72 + 44);
-      ctx.strokeStyle = '#0d9488';
-      ctx.lineWidth = 13;
-      ctx.lineCap = 'round';
-      ctx.stroke();
-      ctx.restore();
-    }
   }
 
-  /* renderFxFrame 감싸기: 기존 그리기 + 읽기 자/돋보기 + 효과 */
+  /* renderFxFrame 감싸기: 기존 그리기 + 읽기 자 + 효과 */
   var origRenderFxFrame = renderFxFrame;
   renderFxFrame = function () {
     origRenderFxFrame();
@@ -21260,10 +21177,9 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
   attPop.className = 'dock-popover att-pop hidden';
   attPop.innerHTML =
     '<div class="att-sec">👀 시선 집중 <span style="color:#a1a1aa">(F · Alt+휠 크기)</span></div>' +
-    '<div class="att-grid">' +
+    '<div class="att-grid2">' +
     '<button type="button" class="att-item" data-att="spot"><span class="att-ico">🔦</span>스포트라이트<small>F</small></button>' +
     '<button type="button" class="att-item" data-att="ruler"><span class="att-ico">📏</span>한 줄 읽기 자<small>Alt+휠 높이</small></button>' +
-    '<button type="button" class="att-item" data-att="mag"><span class="att-ico">🔍</span>2배 돋보기<small>Alt+휠 크기</small></button>' +
     '</div>' +
     '<div class="att-sec">✋ 포인터 · 가리기</div>' +
     '<div class="att-grid2">' +
@@ -21277,6 +21193,8 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     '</div>' +
     '<div class="att-sec">🏫 학급 운영</div>' +
     '<div class="att-grid2">' +
+    '<button type="button" class="att-item" data-att="timer"><span class="att-ico">⏱</span>수업 타이머<small>5초 집중 · 칭찬 폭죽</small></button>' +
+    '<button type="button" class="att-item" data-att="picker"><span class="att-ico">🎲</span>번호 추첨기<small>비밀 집중왕</small></button>' +
     '<button type="button" class="att-item" data-att="mission"><span class="att-ico">📌</span>지금·다음 미션<small>최대 5단계 · 가로/세로 · 드래그 이동</small></button>' +
     '<button type="button" class="att-item" data-att="noise"><span class="att-ico">🚦</span>소음 신호등<small>마이크 dB</small></button>' +
     '</div>' +
@@ -21291,7 +21209,9 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     $$('.att-item', attPop).forEach(function (b) {
       var k = b.dataset.att;
       var on = (k === 'spot' && state.focusMode) || (k === 'ruler' && att.rulerOn) ||
-        (k === 'mag' && att.magOn) || (k === 'laser' && state.laserMode) ||
+        (k === 'laser' && state.laserMode) ||
+        (k === 'timer' && !!(state.timerWidget && state.timerWidget.el)) ||
+        (k === 'picker' && !!(state.pickerWidget && state.pickerWidget.el)) ||
         (k === 'mission' && mission.on) || (k === 'noise' && att.noiseOn);
       b.classList.toggle('on', !!on);
     });
@@ -21319,7 +21239,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
   $$('.att-item', attPop).forEach(function (b) {
     b.addEventListener('click', function () {
       var k = b.dataset.att;
-      if (k === 'spot' || k === 'ruler' || k === 'mag') setGazeMode(k);
+      if (k === 'spot' || k === 'ruler') setGazeMode(k);
       else if (k === 'laser') toggleLaser();
       else if (k === 'curtain') {
         if (typeof closeAllPopovers === 'function') closeAllPopovers();
@@ -21335,6 +21255,10 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
         }
       } else if (k === 'noise') {
         toggleNoise();
+      } else if (k === 'timer') {
+        toggleTimerWidget();
+      } else if (k === 'picker') {
+        togglePickerWidget();
       }
       syncAttUI();
       /* 보드를 가리지 않게 선택 후 팝오버를 닫는다 (다른 팝오버와 같은 방식) */
