@@ -255,7 +255,7 @@
     .aspect-toggle-btn {
       padding: 2px 6px;
       border-radius: 0.4rem;
-      font-size: 10px;
+      font-size: 12px;
       font-weight: 700;
       border: 1px solid #52525b;
       background: #27272a;
@@ -264,6 +264,7 @@
       white-space: nowrap;
     }
 
+    .aspect-toggle-btn:not(.locked) { opacity: 0.55; }
     .aspect-toggle-btn.locked {
       background: #1d4ed8;
       border-color: #60a5fa;
@@ -6911,10 +6912,10 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
       const controls = document.createElement('div');
       controls.className = 'overlay-card-controls';
       controls.innerHTML = `
-        <button type="button" title="좌측 축소 배치" class="px-1.5 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 text-[10px] font-bold text-white transition">좌</button>
-        <button type="button" title="중앙 확대 배치" class="px-1.5 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 text-[10px] font-bold text-white transition">중앙</button>
-        <button type="button" title="우측 축소 배치" class="px-1.5 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 text-[10px] font-bold text-white transition">우</button>
-        <button type="button" class="aspect-toggle-btn ${wrap.dataset.lockAspect === 'true' ? 'locked' : ''}">${wrap.dataset.lockAspect === 'true' ? '비율고정' : '자유'}</button>
+        <button type="button" title="좌측 축소 배치: 왼쪽에 작게 놓아요" aria-label="좌측 축소 배치" class="px-1.5 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 text-[12px] font-bold text-white transition">◧</button>
+        <button type="button" title="중앙 확대 배치: 가운데 크게 놓아요" aria-label="중앙 확대 배치" class="px-1.5 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 text-[12px] font-bold text-white transition">⛶</button>
+        <button type="button" title="우측 축소 배치: 오른쪽에 작게 놓아요" aria-label="우측 축소 배치" class="px-1.5 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 text-[12px] font-bold text-white transition">◨</button>
+        <button type="button" title="${wrap.dataset.lockAspect === 'true' ? '비율 고정 중: 크기를 바꿔도 가로세로 비율이 유지돼요. 누르면 자유롭게 늘릴 수 있어요' : '비율 자유: 가로세로를 따로 늘릴 수 있어요. 누르면 비율이 고정돼요'}" aria-label="비율 고정 켜기/끄기" class="aspect-toggle-btn ${wrap.dataset.lockAspect === 'true' ? 'locked' : ''}">📐</button>
         <button type="button" title="삭제" class="px-1.5 py-0.5 rounded bg-zinc-800 hover:bg-rose-600/80 border border-zinc-600 text-[10px] font-bold text-rose-400 hover:text-white transition">✕</button>
       `;
       const [btnL, btnC, btnR, btnAspect, btnDel] = controls.querySelectorAll('button');
@@ -6925,7 +6926,8 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
         e.stopPropagation();
         const locked = wrap.dataset.lockAspect !== 'true';
         wrap.dataset.lockAspect = locked ? 'true' : 'false';
-        btnAspect.textContent = locked ? '비율고정' : '자유';
+        btnAspect.textContent = '📐';
+        btnAspect.title = locked ? '비율 고정 중: 크기를 바꿔도 가로세로 비율이 유지돼요. 누르면 자유롭게 늘릴 수 있어요' : '비율 자유: 가로세로를 따로 늘릴 수 있어요. 누르면 비율이 고정돼요';
         btnAspect.classList.toggle('locked', locked);
         syncPersistentOverlaysFromDom();
         pushHistory();
@@ -18942,7 +18944,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
         b.type = 'button';
         b.title = '개체 복사 (Ctrl+D)';
         b.className = extraClass || 'px-1.5 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 text-[10px] font-bold text-white transition';
-        b.textContent = '복사';
+        b.textContent = '⧉'; b.setAttribute('aria-label','개체 복사');
         b.onpointerdown = function (e) { e.stopPropagation(); };
         b.onmousedown = function (e) { e.stopPropagation(); e.preventDefault(); };
         b.onclick = function (e) { e.stopPropagation(); onCopy(); };
@@ -28566,7 +28568,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       var ctrl = el.querySelector(':scope > .overlay-card-controls');
       if (kind === 'image' && ctrl && !ctrl.querySelector('.ai-scene-btn')) {
         var sb = document.createElement('button');
-        sb.type = 'button'; sb.textContent = '👀 장면 이해'; sb.title = 'AI 장면 이해: 이 이미지에서 보이는 것·읽은 글자·질문 제안';
+        sb.type = 'button'; sb.textContent = '👀'; sb.setAttribute('aria-label','AI 장면 이해'); sb.title = 'AI 장면 이해: 이 이미지에서 보이는 것·읽은 글자·질문 제안';
         sb.className = 'ai-scene-btn px-1.5 py-0.5 rounded text-[10px] font-extrabold transition';
         sb.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
         sb.addEventListener('click', function (e) {
