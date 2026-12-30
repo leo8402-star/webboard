@@ -489,16 +489,16 @@
     .iframe-card .web-blocked-note button { flex:none; padding:5px 9px; border-radius:7px; background:#f59e0b; color:#18181b; font-size:12px; font-weight:900; }
     .iframe-card .web-blocked-note .note-close { background:transparent; color:#fde68a; padding:2px 4px; }
 
-    /* 녹화 중에는 옆 불빛만 정적 주황색으로 표시 (깜빡임·알림 없음) */
+    /* final105: 녹화 중에도 옆 불빛은 원래 빨간색 유지 (깜빡임·알림 없음) */
     #rec-dot.rec-dot-recording {
-      background-color: #f97316 !important;
+      background-color: #f43f5e !important;
       animation: none !important;
       opacity: 1 !important;
       transform: none !important;
     }
-    /* final36: 녹화 일시정지 중에는 어두운 주황색으로 구분 (깜빡임 없음) */
+    /* final105: 녹화 일시정지 중에는 어두운 빨간색으로 구분 (깜빡임 없음) */
     #rec-dot.rec-dot-paused {
-      background-color: #9a3412 !important;
+      background-color: #991b1b !important;
       animation: none !important;
       opacity: 0.65 !important;
       transform: none !important;
@@ -15629,7 +15629,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
     }
 
     /* ---------------------------------------------------------
-       M. 화면 녹화 (주황 불빛만 표시, MP4 우선 저장)
+       M. 화면 녹화 (빨간 불빛 유지, MP4 우선 저장)
     --------------------------------------------------------- */
     async function toggleRecording() {
       if (state.isRecording) {
@@ -29924,11 +29924,11 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
 </script>
 
 <!-- final102: 카메라 창 화면 정지 + 자료 창 🔗 연결 버튼
-     카메라 창 머리글에 ⏸ 정지/▶ 재개 버튼과 정지 배지를 달고,
+     카메라 창 머리글에 ❚❚ 정지/재개 버튼(final105: 정지 시 빨간 ❚❚)을 달고,
      모든 자료 창 머리글에 🔗 버튼을 달아 선택 바 연결과 같은 경로로 잇는다.
      길게 눌러 연결은 기존 final82~85 경로 그대로다. -->
 <style>
-  .iframe-card .f102-freeze-btn.frozen { background:#d97706 !important; color:#fff !important; }
+  .iframe-card .f102-freeze-btn.frozen { background:#27272a !important; color:#ff3b30 !important; font-weight:900; }
   .iframe-card .f102-connect-btn.connecting { background:#0284c7 !important; color:#fff !important; }
   .iframe-card.f102-connect-pending { outline:3px solid #38bdf8 !important; outline-offset:4px; }
   .iframe-card .f102-frozen-badge {
@@ -29965,7 +29965,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     card.dataset.frozen = frozen ? '1' : '';
     var btn = card.querySelector('.f102-freeze-btn');
     if (btn) {
-      btn.textContent = frozen ? '▶' : '⏸';
+      btn.textContent = '❚❚';
       btn.title = frozen ? '실시간 화면으로 재개' : '카메라 화면 정지';
       btn.classList.toggle('frozen', frozen);
       btn.setAttribute('aria-pressed', frozen ? 'true' : 'false');
@@ -29998,9 +29998,9 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       var fsBtn = actions.querySelector('.fs-btn');
       if (fsBtn) actions.insertBefore(cBtn, fsBtn); else actions.appendChild(cBtn);
     }
-    /* ⏸ 정지 버튼: 카메라 창만 */
+    /* ❚❚ 정지 버튼: 카메라 창만 (정지 상태에서는 빨간 ❚❚) */
     if (card.dataset.windowKind === 'camera' && !card.querySelector('.f102-freeze-btn')) {
-      var fBtn = mkHeadBtn('⏸', '카메라 화면 정지', 'f102-freeze-btn');
+      var fBtn = mkHeadBtn('❚❚', '카메라 화면 정지', 'f102-freeze-btn');
       fBtn.setAttribute('aria-pressed', 'false');
       fBtn.onclick = function (e) {
         e.stopPropagation();
@@ -30035,6 +30035,62 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
   /* 연결 대기 상태는 개체 쪽 🔗·클릭·Esc로도 바뀌므로 가볍게 동기화한다 */
   setInterval(syncPending, 250);
   decorateSafe();
+})();
+</script>
+<style>
+  /* final104: 카메라 정지 큰 배지 제거 (버튼 아이콘 변화만으로 표시) */
+  .iframe-card .f102-frozen-badge { display:none !important; }
+</style>
+<script>
+(function () {
+  'use strict';
+  if (window.__f104DeleteRightEnd) return;
+  window.__f104DeleteRightEnd = true;
+
+  /* 빨간 ✕(삭제/닫기)를 선택 바·창 머리글 오른쪽 끝에 공통 배치 */
+  function isDeleteBtn(b) {
+    if (!b || b.tagName !== 'BUTTON') return false;
+    var cls = (b.className || '').toString();
+    if (/(^|\s)(chart-close-btn|ws-btn-del|octo-del-btn|fish-del-btn|tl-del-btn)(\s|$)/.test(cls)) return true;
+    var t = (b.textContent || '').trim();
+    if (!/^[✕×]/.test(t)) return false;
+    var title = b.title || '';
+    return title === '' || /삭제|닫기/.test(title) || /rose/.test(cls);
+  }
+  var moving = false;
+  function normalizeBar(bar) {
+    if (!bar) return;
+    var dels = [];
+    Array.prototype.forEach.call(bar.children, function (c) { if (isDeleteBtn(c)) dels.push(c); });
+    if (!dels.length) return;
+    /* 이미 오른쪽 끝이면 건드리지 않는다 (삭제 버튼들끼리 순서 유지, × 닫기가 맨 끝) */
+    var tail = Array.prototype.slice.call(bar.children, bar.children.length - dels.length);
+    if (tail.every(function (c, i) { return c === dels[i]; })) return;
+    dels.forEach(function (b) { bar.appendChild(b); });
+  }
+  function normalizeAll() {
+    if (moving) return;
+    moving = true;
+    try {
+      /* 정지 배지 잔여 제거 */
+      document.querySelectorAll('.f102-frozen-badge').forEach(function (el) { el.remove(); });
+      document.querySelectorAll('.overlay-card-controls').forEach(normalizeBar);
+      document.querySelectorAll('.iframe-card').forEach(function (card) {
+        var header = card.querySelector(':scope > div');
+        if (!header) return;
+        var actions = header.querySelector(':scope > div:last-child');
+        if (actions) normalizeBar(actions);
+      });
+    } finally { moving = false; }
+  }
+  var scheduled = false;
+  function schedule() {
+    if (scheduled) return;
+    scheduled = true;
+    requestAnimationFrame(function () { scheduled = false; normalizeAll(); });
+  }
+  new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
+  normalizeAll();
 })();
 </script>
 </body></html>
