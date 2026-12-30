@@ -20154,7 +20154,7 @@ var qrcodegen;
 })();
 </script>
 <style>
-/* ===== final55: 집중 툴킷·은박지·복기·분할비교 등 고도화 ===== */
+/* ===== final55: 집중 툴킷·은박지·복기 등 고도화 ===== */
 #bottom-dock #btn-attention-menu span.dock-lbl { }
 .att-pop { width:300px; max-width:calc(100vw - 16px); padding:10px; max-height:calc(100vh - 90px); overflow-y:auto; }
 .att-pop .att-sec { font-size:11px; font-weight:800; color:#7dd3fc; letter-spacing:.02em; margin:8px 2px 5px; }
@@ -20173,7 +20173,7 @@ var qrcodegen;
 .att-pop button.att-item.on small { color:#bae6fd; }
 .att-pop .att-note { margin-top:8px; font-size:10.5px; line-height:1.45; color:#a1a1aa; font-weight:600; }
 
-/* 지금·다음 미션 바 (final59: 극단 조합 감사 수정 — 편집창 화면 안 유지·분할 바 화면 밖 밀림 방지·백틱 시 편집창 숨김. final58: 28pt, 최대 5단계, 가로/세로, 드래그 이동) */
+/* 지금·다음 미션 바 (final59: 극단 조합 감사 수정 — 편집창 화면 안 유지·백틱 시 편집창 숨김. final58: 28pt, 최대 5단계, 가로/세로, 드래그 이동) */
 #mission-bar {
   position:absolute; top:72px; left:50%; transform:translateX(-50%); z-index:3060;
   display:flex; align-items:center; justify-content:center; gap:8px 12px; flex-wrap:wrap;
@@ -20350,51 +20350,6 @@ body.menus-hidden .secret-star-badge { opacity:0; pointer-events:none; }
 #timelapse-bar button:hover { background:rgba(56,189,248,.45); }
 #timelapse-bar button.on { background:#0284c7; }
 
-/* 웹캠 분할 비교 */
-#split-compare-bar {
-  position:absolute; left:50%; top:max(124px, calc(var(--mission-bottom, 0px) + 10px)); transform:translateX(-50%); z-index:3160;
-  display:flex; align-items:center; gap:7px; padding:7px 11px; border-radius:999px;
-  background:rgba(12,20,28,.9); border:1.5px solid rgba(56,189,248,.55); color:#f0f9ff;
-  box-shadow:0 12px 30px rgba(0,0,0,.4); font-size:13px; font-weight:800; white-space:nowrap;
-}
-#split-compare-bar.hidden { display:none !important; }
-/* final60: 분할 비교 바는 필요할 때만 — 작은 토글 버튼으로 켜고 끈다 */
-#split-compare-toggle {
-  position:absolute; left:50%; top:max(124px, calc(var(--mission-bottom, 0px) + 10px)); transform:translateX(-50%); z-index:3160;
-  display:flex; align-items:center; gap:6px; padding:6px 13px; border-radius:999px; cursor:pointer;
-  background:rgba(12,20,28,.72); border:1.5px solid rgba(56,189,248,.45); color:#e0f2fe;
-  box-shadow:0 8px 22px rgba(0,0,0,.32); font-size:12.5px; font-weight:800; white-space:nowrap;
-  touch-action:manipulation; opacity:.82;
-}
-#split-compare-toggle:hover { opacity:1; background:rgba(2,132,199,.85); }
-#split-compare-toggle.hidden { display:none !important; }
-body.menus-hidden #split-compare-toggle { opacity:0; pointer-events:none; }
-/* final56: 좁은 화면에서 미션 바가 배너 아래(118px)로 내려오면 분할 바도 그 아래로 비킨다 */
-@media (max-width:1180px) {
-  #mission-bar.below-stage:not(.hidden) ~ #split-compare-bar,
-  #mission-bar.below-stage:not(.hidden) ~ #split-compare-toggle { top:max(170px, calc(var(--mission-bottom, 0px) + 10px)); }
-}
-body.menus-hidden #split-compare-bar { opacity:0; pointer-events:none; }
-/* final61: 백틱 메뉴 숨김 때 슬롯 고정 버튼도 함께 숨긴다 */
-body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
-#split-compare-bar button {
-  border:0; border-radius:999px; padding:6px 12px; cursor:pointer;
-  background:rgba(255,255,255,.14); color:#fff; font-size:12.5px; font-weight:800;
-  touch-action:manipulation;
-}
-#split-compare-bar button:hover { background:rgba(56,189,248,.45); }
-#split-compare-bar button.on { background:#0284c7; }
-.split-slot-btn {
-  position:absolute; z-index:1610; display:flex; gap:5px;
-}
-.split-slot-btn button {
-  border:1.5px solid rgba(255,255,255,.55); border-radius:999px; padding:6px 12px; cursor:pointer;
-  background:rgba(9,12,16,.78); color:#fff; font-size:12.5px; font-weight:800;
-  box-shadow:0 6px 18px rgba(0,0,0,.4); touch-action:manipulation; white-space:nowrap;
-}
-.split-slot-btn button:hover { background:rgba(2,132,199,.9); }
-.split-slot-btn button.frozen { background:rgba(217,119,6,.92); border-color:#fcd34d; }
-
 /* QR 익명/흡수 */
 .qr-anon-btn.on { background:#7c3aed !important; color:#fff !important; }
 .qrb-card { touch-action:pan-y; cursor:grab; }
@@ -20420,12 +20375,12 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
 <script>
 /* =========================================================
    final55 고도화 모듈 (재배포 필요 기능 제외)
-   final61: 분할 비교 극단 조합 감사 수정 4건 — 백틱 시 슬롯 버튼 잔류, 배경/슬라이드 전환 시 토글·바 700ms 지연과 빠른 왕복 시 비교 생존(타이밍 의존), 슬롯 버튼 주기 재생성으로 길게 누른 클릭 소실, 미션 편집창이 분할 바를 덮던 겹침. final60: 웹캠 분할 비교 바를 토글 버튼으로 필요할 때만 켜고 끄기(기본 숨김). final59: 극단 조합 감사 수정(편집창 단계 추가/창 축소 시 화면 밖 이탈, 미션 하단 이동 시 분할 바 화면 밖 밀림, 백틱 시 편집창 잔류, 드래그 후 빠른 클릭 무시). final58: 미션 바 28pt·드래그 이동(위치 저장)·시작 시 숨김. final57: 집중 벨 [ · 박수 ] 단축키, 미션 바 최대 5단계·가로/세로. final56: 극단 조합 감사 수정 3건 — 효과음 초기화 오류(벨·박수·카운트다운·폭죽 무음),
-   좁은 화면 미션 바↔분할 바 겹침, 소음 위젯이 탐구 단계 배너를 덮던 열림 위치.
+   final59: 극단 조합 감사 수정(편집창 단계 추가/창 축소 시 화면 밖 이탈, 백틱 시 편집창 잔류, 드래그 후 빠른 클릭 무시). final58: 미션 바 28pt·드래그 이동(위치 저장)·시작 시 숨김. final57: 집중 벨 [ · 박수 ] 단축키, 미션 바 최대 5단계·가로/세로. final56: 극단 조합 감사 수정 3건 — 효과음 초기화 오류(벨·박수·카운트다운·폭죽 무음),
+   소음 위젯이 탐구 단계 배너를 덮던 열림 위치.
    - 🎯 집중 팝오버(포커스/읽기 자/레이저/가림막/벨/박수/타이머/추첨/미션/소음)
    - 가림막 은박지, 타이머 5초 집중·칭찬 폭죽, 비밀 집중왕
    - QR 익명 토글, QR 카드 드래그 흡수(문어/저울/일반화), 저울 기울기
-   - 판서 페이지 복기·겹쳐보기, 웹캠 2~4분할 비교, 오늘의 칠판 공유(HTML)
+   - 판서 페이지 복기·겹쳐보기, 오늘의 칠판 공유(HTML)
    기존 전역(state·serializeOverlays 등)을 감싸는 방식으로만 통합한다.
    student.html/Code.gs 템플릿과 QR URL 파라미터는 변경하지 않는다.
    ========================================================= */
@@ -20815,31 +20770,6 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
       missionBar.style.top = '';
       missionBar.style.transform = '';
     }
-    /* final59: 미션을 아래로 옮기면 분할 바를 화면 밖으로 밀지 않는다.
-       분할 바 기본 자리(124/170px)와 실제로 겹치고, 아래로 비켜도 화면 안에
-       들어갈 때만 --mission-bottom으로 밀어낸다. */
-    var bottom = 0;
-    if (mission.on) {
-      var vp = missionVisualPos();
-      var splitTop = (window.innerWidth <= 1180 && missionBar.classList.contains('below-stage')) ? 170 : 124;
-      var overlapY = vp.y < splitTop + 44 && vp.y + vp.h > splitTop;
-      var overlapX = vp.x < stageW() / 2 + 220 && vp.x + vp.w > stageW() / 2 - 220;
-      if (overlapY && overlapX && vp.y + vp.h + 10 <= stageH() - 90) bottom = vp.y + vp.h;
-    }
-    /* final61: 미션 편집창이 열리면 분할 토글/바가 편집창 아래로 비킨다
-       (편집창이 분할 바 자리를 정확히 덮던 겹침 수정. 화면 안에 들어갈 때만) */
-    if (!missionEditor.classList.contains('hidden')) {
-      var er = missionEditor.getBoundingClientRect(), sr2 = stageContainer.getBoundingClientRect();
-      var eTop = er.top - sr2.top, eBottom = er.bottom - sr2.top;
-      var eLeft = er.left - sr2.left, eRight = er.right - sr2.left;
-      var splitTop2 = (window.innerWidth <= 1180 && missionBar.classList.contains('below-stage')) ? 170 : 124;
-      var curTop = Math.max(splitTop2, bottom + 10);
-      if (eLeft < stageW() / 2 + 220 && eRight > stageW() / 2 - 220 &&
-          eTop < curTop + 44 && eBottom > curTop && eBottom + 10 <= stageH() - 90) {
-        bottom = Math.max(bottom, eBottom);
-      }
-    }
-    stageContainer.style.setProperty('--mission-bottom', bottom + 'px');
   }
   function renderMission() {
     mission.now = mission.steps[0] || ''; mission.next = mission.steps[1] || '';
@@ -20917,7 +20847,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     missionEditor.style.top = Math.max(8, Math.min(edTop, Math.max(8, stageH() - edH - 8))) + 'px';
     var inp = $('.mission-step-input', missionEditor);
     if (inp) setTimeout(function () { inp.focus(); inp.select(); }, 30);
-    applyMissionPos(); /* final61: 분할 토글/바를 편집창 아래로 */
+    applyMissionPos();
   }
   function closeMissionEditor(keepDraft) {
     /* final62: 저장/취소가 아닌 닫기(바깥 클릭·Esc·미션 바 닫기)에서는
@@ -20938,7 +20868,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     var top = parseFloat(missionEditor.style.top) || 128;
     missionEditor.style.left = Math.max(edW / 2 + 8, Math.min(cx, Math.max(edW / 2 + 8, stageW() - edW / 2 - 8))) + 'px';
     missionEditor.style.top = Math.max(8, Math.min(top, Math.max(8, stageH() - edH - 8))) + 'px';
-    applyMissionPos(); /* final61: 편집창 크기/위치 변화 시 분할 바 자리 재계산 */
+    applyMissionPos();
   }
   function commitMission() {
     var steps = $$('.mission-step-input', missionEditor)
@@ -21928,254 +21858,7 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
     bar.appendChild(btnGhost);
   })();
 
-  /* ---------- 웹캠 2~4분할 비교 스냅샷 ---------- */
-  var split = { mode: 0, slots: [], btnEls: [], barOpen: false };  /* mode 0=끔, 2, 4 · final60: barOpen=false면 토글 버튼만 보인다 */
-  function splitRects(w, h) {
-    if (split.mode === 2) {
-      return [
-        { x: 0, y: 0, w: w / 2, h: h },
-        { x: w / 2, y: 0, w: w / 2, h: h }
-      ];
-    }
-    if (split.mode === 4) {
-      return [
-        { x: 0, y: 0, w: w / 2, h: h / 2 },
-        { x: w / 2, y: 0, w: w / 2, h: h / 2 },
-        { x: 0, y: h / 2, w: w / 2, h: h / 2 },
-        { x: w / 2, y: h / 2, w: w / 2, h: h / 2 }
-      ];
-    }
-    return [];
-  }
-  function drawSplitBg() {
-    var w = bgCanvas.width, h = bgCanvas.height;
-    bgCtx.clearRect(0, 0, w, h);
-    bgCtx.fillStyle = '#09090b';
-    bgCtx.fillRect(0, 0, w, h);
-    var rects = splitRects(w, h);
-    rects.forEach(function (r, i) {
-      var slot = split.slots[i];
-      bgCtx.save();
-      bgCtx.beginPath();
-      bgCtx.rect(r.x, r.y, r.w, r.h);
-      bgCtx.clip();
-      bgCtx.translate(r.x, r.y);
-      if (slot && slot.frozen && slot.canvas) {
-        var sc = slot.canvas;
-        var sScale = Math.max(r.w / sc.width, r.h / sc.height);
-        var sw2 = r.w / sScale, sh2 = r.h / sScale;
-        bgCtx.drawImage(sc, (sc.width - sw2) / 2, (sc.height - sh2) / 2, sw2, sh2, 0, 0, r.w, r.h);
-      } else if (state.webcamStream && webcamVideo.readyState >= 2) {
-        drawMediaCoverOrContain(bgCtx, webcamVideo, webcamVideo.videoWidth, webcamVideo.videoHeight, r.w, r.h);
-      } else {
-        bgCtx.fillStyle = '#18181b';
-        bgCtx.fillRect(0, 0, r.w, r.h);
-        bgCtx.fillStyle = '#a1a1aa';
-        bgCtx.font = '800 20px sans-serif';
-        bgCtx.textAlign = 'center';
-        bgCtx.fillText('웹캠 대기 중…', r.w / 2, r.h / 2);
-      }
-      bgCtx.restore();
-      /* 슬롯 라벨 */
-      bgCtx.save();
-      bgCtx.font = '800 15px sans-serif';
-      var label = (i + 1) + '번' + (slot && slot.frozen ? ' · 📸 고정됨' : ' · 🔴 실시간');
-      var tw = bgCtx.measureText(label).width + 20;
-      bgCtx.fillStyle = 'rgba(9,12,16,0.72)';
-      bgCtx.beginPath();
-      var labelY = r.y + r.h - ((r.y + r.h >= h - 1) ? 96 : 42);
-      if (bgCtx.roundRect) bgCtx.roundRect(r.x + 10, labelY, tw, 30, 15);
-      else bgCtx.rect(r.x + 10, labelY, tw, 30);
-      bgCtx.fill();
-      bgCtx.fillStyle = '#fff';
-      bgCtx.textAlign = 'left'; bgCtx.textBaseline = 'middle';
-      bgCtx.fillText(label, r.x + 20, labelY + 16);
-      bgCtx.restore();
-    });
-    /* 구분선 */
-    bgCtx.save();
-    bgCtx.strokeStyle = 'rgba(56,189,248,0.85)';
-    bgCtx.lineWidth = 3;
-    bgCtx.beginPath();
-    bgCtx.moveTo(w / 2, 0); bgCtx.lineTo(w / 2, h);
-    if (split.mode === 4) { bgCtx.moveTo(0, h / 2); bgCtx.lineTo(w, h / 2); }
-    bgCtx.stroke();
-    bgCtx.restore();
-  }
-  var origRenderBgFrame = renderBgFrame;
-  renderBgFrame = function () {
-    if (split.mode && state.bgMode === 'webcam' && state.currentSlideIdx === -1 && !state.isFrozen) {
-      drawSplitBg();
-      return;
-    }
-    origRenderBgFrame();
-  };
-  var lastSplitLayoutKey = '';
-  function layoutSplitButtons() {
-    /* final61: 자리·고정 상태가 그대로면 버튼을 다시 만들지 않는다.
-       (주기 재배치가 버튼을 교체해 길게 누른 클릭·키보드 포커스가 사라지던 문제) */
-    var key = split.mode + '|' + stageW() + 'x' + stageH() + '|' +
-      split.slots.map(function (s) { return s && s.frozen ? '1' : '0'; }).join('');
-    if (key === lastSplitLayoutKey && split.btnEls.length === split.mode) return;
-    lastSplitLayoutKey = key;
-    split.btnEls.forEach(function (el) { el.remove(); });
-    split.btnEls = [];
-    if (!split.mode) return;
-    var rects = splitRects(stageW(), stageH());
-    rects.forEach(function (r, i) {
-      var wrap = document.createElement('div');
-      wrap.className = 'split-slot-btn';
-      wrap.style.left = (r.x + ((r.x === 0 && r.y > 0) ? 56 : 10)) + 'px';
-      wrap.style.top = (r.y === 0 ? 176 : r.y + 12) + 'px';
-      var frozen = split.slots[i] && split.slots[i].frozen;
-      wrap.innerHTML = frozen
-        ? '<button type="button" class="frozen">🔄 다시 비추기</button>'
-        : '<button type="button">📸 ' + (i + 1) + '번 고정</button>';
-      wrap.addEventListener('pointerdown', function (e) { e.stopPropagation(); soloCtrlActive = false; });
-      wrap.querySelector('button').addEventListener('click', function (e) {
-        e.stopPropagation();
-        toggleSlotFreeze(i);
-      });
-      stageContainer.appendChild(wrap);
-      split.btnEls.push(wrap);
-    });
-  }
-  function toggleSlotFreeze(i) {
-    if (!split.slots[i]) split.slots[i] = { frozen: false, canvas: null };
-    var slot = split.slots[i];
-    if (slot.frozen) {
-      slot.frozen = false;
-      slot.canvas = null;
-    } else {
-      if (!state.webcamStream || webcamVideo.readyState < 2) {
-        if (typeof showToast === 'function') showToast('웹캠 화면이 아직 준비되지 않았어요.', 2000);
-        return;
-      }
-      var rects = splitRects(bgCanvas.width, bgCanvas.height);
-      var r = rects[i];
-      var c = document.createElement('canvas');
-      c.width = Math.max(2, Math.round(r.w));
-      c.height = Math.max(2, Math.round(r.h));
-      var ctx = c.getContext('2d');
-      ctx.fillStyle = '#09090b';
-      ctx.fillRect(0, 0, c.width, c.height);
-      drawMediaCoverOrContain(ctx, webcamVideo, webcamVideo.videoWidth, webcamVideo.videoHeight, c.width, c.height);
-      slot.canvas = c;
-      slot.frozen = true;
-    }
-    layoutSplitButtons();
-    if (typeof markBgDirty === 'function') markBgDirty();
-  }
-  var splitBar = document.createElement('div');
-  splitBar.id = 'split-compare-bar';
-  splitBar.className = 'hidden';
-  splitBar.innerHTML =
-    '<span>📷 비교 캡처</span>' +
-    '<button type="button" data-split="2">2분할</button>' +
-    '<button type="button" data-split="4">4분할</button>' +
-    '<button type="button" data-split="0">비교 종료</button>' +
-    '<button type="button" data-split-fold="1" title="비교는 유지하고 바만 접기">✕ 접기</button>';
-  stageContainer.appendChild(splitBar);
-  splitBar.addEventListener('pointerdown', function (e) { e.stopPropagation(); soloCtrlActive = false; });
-  $$('button[data-split]', splitBar).forEach(function (b) {
-    b.addEventListener('click', function (e) {
-      e.stopPropagation();
-      setSplitMode(parseInt(b.dataset.split, 10) || 0);
-    });
-  });
-  /* final60: 필요할 때만 켜는 토글 — 웹캠 모드에서 바 대신 이 버튼 하나만 보인다 */
-  var splitToggle = document.createElement('button');
-  splitToggle.type = 'button';
-  splitToggle.id = 'split-compare-toggle';
-  splitToggle.className = 'hidden';
-  splitToggle.textContent = '📷 분할 비교';
-  splitToggle.title = '2분할·4분할 비교 캡처 바 열기';
-  stageContainer.appendChild(splitToggle);
-  splitToggle.addEventListener('pointerdown', function (e) { e.stopPropagation(); soloCtrlActive = false; });
-  splitToggle.addEventListener('click', function (e) {
-    e.stopPropagation();
-    split.barOpen = true;
-    syncSplitBarVisibility();
-    splitToggle.blur();
-  });
-  splitBar.querySelector('button[data-split-fold]').addEventListener('click', function (e) {
-    e.stopPropagation();
-    split.barOpen = false;
-    syncSplitBarVisibility();
-  });
-  function syncSplitBarVisibility() {
-    var cam = state.bgMode === 'webcam' && state.currentSlideIdx === -1;
-    splitBar.classList.toggle('hidden', !(cam && split.barOpen));
-    splitToggle.classList.toggle('hidden', !(cam && !split.barOpen));
-    splitToggle.textContent = split.mode ? '📷 분할 비교 중' : '📷 분할 비교';
-  }
-  function setSplitMode(mode) {
-    split.mode = mode;
-    if (!mode) {
-      split.slots = [];
-    } else {
-      var keep = split.slots;
-      split.slots = [];
-      for (var i = 0; i < mode; i++) split.slots.push(keep[i] || { frozen: false, canvas: null });
-    }
-    $$('button[data-split]', splitBar).forEach(function (b) {
-      b.classList.toggle('on', parseInt(b.dataset.split, 10) === mode && mode !== 0);
-    });
-    if (!mode) split.barOpen = false;
-    layoutSplitButtons();
-    syncSplitBarVisibility();
-    if (typeof markBgDirty === 'function') markBgDirty();
-    if (mode && typeof showToast === 'function') {
-      showToast(mode + '분할 비교: 각 칸의 📸 고정으로 순간을 붙잡고, 빈 칸은 실시간으로 비춰요.', 2600);
-    }
-  }
-  /* final60: 웹캠 배경일 때만 토글(또는 열린 바) 표시, 배경이 바뀌면 비교 종료+접힘
-     final61: 700ms 폴링만으로는 진입 시 토글이 늦게 뜨고, 이탈 시 바·슬롯이
-     잠깐 남으며, 빠르게 돌아오면 비교가 살아남아 타이밍마다 동작이 달랐다.
-     배경/슬라이드 전환 지점에서 즉시 동기화하고 폴링은 안전망으로만 둔다. */
-  function syncSplitWithBg() {
-    var cam = state.bgMode === 'webcam' && state.currentSlideIdx === -1;
-    if (!cam) {
-      split.barOpen = false;
-      if (split.mode) setSplitMode(0);
-    }
-    syncSplitBarVisibility();
-  }
-  var origSetBgMode = setBgMode;
-  setBgMode = function (mode) {
-    var r = origSetBgMode(mode);
-    syncSplitWithBg();
-    return r;
-  };
-  if (typeof loadSlideState === 'function') {
-    var origLoadSlideState = loadSlideState;
-    loadSlideState = function (idx) {
-      var r = origLoadSlideState(idx);
-      syncSplitWithBg();
-      return r;
-    };
-  }
-  if (typeof goToSlide === 'function') {
-    var origGoToSlide = goToSlide;
-    goToSlide = function (idx) {
-      var r = origGoToSlide(idx);
-      syncSplitWithBg();
-      return r;
-    };
-  }
-  setInterval(function () {
-    syncSplitWithBg();
-    if (split.mode) layoutSplitButtonsThrottled();
-  }, 700);
-  var lastSplitLayout = 0;
-  function layoutSplitButtonsThrottled() {
-    var now = Date.now();
-    if (now - lastSplitLayout < 1400) return;
-    lastSplitLayout = now;
-    layoutSplitButtons();
-  }
   window.addEventListener('resize', function () {
-    if (split.mode) layoutSplitButtons();
     if (ghost.on) renderGhost();
   });
 
@@ -22794,10 +22477,10 @@ body.menus-hidden .split-slot-btn { opacity:0; pointer-events:none; }
 
   /* 검증/디버그용 최소 노출 */
   window.__f55 = {
-    att: att, mission: mission, secret: secret, split: split,
+    att: att, mission: mission, secret: secret,
     ghost: ghost, timelapse: timelapse, noise: noise,
     setGazeMode: setGazeMode, toggleLaser: toggleLaser,
-    setSplitMode: setSplitMode, setGhost: setGhost,
+    setGhost: setGhost,
     startTimelapse: startTimelapse, stopTimelapse: stopTimelapse,
     fxEffects: function () { return fxEffects.length; },
     fxRafActive: function () { return !!fxRafId; }
