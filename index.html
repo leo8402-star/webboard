@@ -33133,7 +33133,7 @@ window.__f116Pico = pico;
      외부 CDN·모델 파일을 불러오지 않으므로 오프라인·미리보기에서도 동작한다. -->
 <style>
   .iframe-card .f113-people-btn.on { background:#047857 !important; color:#fff !important; }
-  .iframe-card .f113-layer { position:absolute; inset:0; z-index:7; pointer-events:none; }
+  .iframe-card .f113-layer { position:absolute; inset:0; width:100%; height:100%; z-index:7; pointer-events:none; }
   .iframe-card .f113-counter {
     position:absolute; left:50%; top:42px; transform:translateX(-50%); z-index:8;
     pointer-events:none; white-space:nowrap;
@@ -33229,37 +33229,40 @@ window.__f116Pico = pico;
       return { x: x, y: y, w: w, h: h };
     });
 
-    /* 격자 */
+    /* 격자 — final120: 구역 나누는 선만 굵은 검정 외곽선 15px + 형광 노랑 7px 중심선으로 확실히 보이게.
+       얼굴 네모는 final117 원래대로 유지한다. */
     ctx.save();
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 3;
-    ctx.shadowColor = 'rgba(0,0,0,.85)';
-    ctx.shadowBlur = 4;
-    ctx.setLineDash([10, 7]);
-    for (var i = 1; i < n; i++) {
-      ctx.beginPath(); ctx.moveTo(r.x + cellW * i, r.y); ctx.lineTo(r.x + cellW * i, r.y + r.h); ctx.stroke();
-    }
-    for (var j = 1; j < m; j++) {
-      ctx.beginPath(); ctx.moveTo(r.x, r.y + cellH * j); ctx.lineTo(r.x + r.w, r.y + cellH * j); ctx.stroke();
-    }
+    ctx.setLineDash([]);
+    ctx.lineCap = 'round';
+    [['#000000', 15], ['#ffff00', 7]].forEach(function (pass) {
+      ctx.strokeStyle = pass[0];
+      ctx.lineWidth = pass[1];
+      for (var i = 1; i < n; i++) {
+        ctx.beginPath(); ctx.moveTo(r.x + cellW * i, r.y); ctx.lineTo(r.x + cellW * i, r.y + r.h); ctx.stroke();
+      }
+      for (var j = 1; j < m; j++) {
+        ctx.beginPath(); ctx.moveTo(r.x, r.y + cellH * j); ctx.lineTo(r.x + r.w, r.y + cellH * j); ctx.stroke();
+      }
+    });
     ctx.restore();
 
     /* 영역 라벨 */
     ctx.save();
-    ctx.font = '800 13px "Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif';
+    ctx.font = '900 18px "Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif';
     for (var row2 = 0; row2 < (n === 1 && m === 1 ? 0 : m); row2++) { /* final117: 1x1은 영역 라벨 생략 */
       for (var col2 = 0; col2 < n; col2++) {
         var idx = row2 * n + col2;
         var label = zoneName(idx) + ' · ' + counts[idx] + '명';
         var tw = ctx.measureText(label).width;
         var lx = r.x + cellW * col2 + 8, ly = r.y + cellH * row2 + 8 + (row2 === 0 ? 36 : 0); /* 첫 줄은 카운터·설정 바 아래로 */
-        ctx.fillStyle = 'rgba(6,40,32,.82)';
+        ctx.fillStyle = 'rgba(0,0,0,.92)';
         ctx.beginPath();
-        if (ctx.roundRect) ctx.roundRect(lx, ly, tw + 18, 24, 12); else ctx.rect(lx, ly, tw + 18, 24);
+        if (ctx.roundRect) ctx.roundRect(lx, ly, tw + 26, 34, 9); else ctx.rect(lx, ly, tw + 26, 34);
         ctx.fill();
-        ctx.fillStyle = '#ecfdf5';
+        ctx.strokeStyle = '#ffff00'; ctx.lineWidth = 3.5; ctx.stroke();
+        ctx.fillStyle = '#ffff00';
         ctx.textBaseline = 'middle';
-        ctx.fillText(label, lx + 9, ly + 13);
+        ctx.fillText(label, lx + 13, ly + 18);
       }
     }
     ctx.restore();
