@@ -22836,6 +22836,11 @@ body.menus-hidden .secret-star-badge { opacity:0; pointer-events:none; }
 (function () {
   'use strict';
   var KEY_LS = 'dample-ai-gemini-key-v1';
+  /* final115: 키가 사라졌다는 보고 대응 — 백업 슬롯에 같은 키를 함께 저장해
+     한쪽이 지워져도 복원하고, 삭제는 확인을 거친 뒤에만 두 슬롯을 지운다.
+     연결 상태(마지막 호출 성공/실패·모델)도 저장해 새로 열어도 표시가 유지된다. */
+  var KEY_BACKUP_LS = 'dample-ai-gemini-key-backup-v1';
+  var STATUS_LS = 'dample-ai-last-status-v1';
   var MODEL_LS = 'dample-ai-gemini-model-v1';
   /* final66: 과부하가 잦은 -latest 별칭 대신 가벼운 모델 우선 + 자동 폴백.
      30차시 앱에서 실제 동작한 계열(gemini-3.5-flash-lite 등)을 앞에 둔다. */
@@ -22860,6 +22865,21 @@ body.menus-hidden .secret-star-badge { opacity:0; pointer-events:none; }
   };
   var lastCallStatus = null; /* null=아직 호출 없음, 'ok', 'fail' */
   var lastUsedModel = '';
+  function saveCallStatus() {
+    try {
+      if (lastCallStatus) localStorage.setItem(STATUS_LS, JSON.stringify({ s: lastCallStatus, m: lastUsedModel || '' }));
+      else localStorage.removeItem(STATUS_LS);
+    } catch (_) {}
+  }
+  function setCallStatus(v) { lastCallStatus = v; saveCallStatus(); }
+  try {
+    var savedStatus = JSON.parse(localStorage.getItem(STATUS_LS) || 'null');
+    if (savedStatus && (savedStatus.s === 'ok' || savedStatus.s === 'fail') &&
+        (localStorage.getItem(KEY_LS) || localStorage.getItem(KEY_BACKUP_LS))) {
+      lastCallStatus = savedStatus.s;
+      lastUsedModel = savedStatus.m || '';
+    }
+  } catch (_) {}
   var VISUAL = { scene: 1, evaluate: 1, cleanup: 1, formula: 1, datagraph: 1, wordproblem: 1, shape: 1, transform: 1,
     analysis: 1, keywords: 1, links: 1, summary: 1, thermo: 1, expandq: 1, question: 1,
     rehearsal: 1, yesterday: 1, levels: 1, nextpage: 1, free: 1 };
@@ -22962,7 +22982,18 @@ body.menus-hidden .secret-star-badge { opacity:0; pointer-events:none; }
   function cleanText(v, max) {
     return String(v == null ? '' : v).replace(/\s+/g,' ').trim().slice(0, max || 300);
   }
-  function getKey() { try { return localStorage.getItem(KEY_LS) || ''; } catch (_) { return ''; } }
+  function getKey() {
+    try {
+      var k = localStorage.getItem(KEY_LS) || '';
+      if (!k) {
+        var backup = localStorage.getItem(KEY_BACKUP_LS) || '';
+        if (backup) { localStorage.setItem(KEY_LS, backup); k = backup; }
+      } else if (!localStorage.getItem(KEY_BACKUP_LS)) {
+        localStorage.setItem(KEY_BACKUP_LS, k);
+      }
+      return k;
+    } catch (_) { return ''; }
+  }
   function getModel() {
     var saved = '';
     try { saved = localStorage.getItem(MODEL_LS) || ''; } catch (_) {}
@@ -23029,16 +23060,16 @@ body.menus-hidden .secret-star-badge { opacity:0; pointer-events:none; }
               attempt++;
               return tryNext();
             }
-            lastCallStatus = 'fail';
+            setCallStatus('fail');
             throw koreanGeminiError(res.status, msg, attempt > 0);
           }
-          lastCallStatus = 'ok';
-          lastUsedModel = model;
+          setCallStatus('ok');
+          lastUsedModel = model; saveCallStatus();
           return data;
         });
       }, function (err) {
         if (err && err.name === 'AbortError') throw err;
-        lastCallStatus = 'fail';
+        setCallStatus('fail');
         throw koreanGeminiError(0, err && err.message ? err.message : '네트워크 오류', attempt > 0);
       });
     }
@@ -24330,15 +24361,15 @@ body.menus-hidden .secret-star-badge { opacity:0; pointer-events:none; }
             var err = koreanGeminiError(res.status, msg, attempt > 0);
             if (err.isQuota) {
               return callFreeImage(subject, style, signal, { prompt: enPrompt, seed: useSeed }).then(function (free) {
-                lastCallStatus = 'ok'; lastUsedModel = free.model;
+                setCallStatus('ok'); lastUsedModel = free.model; saveCallStatus();
                 return free;
               }, function (freeErr) {
-                lastCallStatus = 'fail';
+                setCallStatus('fail');
                 /* final92: 붐빔 안내를 걸러 낸 실패는 그 이유를 그대로 알린다 */
                 throw (freeErr && freeErr.isBusy) ? freeErr : err;
               });
             }
-            lastCallStatus = 'fail';
+            setCallStatus('fail');
             if (res.status === 400 && /image|modality|aspect/i.test(msg)) {
               err.message = '이미지 생성 요청이 거절됐어요. 주제를 바꿔 다시 시도해 주세요. ' +
                 '이미지 모델은 계정·요금제에 따라 쓸 수 없을 수도 있어요.';
@@ -24354,19 +24385,19 @@ body.menus-hidden .secret-star-badge { opacity:0; pointer-events:none; }
             if (pt.text) textPart += pt.text;
           });
           if (!imgPart) {
-            lastCallStatus = 'fail';
+            setCallStatus('fail');
             throw new Error('이미지가 만들어지지 않았어요.' +
               (textPart ? ' 모델 답변: ' + cleanText(textPart, 200) : '') +
               ' 주제를 바꿔 다시 시도해 주세요.');
           }
-          lastCallStatus = 'ok';
-          lastUsedModel = model;
+          setCallStatus('ok');
+          lastUsedModel = model; saveCallStatus();
           var mime = imgPart.mimeType || imgPart.mime_type || 'image/png';
           return { src: 'data:' + mime + ';base64,' + imgPart.data, model: model };
         });
       }, function (err) {
         if (err && err.name === 'AbortError') throw err;
-        lastCallStatus = 'fail';
+        setCallStatus('fail');
         throw koreanGeminiError(0, err && err.message ? err.message : '네트워크 오류', attempt > 0);
       });
     }
@@ -27463,14 +27494,17 @@ body.menus-hidden .secret-star-badge { opacity:0; pointer-events:none; }
       var custom = document.getElementById('ai-model-custom').value.trim();
       var chosen = custom || document.getElementById('ai-model-select').value || DEFAULT_MODEL;
       try {
-        if (key) localStorage.setItem(KEY_LS, key);
+        if (key) { localStorage.setItem(KEY_LS, key); localStorage.setItem(KEY_BACKUP_LS, key); setCallStatus(null); lastUsedModel=''; saveCallStatus(); try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist();}catch(_){} }
         localStorage.setItem(MODEL_LS, chosen);
       } catch (_) {}
       renderMain('');
       showStatus(getKey() ? '키와 모델을 이 기기에 저장했어요.' : '모델만 저장했어요. 키가 없어 데모 모드예요.', false);
     });
     document.getElementById('ai-key-delete').addEventListener('click', function () {
-      try { localStorage.removeItem(KEY_LS); } catch (_) {}
+      if (!getKey()) { showStatus('저장된 키가 없어요.', false); return; }
+      if (!window.confirm('저장된 API 키를 정말 삭제할까요?\n삭제하면 데모 모드로 돌아가고, 다시 쓰려면 키를 새로 넣어야 해요.')) return;
+      try { localStorage.removeItem(KEY_LS); localStorage.removeItem(KEY_BACKUP_LS); } catch (_) {}
+      setCallStatus(null); lastUsedModel = ''; saveCallStatus();
       renderSettings();
       showStatus('키를 삭제했어요. 데모 모드로 돌아갑니다.', false);
     });
