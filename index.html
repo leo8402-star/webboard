@@ -17130,7 +17130,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
       else if (k === '8') selectShapeTool('arrow');
       else if (k === '9') selectShapeTool('rect');
       else if (k === '0') selectShapeTool('ellipse');
-      else if (k === ' ') { e.preventDefault(); toggleFreeze(); }
+      else if (k === ' ') { e.preventDefault(); if (!e.repeat && !(window.__f121ToggleCameraFreeze && window.__f121ToggleCameraFreeze())) { if (!e.repeat) toggleFreeze(); } }
       else if (k === 'z') { e.preventDefault(); setDimAmount(state.dimAmount + 10, true); }
       else if (k === 'x') { e.preventDefault(); setDimAmount(state.dimAmount - 10, true); }
       else if (k === 'c') { e.preventDefault(); clearAllDrawings(); }
@@ -29935,7 +29935,7 @@ body.menus-hidden .secret-star-badge { opacity:0; pointer-events:none; }
     var btn = card.querySelector('.f102-freeze-btn');
     if (btn) {
       btn.textContent = '❚❚';
-      btn.title = frozen ? '실시간 화면으로 재개' : '카메라 화면 정지';
+      btn.title = frozen ? '실시간 화면으로 재개 (Space)' : '카메라 화면 정지 (Space)';
       btn.classList.toggle('frozen', frozen);
       btn.setAttribute('aria-pressed', frozen ? 'true' : 'false');
     }
@@ -29952,6 +29952,18 @@ body.menus-hidden .secret-star-badge { opacity:0; pointer-events:none; }
     else { video.play().catch(function () {}); }
   }
   window.__f102SetCameraFrozen = setFrozen;
+  /* final121: 카메라 창이 떠 있으면 스페이스바로 그 창 화면 정지/재개 토글.
+     텍스트 입력·모달 중에는 메인 키 핸들러가 먼저 걸러내므로 여기까지 오지 않는다.
+     카메라 창이 없으면 false를 돌려 기존 배경 일시정지가 그대로 동작한다. */
+  window.__f121ToggleCameraFreeze = function () {
+    var cards = Array.prototype.filter.call(
+      document.querySelectorAll('.iframe-card[data-window-kind="camera"]'),
+      function (c) { return c.offsetParent !== null || getComputedStyle(c).position === 'fixed'; });
+    if (!cards.length) return false;
+    var target = cards[cards.length - 1].dataset.frozen !== '1';
+    cards.forEach(function (c) { setFrozen(c, target); });
+    return true;
+  };
 
   function decorateCard(card) {
     var actions = headerActions(card);
@@ -29969,7 +29981,7 @@ body.menus-hidden .secret-star-badge { opacity:0; pointer-events:none; }
     }
     /* ❚❚ 정지 버튼: 카메라 창만 (정지 상태에서는 빨간 ❚❚) */
     if (card.dataset.windowKind === 'camera' && !card.querySelector('.f102-freeze-btn')) {
-      var fBtn = mkHeadBtn('❚❚', '카메라 화면 정지', 'f102-freeze-btn');
+      var fBtn = mkHeadBtn('❚❚', '카메라 화면 정지 (Space)', 'f102-freeze-btn');
       fBtn.setAttribute('aria-pressed', 'false');
       fBtn.onclick = function (e) {
         e.stopPropagation();
