@@ -2429,6 +2429,44 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
     }
     #bottom-dock .dock-pill > * { position:relative; z-index:1; }
   </style>
+  <style>
+    /* final123: 판서 바 검정 캡슐 제거 — 왼쪽 독(pill)과 같은 높이로 */
+    #ann-page-bar {
+      background:transparent; border:none; box-shadow:none;
+      backdrop-filter:none; -webkit-backdrop-filter:none;
+      padding:0; height:48px; align-items:center;
+    }
+    #ann-page-bar .ann-page-label, #ann-page-bar #ann-page-text {
+      text-shadow:0 1px 3px rgba(0,0,0,.85), 0 0 8px rgba(0,0,0,.55);
+    }
+    #ann-page-bar button {
+      height:48px; padding:0 18px;
+      display:inline-flex; align-items:center; justify-content:center;
+    }
+    @media (max-width:1380px) {
+      #ann-page-bar, #ann-page-bar button { height:46px; }
+    }
+    @media (max-width:1120px) {
+      #ann-page-bar, #ann-page-bar button { height:44px; }
+    }
+    @media (max-width:1000px) {
+      #ann-page-bar, #ann-page-bar button { height:38px; }
+    }
+    body.dock-show-labels #ann-page-bar,
+    body.dock-show-labels #ann-page-bar button { height:56px; }
+    @media (max-width:1380px) {
+      body.dock-show-labels #ann-page-bar,
+      body.dock-show-labels #ann-page-bar button { height:54px; }
+    }
+    @media (max-width:1120px) {
+      body.dock-show-labels #ann-page-bar,
+      body.dock-show-labels #ann-page-bar button { height:52px; }
+    }
+    @media (max-width:1000px) {
+      body.dock-show-labels #ann-page-bar,
+      body.dock-show-labels #ann-page-bar button { height:48px; }
+    }
+  </style>
 </head>
 <body data-bg-mode="deepteal">
 <!-- Concept 2: 상단 바 없음, 좌상단 제목 + 우상단 플로팅 클러스터 -->
