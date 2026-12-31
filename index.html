@@ -555,14 +555,6 @@
       filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35));
     }
 
-    #bottom-dock > .w-px {
-      background-color: rgba(255, 255, 255, 0.24);
-    }
-
-    /* 스크롤바 숨김 */
-    .no-scrollbar::-webkit-scrollbar { display: none; }
-    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-
     /* 외부 이미지 드래그 앤 드랍 좌/우 분기 가이드 오버레이 */
     #drag-drop-guide {
       position: fixed;
@@ -830,10 +822,6 @@
       border:1px solid rgba(255,255,255,.08); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
       box-shadow:none; overflow:visible; }
     .dock-group { display:flex; flex-direction:column; gap:5px; }
-    .dock-group-label { font-size:13px; font-weight:700; color:rgba(255,255,255,.92); padding-left:4px; line-height:1;
-      text-shadow:0 1px 3px rgba(0,0,0,.6); }
-    .dock-group-micro { font-size:11px; font-weight:500; color:rgba(255,255,255,.5); text-align:center; line-height:1;
-      text-shadow:0 1px 3px rgba(0,0,0,.6); }
     .dock-pill { display:flex; align-items:center; gap:2px; padding:5px 7px; border-radius:15px;
       background:rgba(52,68,75,.55); border:1px solid rgba(255,255,255,.15);
       backdrop-filter:blur(16px) saturate(140%); -webkit-backdrop-filter:blur(16px) saturate(140%);
@@ -854,7 +842,7 @@
     #btn-zoom-reset { font-family:ui-monospace,monospace; font-size:12px; min-width:44px; }
     #btn-save-scan svg { color:#6ee7b7; } #btn-add-image svg { color:#a5b4fc; }
     #btn-resource-menu svg { color:#d8b4fe; } #btn-dim-popover svg { color:#fcd34d; }
-    #color-palette { display:grid !important; grid-template-columns:repeat(6,15px) 28px; align-items:center; gap:3px; padding:2px 4px; align-items:center; }
+    #color-palette { display:grid !important; grid-template-columns:repeat(6,15px) 28px; align-items:center; gap:3px; padding:2px 4px; }
     #color-palette .color-swatch { width:15px; height:15px; border-radius:5px; border:1.5px solid rgba(255,255,255,.35); }
     #color-palette .color-swatch.active { border-color:#fff; box-shadow:0 0 0 2px rgba(255,255,255,.75); transform:none; }
     #color-palette label.color-swatch { width:24px; height:24px; margin-left:4px; border-radius:9999px; justify-self:center; }
@@ -928,8 +916,6 @@
     @media (max-width:1400px) {
       #bottom-dock { padding:8px 10px 5px; }
       .dock-group { gap:4px; }
-      .dock-group-label { font-size:12px; }
-      .dock-group-micro { font-size:10px; }
       .dock-pill { padding:4px 6px; }
       #bottom-dock .tool-btn, #bottom-dock .dock-pill > button { height:34px; min-width:34px; }
       #custom-bg-pager { bottom:102px; }
@@ -954,8 +940,6 @@
     @media (max-width:1190px) {
       #bottom-dock { gap:6px 5px; bottom:10px; }
       .dock-group { gap:3px; }
-      .dock-group-label { font-size:11px; }
-      .dock-group-micro { display:none; }
       .dock-pill { padding:4px 5px; }
       #bottom-dock .tool-btn, #bottom-dock .dock-pill > button { height:28px; min-width:28px; padding:0 4px; }
       /* 색상 팔레트만 2행으로 접어 버튼 크기를 지키며 너비 확보 */
@@ -966,7 +950,6 @@
     }
     @media (max-width:1070px) {
       #bottom-dock { padding:7px 8px 4px; }
-      .dock-group-label { font-size:10px; }
       .dock-pill { padding:3px 5px; }
       #bottom-dock .tool-btn, #bottom-dock .dock-pill > button { height:27px; min-width:27px; }
       #bottom-dock .tool-btn svg, #bottom-dock .dock-pill > button svg { width:15px; height:15px; }
@@ -1807,9 +1790,7 @@
 
     /* 개체 선택 바: 연결 & 잠금(고정) */
     .overlay-item.overlay-locked { outline:2px dashed rgba(251,191,36,.8) !important; outline-offset:2px; }
-    .overlay-item.overlay-locked .resize-handle,
-    .overlay-item.overlay-locked .overlay-resize-handle,
-    .overlay-item.overlay-locked .qrboard-resize { display:none !important; }
+    .overlay-item.overlay-locked .overlay-resize-handle { display:none !important; }
     .overlay-lock-badge {
       position:absolute; top:4px; right:4px; z-index:25; pointer-events:none;
       font-size:10.5px; font-weight:800; line-height:1; padding:3px 6px; border-radius:999px;
@@ -2088,8 +2069,7 @@
 #btn-ai-menu.ai-on { background:linear-gradient(135deg,#7c3aed,#db2777) !important; color:#fff; }
 @media (max-width:1000px) {
   body.dock-show-labels #bottom-dock { gap:1px !important; padding-left:5px !important; padding-right:5px !important; }
-  body.dock-show-labels #bottom-dock .dock-btn, body.dock-show-labels #bottom-dock .tool-btn { min-width:28px !important; padding-left:1px !important; padding-right:1px !important; }
-  body.dock-show-labels #bottom-dock .dock-row { gap:1px !important; }
+  body.dock-show-labels #bottom-dock .tool-btn { min-width:28px !important; padding-left:1px !important; padding-right:1px !important; }
   body.dock-show-labels #color-palette .color-swatch { width:11px !important; height:11px !important; }
   body.dock-show-labels #color-palette label.color-swatch { width:18px !important; height:18px !important; margin-left:1px !important; }
   body.dock-show-labels #bottom-dock .dock-lbl { font-size:7.5px !important; letter-spacing:-.08em; white-space:nowrap; }
@@ -4056,11 +4036,6 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
       return snap;
     }
 
-    function patchAnnHistoryCommon(page) {
-      if (!page || !Array.isArray(page.history) || page.history.length === 0) return;
-      const common = createHistorySnapshot();
-      page.history.forEach(snap => mergeCommonIntoAnnSnapshot(snap, common));
-    }
 
     function activeAnnPageKey() {
       const ctx = activeAnnContext();
@@ -10535,15 +10510,6 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
       });
       return L;
     }
-    function vcAnnulusPath(cx, cy, rOuter, rInner) {
-      if (!rInner) return null;
-      return 'M ' + (cx - rOuter) + ' ' + cy +
-        ' a ' + rOuter + ' ' + rOuter + ' 0 1 0 ' + (rOuter * 2) + ' 0' +
-        ' a ' + rOuter + ' ' + rOuter + ' 0 1 0 ' + (-rOuter * 2) + ' 0' +
-        ' M ' + (cx - rInner) + ' ' + cy +
-        ' a ' + rInner + ' ' + rInner + ' 0 1 1 ' + (rInner * 2) + ' 0' +
-        ' a ' + rInner + ' ' + rInner + ' 0 1 1 ' + (-rInner * 2) + ' 0 Z';
-    }
     function vcJourneyPath(points) {
       if (!points || !points.length) return '';
       if (points.length === 1) return 'M ' + points[0][0] + ' ' + points[0][1];
@@ -11264,14 +11230,6 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
       }
       return wrap;
     }
-    function createPyramidOverlay(opts = {}) { return createVisualChartOverlay('pyramid', opts); }
-    function createDonutOverlay(opts = {}) { return createVisualChartOverlay('donut', opts); }
-    function createStoryboardOverlay(opts = {}) { return createVisualChartOverlay('storyboard', opts); }
-    function createForcefieldOverlay(opts = {}) { return createVisualChartOverlay('forcefield', opts); }
-    function createIcebergOverlay(opts = {}) { return createVisualChartOverlay('iceberg', opts); }
-    function createScamperOverlay(opts = {}) { return createVisualChartOverlay('scamper', opts); }
-    function createHatsOverlay(opts = {}) { return createVisualChartOverlay('hats', opts); }
-    function createJourneyOverlay(opts = {}) { return createVisualChartOverlay('journey', opts); }
     function vcDrawText(ctx, text, cx, y, maxW, fs, color, align, weight, maxLines) {
       const lines = wrapTextLines(ctx, String(text || '').trim(), maxW).slice(0, maxLines || 3);
       ctx.save();
@@ -14536,9 +14494,6 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
     /* 굵기 대상 도구가 아니면(선택/글씨/지우개 등) 펜 굵기를 보여주고 조절한다 */
     function currentWidthTool() {
       return isWidthTool(state.tool) ? state.tool : 'pen';
-    }
-    function currentToolWidth() {
-      return state.toolWidths[currentWidthTool()];
     }
     function syncLegacyWidthMirrors() {
       state.size = state.toolWidths.pen;
@@ -20192,7 +20147,6 @@ var qrcodegen;
 </script>
 <style>
 /* ===== final55: 집중 툴킷·은박지·복기 등 고도화 ===== */
-#bottom-dock #btn-attention-menu span.dock-lbl { }
 .att-pop { width:300px; max-width:calc(100vw - 16px); padding:10px; max-height:calc(100vh - 90px); overflow-y:auto; }
 .att-pop .att-sec { font-size:11px; font-weight:800; color:#7dd3fc; letter-spacing:.02em; margin:8px 2px 5px; }
 .att-pop .att-sec:first-child { margin-top:0; }
@@ -23382,10 +23336,6 @@ body.menus-hidden .secret-star-badge { opacity:0; pointer-events:none; }
      칠판 개체 글("3학년: 120cm")·요청 글("사과 12개, 배 8개")에서
      항목+수치를 읽는다. 수식 그래프(y=ax+b)와 완전히 분리한다. */
   var DG_TYPES = [['bar','막대'],['line','꺾은선'],['pie','원'],['band','띠']];
-  function dgTypeLabel(t) {
-    var f = DG_TYPES.filter(function (x) { return x[0] === t; })[0];
-    return f ? f[1] : '막대';
-  }
   function guessChartType(text) {
     var t = String(text || '');
     if (/꺾은선/.test(t)) return 'line';
@@ -25713,12 +25663,6 @@ body.menus-hidden .secret-star-badge { opacity:0; pointer-events:none; }
   function aiTextHeight(text, width, font, pad) {
     return Math.ceil(aiTextLines(text, width, font) * font * 1.45 + (pad == null ? 20 : pad) + 8);
   }
-  function aiFitFont(text, width, height, base, min) {
-    for (var f = base; f > min; f -= 2) {
-      if (aiTextHeight(text, width, f, 18) <= height) return f;
-    }
-    return min;
-  }
   /* 가림막 카드 안 글자가 상자를 넘치면 글씨를 줄여 맞추고,
      그래도 넘치면 스크롤로라도 전부 볼 수 있게 한다 */
   function aiFitCurtain(card, minFont) {
@@ -25803,26 +25747,6 @@ body.menus-hidden .secret-star-badge { opacity:0; pointer-events:none; }
       var t = normKey(overlayText(el));
       return t && (t.indexOf(key) >= 0 || key.indexOf(t) >= 0);
     })[0] || null;
-  }
-  function layoutExistingGrid(els) {
-    var uniq = [];
-    els.forEach(function (el) { if (el && uniq.indexOf(el) < 0) uniq.push(el); });
-    if (!uniq.length) return uniq;
-    var cols = uniq.length <= 3 ? uniq.length : Math.ceil(Math.sqrt(uniq.length));
-    var cellW = Math.max.apply(null, uniq.map(function (el) { return el.offsetWidth || 180; })) + 72;
-    var cellH = Math.max.apply(null, uniq.map(function (el) { return el.offsetHeight || 72; })) + 64;
-    var gridW = cols * cellW - 72;
-    var rows = Math.ceil(uniq.length / cols);
-    /* final85: 현 페이지 정리는 오른쪽이 아니라 왼쪽 기준으로 맞춘다 */
-    var x0 = 48;
-    var y0 = snap12(Math.max(110, (stageH() - rows * cellH) / 2));
-    uniq.forEach(function (el, i) {
-      var w = el.offsetWidth || 180, h = el.offsetHeight || 72;
-      el.style.left = snap12(x0 + (i % cols) * cellW + (cellW - 72 - w) / 2) + 'px';
-      el.style.top = snap12(y0 + Math.floor(i / cols) * cellH + (cellH - 64 - h) / 2) + 'px';
-    });
-    if (typeof updateConnectors === 'function') updateConnectors();
-    return uniq;
   }
   function addObjectLinks(links) {
     var made = [], involved = [];
@@ -29751,4 +29675,174 @@ body.menus-hidden .secret-star-badge { opacity:0; pointer-events:none; }
     text-shadow:none;
   }
 </style>
+
+<style>
+  /* final111: 기능찾기 */
+  #feature-finder { position:fixed; left:50%; bottom:118px; transform:translateX(-50%); z-index:4600;
+    width:min(460px,92vw); background:rgba(24,32,42,.97); border:1px solid rgba(255,255,255,.2);
+    border-radius:18px; box-shadow:0 24px 60px rgba(0,0,0,.55); padding:14px; color:#fff; }
+  #feature-finder.hidden { display:none; }
+  #feature-finder .ff-head { display:flex; align-items:center; gap:8px; margin-bottom:10px; }
+  #feature-finder .ff-title { font-size:16px; font-weight:900; }
+  #feature-finder .ff-hint { font-size:11px; color:#a1a1aa; margin-left:auto; }
+  #ff-input { width:100%; box-sizing:border-box; font-size:18px; font-weight:700; padding:12px 14px;
+    border-radius:12px; border:2px solid rgba(125,211,252,.65); background:rgba(255,255,255,.08); color:#fff; outline:none; }
+  #ff-input::placeholder { color:#9ca3af; font-weight:600; }
+  #ff-list { margin-top:10px; max-height:min(46vh,420px); overflow-y:auto; display:flex; flex-direction:column; gap:4px; }
+  .ff-item { display:flex; align-items:center; gap:10px; text-align:left; width:100%; box-sizing:border-box;
+    padding:10px 12px; border-radius:12px; border:1px solid transparent; background:rgba(255,255,255,.05);
+    color:#f4f4f5; cursor:pointer; font:inherit; }
+  .ff-item:hover, .ff-item.sel { background:rgba(14,165,233,.30); border-color:rgba(56,189,248,.7); }
+  .ff-item .ff-ico { font-size:19px; width:26px; text-align:center; flex:none; }
+  .ff-item .ff-name { font-size:16px; font-weight:800; }
+  .ff-item .ff-desc { font-size:12px; color:#cbd5e1; margin-left:auto; text-align:right; }
+  @media (max-width:1150px) { #btn-feature-finder .dock-lbl { display:none; } }
+  #ff-empty { padding:16px; text-align:center; color:#cbd5e1; font-size:14px; font-weight:700; }
+</style>
+<script>
+(function () {
+  'use strict';
+  /* ---------- final111: 모든 버튼 툴팁 확대 ---------- */
+  var ICON_TIPS = { '✕':'닫기', '×':'닫기', '▶':'실행', '⏸':'일시정지', '❚❚':'일시정지', '🔗':'연결하기',
+    '◀':'이전 페이지로 보내기', '▶︎':'다음 페이지로 보내기', '⛶':'전체화면', '🗗':'작은 창으로',
+    '⧉':'복사', '📐':'비율 고정/자유 전환', '◧':'좌측 축소 배치', '◨':'우측 축소 배치',
+    'A-':'글씨 작게', 'A+':'글씨 크게', '○-':'원 작게', '○+':'원 크게', '+':'추가', '−':'줄이기', '-':'줄이기' };
+  function tipFor(btn) {
+    var aria = btn.getAttribute('aria-label');
+    if (aria && aria.trim()) return aria.trim();
+    var clone = btn.cloneNode(true);
+    clone.querySelectorAll('.dock-key').forEach(function (el) { el.remove(); });
+    var text = (clone.textContent || '').replace(/\s+/g, ' ').trim();
+    if (ICON_TIPS[text]) return ICON_TIPS[text];
+    /* 아이콘+글씨 버튼: 글씨만 남긴다 */
+    var lbl = btn.querySelector('.dock-lbl');
+    if (lbl && lbl.textContent.trim()) return lbl.textContent.trim();
+    if (text) return text.length > 60 ? text.slice(0, 60) : text;
+    return '';
+  }
+  function fillTips(root) {
+    (root || document).querySelectorAll('button').forEach(function (btn) {
+      if (btn.title && btn.title.trim()) return;
+      var tip = tipFor(btn);
+      if (tip) btn.title = tip;
+    });
+  }
+  var tipTimer = null;
+  new MutationObserver(function () {
+    if (tipTimer) return;
+    tipTimer = setTimeout(function () { tipTimer = null; fillTips(document); }, 120);
+  }).observe(document.body, { childList: true, subtree: true });
+
+  /* ---------- final111: 돋보기 기능찾기 ---------- */
+  var FEATURES = [
+    ['⏱','수업 타이머','집중 안에 있어요','timer countdown 시간', '.att-item[data-att="timer"]'],
+    ['🎲','번호 추첨기','집중 안에 있어요','picker 추첨 뽑기 랜덤', '.att-item[data-att="picker"]'],
+    ['🐙','사고력 차트','차트 11종 · 템플릿','chart 문어 피쉬본 스캠퍼', '#btn-octopus'],
+    ['🧭','IB · 개념기반 탐구','핵심개념 · 사고 루틴','ib 개념 탐구 루틴', '#btn-ib-menu'],
+    ['✨','AI 추천','AI 기능 열기','ai 인공지능 추천', '#btn-ai-menu'],
+    ['🃏','가림막 카드 추가','은박지 긁어 열기','curtain 가림 퀴즈 은박지', '.att-item[data-att="curtain"]'],
+    ['🔦','스포트라이트','시선 집중','spot 집중 조명', '.att-item[data-att="spot"]'],
+    ['📏','한 줄 읽기 자','한 줄씩 읽기','ruler 자 읽기', '.att-item[data-att="ruler"]'],
+    ['🔴','레이저 포인터','가리키기','laser 레이저', '.att-item[data-att="laser"]'],
+    ['🔔','집중 벨','선생님 보세요','bell 벨 종', '.att-item[data-att="bell"]'],
+    ['👏','박수 리듬','짝-짝-짝짝짝','clap 박수', '.att-item[data-att="clap"]'],
+    ['📌','지금·다음 미션','미션 바','mission 미션 목표 단계', '.att-item[data-att="mission"]'],
+    ['🚦','소음 신호등','마이크 dB','noise 소음 조용', '.att-item[data-att="noise"]'],
+    ['🎯','집중 메뉴','집중 도구 모음','focus 집중', '#btn-attention-menu'],
+    ['▦','QR 코드 생성기','QR 만들기','qr 큐알 생성', '#btn-qr'],
+    ['🗂','QR 구역 게시판','학생 카드 받기','qr 게시판 제출 카드', '#btn-qrboard'],
+    ['🖼','사진·영상 추가','이미지/영상 개체','image 사진 그림 영상 동영상', '#btn-add-image'],
+    ['🌐','자료 추가','인터넷·유튜브·카메라 창','resource 인터넷 유튜브 카메라 화면공유 html', '#btn-resource-menu'],
+    ['🖥','배경 선택','웹캠 · 칠판 배경','background 배경 웹캠 실물화상기', '#btn-bg-menu'],
+    ['📷','스캔 저장','화면 스캔 · PDF','scan 스캔 저장 pdf 인쇄', '#btn-save-scan'],
+    ['⚙','화면 조절','확대 · 회전 · 밝기','view 화면조절 설정 확대 회전', '#btn-view-menu'],
+    ['✏️','펜','판서 펜','pen 펜 그리기 판서', '#tool-pen'],
+    ['🖍','형광펜','강조 표시','highlighter 형광 강조', '#tool-highlighter'],
+    ['📍','번호핀','번호 붙이기','pin 핀 번호', '#tool-pin'],
+    ['T','글씨 입력','텍스트 쓰기','text 글씨 텍스트 입력', '#tool-text'],
+    ['🧽','지우개','획/부분 지우기','eraser 지우개 지우기', '#tool-eraser'],
+    ['△','도형','도형 · 오려내기','shape 도형 오려내기', '#tool-shape-btn'],
+    ['↩','되돌림','실행 취소','undo 되돌리기 취소', '#btn-undo'],
+    ['👁','판서 숨기기/보이기','숨기기 토글','hide 숨기기 보이기', '#btn-hide-ann'],
+    ['🗑','현재 페이지 비우기','모두 지우기','clear 비우기 지우기', '#btn-clear-all']
+  ];
+  function norm(t) { return (t || '').toLowerCase().replace(/\s+/g, ''); }
+  var panel = document.createElement('div');
+  panel.id = 'feature-finder'; panel.className = 'hidden';
+  panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', '기능 찾기');
+  panel.innerHTML = '<div class="ff-head"><span class="ff-title">🔍 기능 찾기</span>' +
+    '<span class="ff-hint">Enter 실행 · ↑↓ 고르기 · Esc 닫기</span></div>' +
+    '<input id="ff-input" type="text" placeholder="예: 타이머, 차트, QR, 가림막" autocomplete="off">' +
+    '<div id="ff-list"></div>';
+  document.body.appendChild(panel);
+  var input = panel.querySelector('#ff-input');
+  var list = panel.querySelector('#ff-list');
+  var sel = 0, current = [];
+  function render() {
+    var q = norm(input.value);
+    current = FEATURES.filter(function (f) {
+      return !q || norm(f[1] + ' ' + f[2] + ' ' + f[3]).indexOf(q) !== -1;
+    });
+    if (sel >= current.length) sel = Math.max(0, current.length - 1);
+    list.innerHTML = '';
+    if (!current.length) {
+      var e = document.createElement('div'); e.id = 'ff-empty';
+      e.textContent = '찾는 기능이 없어요. 다른 말로 해보세요.';
+      list.appendChild(e); return;
+    }
+    current.forEach(function (f, i) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'ff-item' + (i === sel ? ' sel' : '');
+      b.title = f[1] + ' 실행';
+      b.innerHTML = '<span class="ff-ico"></span><span class="ff-name"></span><span class="ff-desc"></span>';
+      b.children[0].textContent = f[0]; b.children[1].textContent = f[1]; b.children[2].textContent = f[2];
+      b.addEventListener('click', function () { run(f); });
+      b.addEventListener('mousemove', function () { if (sel !== i) { sel = i; render(); } });
+      list.appendChild(b);
+    });
+    var selEl = list.children[sel];
+    if (selEl && selEl.scrollIntoView) selEl.scrollIntoView({ block: 'nearest' });
+  }
+  function open() {
+    panel.classList.remove('hidden');
+    input.value = ''; sel = 0; render();
+    setTimeout(function () { input.focus(); }, 30);
+  }
+  function close() { panel.classList.add('hidden'); }
+  function isOpen() { return !panel.classList.contains('hidden'); }
+  function run(f) {
+    close();
+    var target = document.querySelector(f[4]);
+    if (target) setTimeout(function () { target.click(); }, 30);
+  }
+  input.addEventListener('input', function () { sel = 0; render(); });
+  input.addEventListener('keydown', function (e) {
+    e.stopPropagation();
+    if (e.key === 'Escape') { e.preventDefault(); close(); }
+    else if (e.key === 'Enter') {
+      if (e.isComposing) return;
+      e.preventDefault();
+      if (current[sel]) run(current[sel]);
+    } else if (e.key === 'ArrowDown') { e.preventDefault(); sel = Math.min(current.length - 1, sel + 1); render(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(0, sel - 1); render(); }
+  });
+  panel.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+  document.addEventListener('pointerdown', function (e) {
+    if (isOpen() && !panel.contains(e.target) && e.target.id !== 'btn-feature-finder' &&
+        !(e.target.closest && e.target.closest('#btn-feature-finder'))) close();
+  }, true);
+
+  var attBtn = document.getElementById('btn-attention-menu');
+  var finderBtn = document.createElement('button');
+  finderBtn.id = 'btn-feature-finder'; finderBtn.type = 'button'; finderBtn.className = 'tool-btn';
+  finderBtn.title = '기능 찾기 (돋보기) — 이름으로 검색해 바로 실행';
+  finderBtn.innerHTML = '<span aria-hidden="true" style="font-size:16px;line-height:1">🔍</span><span class="dock-lbl">기능찾기</span>';
+  finderBtn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    if (isOpen()) close(); else open();
+  });
+  if (attBtn && attBtn.parentNode) attBtn.parentNode.insertBefore(finderBtn, attBtn.nextSibling);
+  fillTips(document);
+})();
+</script>
 </body></html>
