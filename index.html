@@ -30043,6 +30043,8 @@ body.menus-hidden .secret-star-badge { opacity:0; pointer-events:none; }
   .ff-item .ff-name { font-size:16px; font-weight:800; }
   .ff-item .ff-desc { font-size:12px; color:#cbd5e1; margin-left:auto; text-align:right; }
   @media (max-width:1150px) { #btn-feature-finder .dock-lbl { display:none; } }
+  /* final114: 돋보기 아이콘은 다른 독 아이콘과 통일성 있게 하얀색 선 아이콘 */
+  #btn-feature-finder svg { color:#ffffff; stroke:#ffffff; }
   #ff-empty { padding:16px; text-align:center; color:#cbd5e1; font-size:14px; font-weight:700; }
 </style>
 <script>
@@ -30178,16 +30180,19 @@ body.menus-hidden .secret-star-badge { opacity:0; pointer-events:none; }
         !(e.target.closest && e.target.closest('#btn-feature-finder'))) close();
   }, true);
 
+  var qrBoardBtn = document.getElementById('btn-qrboard');
   var attBtn = document.getElementById('btn-attention-menu');
   var finderBtn = document.createElement('button');
   finderBtn.id = 'btn-feature-finder'; finderBtn.type = 'button'; finderBtn.className = 'tool-btn';
   finderBtn.title = '기능 찾기 (돋보기) — 이름으로 검색해 바로 실행';
-  finderBtn.innerHTML = '<span aria-hidden="true" style="font-size:16px;line-height:1">🔍</span><span class="dock-lbl">기능찾기</span>';
+  finderBtn.innerHTML = '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.5" y2="16.5"></line></svg><span class="dock-lbl">기능찾기</span>';
   finderBtn.addEventListener('click', function (e) {
     e.stopPropagation();
     if (isOpen()) close(); else open();
   });
-  if (attBtn && attBtn.parentNode) attBtn.parentNode.insertBefore(finderBtn, attBtn.nextSibling);
+  /* final114: QR게시판 옆, 해당 그룹(데크) 마지막에 둔다 */
+  if (qrBoardBtn && qrBoardBtn.parentNode) qrBoardBtn.parentNode.insertBefore(finderBtn, qrBoardBtn.nextSibling);
+  else if (attBtn && attBtn.parentNode) attBtn.parentNode.insertBefore(finderBtn, attBtn.nextSibling);
   fillTips(document);
 })();
 </script>
