@@ -2221,7 +2221,7 @@ body.menus-hidden #ai-panel, body.menus-hidden #ai-cam-btn { display:none !impor
 .qrboard-head .ai-qr-btn { margin-left:auto; border:0; border-radius:999px; padding:5px 10px; cursor:pointer;
   background:linear-gradient(135deg,#7c3aed,#db2777); color:#fff; font-size:12px; font-weight:900; flex:none; }
 #ai-cam-btn { position:fixed; left:16px; top:74px; z-index:2400; border:1px solid rgba(216,180,254,.6);
-  border-radius:999px; padding:9px 14px; cursor:pointer; color:#fff; font-size:14px; font-weight:900;
+  border-radius:999px; padding:6px 10px; cursor:pointer; color:#fff; font-size:15px; font-weight:900; line-height:1.25;
   background:linear-gradient(135deg,rgba(124,58,237,.92),rgba(219,39,119,.9)); box-shadow:0 10px 26px rgba(0,0,0,.4); }
 #ai-cam-btn.hidden { display:none !important; }
 @media (max-width:760px) {
@@ -28614,7 +28614,7 @@ body.menus-hidden .secret-star-badge { opacity:0; pointer-events:none; }
     buildPanel();
     camBtn = document.createElement('button');
     camBtn.type = 'button'; camBtn.id = 'ai-cam-btn'; camBtn.className = 'hidden';
-    camBtn.textContent = '✨ AI 장면 이해';
+    camBtn.textContent = '👀'; camBtn.title = 'AI 장면 이해: 웹캠·공유 화면에서 보이는 것·읽은 글자·질문 제안'; camBtn.setAttribute('aria-label','AI 장면 이해'); /* final117: 아이콘만+툴팁 */
     camBtn.addEventListener('click', function () { runAction('scene', ''); });
     document.body.appendChild(camBtn);
     var dockBtn = document.getElementById('btn-ai-menu');
@@ -33179,7 +33179,7 @@ window.__f116Pico = pico;
   if (window.__f113PeopleCount) return;
   window.__f113PeopleCount = true;
 
-  var DETECT_MS = 300;
+  var DETECT_MS = 220; /* final117: 더 자주 검출해 시간 안정화 */
 
   function headerActions(card) {
     var header = card.querySelector(':scope > div');
@@ -33231,9 +33231,11 @@ window.__f116Pico = pico;
 
     /* 격자 */
     ctx.save();
-    ctx.strokeStyle = 'rgba(255,255,255,.85)';
-    ctx.lineWidth = 1.6;
-    ctx.setLineDash([7, 6]);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3;
+    ctx.shadowColor = 'rgba(0,0,0,.85)';
+    ctx.shadowBlur = 4;
+    ctx.setLineDash([10, 7]);
     for (var i = 1; i < n; i++) {
       ctx.beginPath(); ctx.moveTo(r.x + cellW * i, r.y); ctx.lineTo(r.x + cellW * i, r.y + r.h); ctx.stroke();
     }
@@ -33245,7 +33247,7 @@ window.__f116Pico = pico;
     /* 영역 라벨 */
     ctx.save();
     ctx.font = '800 13px "Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif';
-    for (var row2 = 0; row2 < m; row2++) {
+    for (var row2 = 0; row2 < (n === 1 && m === 1 ? 0 : m); row2++) { /* final117: 1x1은 영역 라벨 생략 */
       for (var col2 = 0; col2 < n; col2++) {
         var idx = row2 * n + col2;
         var label = zoneName(idx) + ' · ' + counts[idx] + '명';
@@ -33264,12 +33266,21 @@ window.__f116Pico = pico;
 
     /* 얼굴 네모 + 번호 */
     ctx.save();
-    ctx.font = '900 13px "Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif';
+    ctx.font = '900 15px "Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif';
     faces.forEach(function (f, k) {
-      ctx.strokeStyle = '#22c55e';
-      ctx.lineWidth = 2.6;
+      /* final117: 흰 밑선 + 굵은 초록선 + 그림자로 확실히 보이게 */
+      ctx.shadowColor = 'rgba(0,0,0,.9)';
+      ctx.shadowBlur = 6;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 8;
       ctx.beginPath();
-      if (ctx.roundRect) ctx.roundRect(f.x, f.y, f.w, f.h, 6); else ctx.rect(f.x, f.y, f.w, f.h);
+      if (ctx.roundRect) ctx.roundRect(f.x, f.y, f.w, f.h, 7); else ctx.rect(f.x, f.y, f.w, f.h);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = '#00e65c';
+      ctx.lineWidth = 4.5;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(f.x, f.y, f.w, f.h, 7); else ctx.rect(f.x, f.y, f.w, f.h);
       ctx.stroke();
       var num = String(k + 1);
       var bw = Math.max(22, ctx.measureText(num).width + 12);
@@ -33292,7 +33303,7 @@ window.__f116Pico = pico;
   function stop(st) {
     st.on = false;
     if (st.timer) { clearInterval(st.timer); st.timer = null; }
-    st.faces = [];
+    st.faces = []; st.history = []; st.held = [];
     [st.canvas, st.counter, st.controls, st.hint, st.unsupported].forEach(function (el) {
       if (el) el.remove();
     });
@@ -33376,8 +33387,8 @@ window.__f116Pico = pico;
       var video = st.video;
       if (!video || video.readyState < 2 || !video.videoWidth) { draw(st); return; }
       try {
-        /* 검출용으로 가로 480px까지 줄여 빠르게 돌린다 */
-        var dw = Math.min(480, video.videoWidth);
+        /* final117: 가로 560px까지 써서 뒤쪽 작은 얼굴도 잡는다 (기존 480, 속도 균형) */
+        var dw = Math.min(560, video.videoWidth);
         var dh = Math.max(1, Math.round(video.videoHeight * dw / video.videoWidth));
         if (detCanvas.width !== dw || detCanvas.height !== dh) {
           detCanvas.width = dw; detCanvas.height = dh;
@@ -33391,19 +33402,46 @@ window.__f116Pico = pico;
         }
         var dets = window.__f116Pico.run_cascade(
           { pixels: gray, nrows: dh, ncols: dw, ldim: dw }, classify, {
-            shiftfactor: 0.1, scalefactor: 1.1,
-            minsize: Math.max(24, Math.round(Math.min(dw, dh) * 0.055)),
+            shiftfactor: 0.09, scalefactor: 1.09,
+            minsize: Math.max(22, Math.round(Math.min(dw, dh) * 0.045)),
             maxsize: Math.round(Math.min(dw, dh) * 0.95)
           });
+        /* final117: 임계값을 낮춰 약한 얼굴도 후보로 받고, 아래 시간 안정화로 오검출을 거른다 */
         dets = window.__f116Pico.cluster_detections(dets, 0.2)
-          .filter(function (d) { return d[3] > 5.0; });
+          .filter(function (d) { return d[3] > 4.0; });
         var sx = video.videoWidth / dw, sy = video.videoHeight / dh;
-        var list = dets.map(function (d) {
+        var cand = dets.map(function (d) {
           var size = d[2];
-          return { boundingBox: {
+          return { q: d[3], boundingBox: {
             x: (d[1] - size / 2) * sx, y: (d[0] - size / 2) * sy,
             width: size * sx, height: size * sy } };
         });
+        /* final117 시간 안정화: 최근 3틱 중 2틱 이상 같은 자리에서 잡히거나
+           한 번에 강하게(q>60) 잡힌 얼굴만 확정한다. 확정됐던 얼굴이 한 틱
+           놓치면 직전 위치를 한 번 유지해 숫자가 깜빡이지 않게 한다. */
+        function nearFace(a, b) {
+          var ba = a.boundingBox, bb = b.boundingBox;
+          var dx = (ba.x + ba.width / 2) - (bb.x + bb.width / 2);
+          var dy = (ba.y + ba.height / 2) - (bb.y + bb.height / 2);
+          var tol = Math.max(ba.width, bb.width) * 0.55;
+          return dx * dx + dy * dy < tol * tol;
+        }
+        st.history.push(cand);
+        if (st.history.length > 3) st.history.shift();
+        var list = cand.filter(function (f) {
+          if (f.q > 60) return true;
+          var hits = 0;
+          st.history.forEach(function (frame) {
+            if (frame.some(function (g) { return nearFace(f, g); })) hits++;
+          });
+          return hits >= 2;
+        });
+        var confirmed = list.slice();
+        (st.held || []).forEach(function (f) {
+          if (!list.some(function (g) { return nearFace(f, g); }) &&
+              !cand.some(function (g) { return nearFace(f, g); })) list.push(f);
+        });
+        st.held = confirmed; /* 유령 유지는 한 틱만 */
         /* 번호가 흔들리지 않게 위→아래, 왼→오른쪽 순으로 정렬 */
         list.sort(function (a, b) {
           var ba = a.boundingBox, bb = b.boundingBox;
@@ -33425,7 +33463,7 @@ window.__f116Pico = pico;
     var actions = headerActions(card);
     var video = card.querySelector('video.screen-share-video');
     if (!actions || !video) return;
-    var st = { card: card, video: video, on: false, n: 3, m: 2, faces: [], counts: [], timer: null };
+    var st = { card: card, video: video, on: false, n: 1, m: 1, faces: [], counts: [], timer: null, history: [], held: [] }; /* final117: 기본 1x1 */
     card._f113 = st;
     var btn = document.createElement('button');
     btn.type = 'button';
@@ -33471,8 +33509,8 @@ window.__f116Pico = pico;
   .overlay-card-controls .f116-people-btn.on,
   #f116-people-float.on { background:#047857 !important; color:#fff !important; }
   #f116-people-float { position:fixed; top:74px; z-index:2400; display:none;
-    border:1px solid rgba(45,212,191,.65); border-radius:999px; padding:9px 14px; cursor:pointer;
-    color:#fff; font-size:14px; font-weight:900;
+    border:1px solid rgba(45,212,191,.65); border-radius:999px; padding:6px 10px; cursor:pointer;
+    color:#fff; font-size:15px; font-weight:900; line-height:1.25;
     background:linear-gradient(135deg,rgba(4,120,87,.94),rgba(13,148,136,.92));
     box-shadow:0 10px 26px rgba(0,0,0,.4); }
   body.menus-hidden #f116-people-float { display:none !important; }
@@ -33582,7 +33620,7 @@ window.__f116Pico = pico;
     floatBtn = document.createElement('button');
     floatBtn.type = 'button';
     floatBtn.id = 'f116-people-float';
-    floatBtn.textContent = '👥 사람 인식';
+    floatBtn.textContent = '👥'; /* final117: 아이콘만+툴팁(아래 title) */
     floatBtn.title = '사람 인식 (카메라 창에서 얼굴 네모·인원수·영역별 수)';
     floatBtn.setAttribute('aria-pressed', 'false');
     floatBtn.onclick = function (e) { e.stopPropagation(); togglePeople(); };
