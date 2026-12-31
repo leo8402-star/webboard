@@ -2374,6 +2374,21 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
   display: inline-flex; align-items: center; justify-content: center; overflow: hidden; cursor: pointer;
 }
 .ws-color-input { opacity: 0; width: 100%; height: 100%; cursor: pointer; padding: 0; border: 0; }
+/* ===== final112: 도형 도구로 그린 도형 개체 (kind:'drawshape') =====
+   상자 전체가 아니라 선 자체만 잡힌다. 안쪽 빈 곳은 판서가 통과한다. */
+.overlay-item.drawshape-obj { pointer-events: none; background: transparent; border-radius: 0; overflow: visible; }
+.drawshape-svg { width: 100%; height: 100%; display: block; overflow: visible; pointer-events: none; }
+.drawshape-hit { pointer-events: stroke; cursor: move; }
+#overlay-layer.draw-through .overlay-item[data-kind="drawshape"] .drawshape-hit { pointer-events: none !important; }
+.overlay-item.drawshape-obj > .overlay-card-controls,
+.overlay-item.drawshape-obj > .overlay-resize-handle { pointer-events: auto; }
+.ds-btn { padding: 2px 7px; border-radius: .4rem; font-size: 10px; font-weight: 800;
+  border: 1px solid #52525b; background: #27272a; color: #e4e4e7; white-space: nowrap; cursor: pointer; flex-shrink: 0; }
+.ds-btn:hover { background: #3f3f46; color: #fff; }
+.ds-btn.ds-btn-del { color: #fda4af; }
+.ds-btn.ds-btn-del:hover { background: #e11d48; color: #fff; }
+.ds-swatch-custom { background: conic-gradient(red,yellow,lime,cyan,blue,magenta,red);
+  display: inline-flex; align-items: center; justify-content: center; overflow: hidden; cursor: pointer; }
 </style>
 </head>
 <body data-bg-mode="deepteal">
@@ -3808,7 +3823,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
     function cloneOverlays(arr) {
       return (arr || []).map(item => {
         const copy = { ...item };
-        if (item && (item.kind === 'octopus' || item.kind === 'fishbone' || item.kind === 'timeline' || item.kind === 'wordshape' || VC_KINDS.includes(item.kind)) && item.data) {
+        if (item && (item.kind === 'octopus' || item.kind === 'fishbone' || item.kind === 'timeline' || item.kind === 'wordshape' || item.kind === 'drawshape' || VC_KINDS.includes(item.kind)) && item.data) {
           copy.data = JSON.parse(JSON.stringify(item.data));
         }
         return copy;
@@ -4135,6 +4150,8 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
           el = createIbWidgetOverlay({ ...item, skipSync: true });
         } else if (item.kind === 'wordshape') {
           el = createWordShapeOverlay({ ...item, skipSync: true });
+        } else if (item.kind === 'drawshape') {
+          el = createDrawShapeOverlay({ ...item, skipSync: true });
         }
         if (!el && item.id) el = overlayLayer.querySelector(`.overlay-item[data-overlay-id="${item.id}"]`);
         if (el) el.dataset.annPageId = page.id;
@@ -4372,7 +4389,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
       if (!item || typeof item !== 'object') return null;
       /* final85: 페이지 소속 개체는 모든 종류를 저장/복원한다 */
       const KINDS = ['curtain','ai','image','pin','octopus','fishbone','timeline',
-        'qrboard','ib-widget','wordshape','pyramid','donut','storyboard','forcefield',
+        'qrboard','ib-widget','wordshape','drawshape','pyramid','donut','storyboard','forcefield',
         'iceberg','scamper','hats','journey'];
       if (!KINDS.includes(item.kind)) return null;
       const num = (v, d) => (typeof v === 'number' && Number.isFinite(v)) ? v : d;
@@ -4383,8 +4400,8 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
         kind: item.kind,
         left: Math.max(-2000, Math.min(10000, num(item.left, 80))),
         top: Math.max(-2000, Math.min(10000, num(item.top, 80))),
-        width: Math.max(80, Math.min(4000, num(item.width, 360))),
-        height: Math.max(60, Math.min(3000, num(item.height, 240))),
+        width: Math.max(item.kind === 'drawshape' ? 24 : 80, Math.min(4000, num(item.width, 360))),
+        height: Math.max(item.kind === 'drawshape' ? 24 : 60, Math.min(3000, num(item.height, 240))),
         zIndex: Math.max(1, Math.min(100000, num(item.zIndex, 1010))),
         locked: !!item.locked,
         ...(typeof item.groupId === 'string' && item.groupId
@@ -4418,6 +4435,18 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
         extra.color = typeof item.color === 'string' ? item.color.slice(0, 32) : '#ef4444';
       }
       if (item.scratch) { extra.scratch = true; extra.scratchMask = typeof item.scratchMask === 'string' ? item.scratchMask.slice(0, 400000) : ''; }
+      if (item.kind === 'drawshape') {
+        const d = (item.data && typeof item.data === 'object') ? item.data : {};
+        const frac = v => Math.max(0, Math.min(1, num(v, 0)));
+        extra.data = {
+          shape: ['line', 'arrow', 'rect', 'ellipse'].includes(d.shape) ? d.shape : 'rect',
+          color: typeof d.color === 'string' ? d.color.slice(0, 32) : '#ef4444',
+          size: Math.max(1, Math.min(64, num(d.size, 8))),
+          x1f: frac(d.x1f), y1f: frac(d.y1f), x2f: frac(d.x2f), y2f: frac(d.y2f),
+          origW: Math.max(1, Math.min(4000, num(d.origW, base.width))),
+          origH: Math.max(1, Math.min(3000, num(d.origH, base.height)))
+        };
+      }
       return extra;
     }
 
@@ -13593,6 +13622,287 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
     window.__f88CreateWordShape = createWordShapeOverlay;
 
 
+
+    /* ============================================================
+       final112: 도형 도구로 그린 도형 개체 (kind:'drawshape')
+       직선·화살표·사각형·원은 획이 아니라 개체로 만든다.
+       선택·복사·이동·크기조절·선 색상·연결·잠금·페이지 보내기·
+       삭제·저장/복원은 다른 개체와 같은 경로를 탄다.
+       그린 판서 페이지 소속이라 획처럼 그 페이지에만 보인다.
+       ============================================================ */
+    const DRAW_SHAPE_NAMES = { line: '직선', arrow: '화살표', rect: '사각형', ellipse: '원' };
+    const DRAW_SHAPE_COLORS = ['#ef4444', '#3b82f6', '#facc15', '#22c55e', '#ffffff', '#18181b'];
+    function drawShapeSafeColor(c) {
+      return (typeof c === 'string' && /^#[0-9a-f]{3,8}$/i.test(c.trim())) ? c.trim() : '#ef4444';
+    }
+    function drawShapeHeadPoints(data) {
+      const ow = Math.max(1, data.origW || 100), oh = Math.max(1, data.origH || 100);
+      const dx = (data.x2f - data.x1f) * ow, dy = (data.y2f - data.y1f) * oh;
+      const angle = Math.atan2(dy, dx);
+      const headLen = Math.min(56, Math.max(14, (data.size || 4) * 2.2));
+      const pt = a => [
+        (data.x2f - headLen * Math.cos(a) / ow) * 100,
+        (data.y2f - headLen * Math.sin(a) / oh) * 100
+      ];
+      return [pt(angle - Math.PI / 6), [data.x2f * 100, data.y2f * 100], pt(angle + Math.PI / 6)];
+    }
+    function drawShapeSvgHtml(data) {
+      const color = drawShapeSafeColor(data.color);
+      const size = Math.max(1, Math.min(64, parseFloat(data.size) || 8));
+      const hitW = Math.max(24, size + 16);
+      const x1 = data.x1f * 100, y1 = data.y1f * 100, x2 = data.x2f * 100, y2 = data.y2f * 100;
+      const common = 'fill="none" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"';
+      let shapeHtml = '', hitHtml = '';
+      if (data.shape === 'rect') {
+        const rx = Math.min(x1, x2), ry = Math.min(y1, y2);
+        const rw = Math.abs(x2 - x1), rh = Math.abs(y2 - y1);
+        shapeHtml = `<rect x="${rx}" y="${ry}" width="${rw}" height="${rh}" ${common} stroke="${color}" stroke-width="${size}"/>`;
+        hitHtml = `<rect class="drawshape-hit" x="${rx}" y="${ry}" width="${rw}" height="${rh}" ${common} stroke="rgba(0,0,0,0)" stroke-width="${hitW}"/>`;
+      } else if (data.shape === 'ellipse') {
+        const cx = (x1 + x2) / 2, cy = (y1 + y2) / 2;
+        const erx = Math.max(0.5, Math.abs(x2 - x1) / 2), ery = Math.max(0.5, Math.abs(y2 - y1) / 2);
+        shapeHtml = `<ellipse cx="${cx}" cy="${cy}" rx="${erx}" ry="${ery}" ${common} stroke="${color}" stroke-width="${size}"/>`;
+        hitHtml = `<ellipse class="drawshape-hit" cx="${cx}" cy="${cy}" rx="${erx}" ry="${ery}" ${common} stroke="rgba(0,0,0,0)" stroke-width="${hitW}"/>`;
+      } else {
+        shapeHtml = `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" ${common} stroke="${color}" stroke-width="${size}"/>`;
+        hitHtml = `<line class="drawshape-hit" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" ${common} stroke="rgba(0,0,0,0)" stroke-width="${hitW}"/>`;
+        if (data.shape === 'arrow') {
+          const pts = drawShapeHeadPoints(data).map(p => p[0].toFixed(2) + ',' + p[1].toFixed(2)).join(' ');
+          shapeHtml += `<polyline points="${pts}" ${common} stroke="${color}" stroke-width="${size}"/>`;
+          hitHtml += `<polyline class="drawshape-hit" points="${pts}" ${common} stroke="rgba(0,0,0,0)" stroke-width="${hitW}"/>`;
+        }
+      }
+      return `<svg class="drawshape-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${shapeHtml}${hitHtml}</svg>`;
+    }
+    function renderDrawShape(wrap) {
+      const body = wrap.querySelector('.drawshape-body');
+      if (body) body.innerHTML = drawShapeSvgHtml(wrap._dsData);
+      wrap.querySelectorAll('.ds-swatch').forEach(b => {
+        b.classList.toggle('active', (b.dataset.color || '').toLowerCase() ===
+          String(wrap._dsData.color || '').toLowerCase());
+      });
+    }
+    function applyDrawShapeStyle(wrap, patch, record) {
+      Object.assign(wrap._dsData, patch || {});
+      renderDrawShape(wrap);
+      if (record) pushHistory();
+    }
+    /* 개체 상자 기준 실제 좌표 (합성·지우개 판정용) */
+    function drawShapePixelGeom(el) {
+      const d = el._dsData || {};
+      const left = parseFloat(el.style.left) || 0, top = parseFloat(el.style.top) || 0;
+      const w = el.offsetWidth || parseFloat(el.style.width) || 0;
+      const h = el.offsetHeight || parseFloat(el.style.height) || 0;
+      return {
+        shape: d.shape, color: drawShapeSafeColor(d.color),
+        size: Math.max(1, Math.min(64, parseFloat(d.size) || 8)),
+        x1: left + (d.x1f || 0) * w, y1: top + (d.y1f || 0) * h,
+        x2: left + (d.x2f || 0) * w, y2: top + (d.y2f || 0) * h,
+        left, top, w, h
+      };
+    }
+    function drawDrawShapeToCanvas(el, ctx, sx, sy) {
+      const g = drawShapePixelGeom(el);
+      ctx.save();
+      ctx.strokeStyle = g.color;
+      ctx.lineWidth = Math.max(1, g.size * sx);
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      const X = v => v * sx, Y = v => v * sy;
+      ctx.beginPath();
+      if (g.shape === 'rect') {
+        ctx.strokeRect(X(Math.min(g.x1, g.x2)), Y(Math.min(g.y1, g.y2)),
+          X(Math.abs(g.x2 - g.x1)), Y(Math.abs(g.y2 - g.y1)));
+      } else if (g.shape === 'ellipse') {
+        ctx.ellipse(X((g.x1 + g.x2) / 2), Y((g.y1 + g.y2) / 2),
+          Math.max(1, X(Math.abs(g.x2 - g.x1) / 2)), Math.max(1, Y(Math.abs(g.y2 - g.y1) / 2)),
+          0, 0, Math.PI * 2);
+        ctx.stroke();
+      } else {
+        ctx.moveTo(X(g.x1), Y(g.y1)); ctx.lineTo(X(g.x2), Y(g.y2)); ctx.stroke();
+        if (g.shape === 'arrow') {
+          const headLen = Math.min(56, Math.max(14, g.size * 2.2));
+          const angle = Math.atan2(g.y2 - g.y1, g.x2 - g.x1);
+          ctx.beginPath();
+          ctx.moveTo(X(g.x2 - headLen * Math.cos(angle - Math.PI / 6)),
+                     Y(g.y2 - headLen * Math.sin(angle - Math.PI / 6)));
+          ctx.lineTo(X(g.x2), Y(g.y2));
+          ctx.lineTo(X(g.x2 - headLen * Math.cos(angle + Math.PI / 6)),
+                     Y(g.y2 - headLen * Math.sin(angle + Math.PI / 6)));
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+    /* 지우개가 선에 닿았을 때만 지운다 (빈 안쪽을 문질러도 안 지워짐) */
+    function hitDrawShapeSegment(el, ex1, ey1, ex2, ey2, radius) {
+      const g = drawShapePixelGeom(el);
+      const tol = Math.max(10, g.size / 2 + 6) + Math.max(0, radius || 0);
+      const steps = Math.max(1, Math.ceil(Math.hypot(ex2 - ex1, ey2 - ey1) / 3));
+      for (let i = 0; i <= steps; i++) {
+        const px = ex1 + (ex2 - ex1) * (i / steps);
+        const py = ey1 + (ey2 - ey1) * (i / steps);
+        let hit = false;
+        if (g.shape === 'rect') {
+          const minX = Math.min(g.x1, g.x2), maxX = Math.max(g.x1, g.x2);
+          const minY = Math.min(g.y1, g.y2), maxY = Math.max(g.y1, g.y2);
+          hit = distToSegment(px, py, minX, minY, maxX, minY) <= tol ||
+                distToSegment(px, py, maxX, minY, maxX, maxY) <= tol ||
+                distToSegment(px, py, maxX, maxY, minX, maxY) <= tol ||
+                distToSegment(px, py, minX, maxY, minX, minY) <= tol;
+        } else if (g.shape === 'ellipse') {
+          const cx = (g.x1 + g.x2) / 2, cy = (g.y1 + g.y2) / 2;
+          const rx = Math.max(1, Math.abs(g.x2 - g.x1) / 2);
+          const ry = Math.max(1, Math.abs(g.y2 - g.y1) / 2);
+          const norm = Math.hypot((px - cx) / rx, (py - cy) / ry);
+          hit = Math.abs(norm - 1) <= tol / Math.min(rx, ry);
+        } else {
+          hit = distToSegment(px, py, g.x1, g.y1, g.x2, g.y2) <= tol;
+        }
+        if (hit) return true;
+      }
+      return false;
+    }
+    function createDrawShapeOverlay(opts = {}) {
+      const src = opts.data || {};
+      const shape = ['line', 'arrow', 'rect', 'ellipse'].includes(opts.shape || src.shape)
+        ? (opts.shape || src.shape) : 'rect';
+      let left, top, width, height, data;
+      if (opts.data) {
+        width = Math.max(24, parseFloat(opts.width) || 200);
+        height = Math.max(24, parseFloat(opts.height) || 150);
+        left = parseFloat(opts.left) || 0;
+        top = parseFloat(opts.top) || 0;
+        const frac = v => Math.max(0, Math.min(1, parseFloat(v) || 0));
+        data = {
+          shape,
+          color: drawShapeSafeColor(src.color),
+          size: Math.max(1, Math.min(64, parseFloat(src.size) || 8)),
+          x1f: frac(src.x1f), y1f: frac(src.y1f), x2f: frac(src.x2f), y2f: frac(src.y2f),
+          origW: Math.max(1, parseFloat(src.origW) || width),
+          origH: Math.max(1, parseFloat(src.origH) || height)
+        };
+      } else {
+        const x1 = parseFloat(opts.x1) || 0, y1 = parseFloat(opts.y1) || 0;
+        const x2 = parseFloat(opts.x2) || 0, y2 = parseFloat(opts.y2) || 0;
+        width = Math.max(24, Math.abs(x2 - x1));
+        height = Math.max(24, Math.abs(y2 - y1));
+        left = Math.min(x1, x2) - (width - Math.abs(x2 - x1)) / 2;
+        top = Math.min(y1, y2) - (height - Math.abs(y2 - y1)) / 2;
+        data = {
+          shape,
+          color: drawShapeSafeColor(opts.color || state.color),
+          size: Math.max(1, Math.min(64, parseFloat(opts.size) || 8)),
+          x1f: (x1 - left) / width, y1f: (y1 - top) / height,
+          x2f: (x2 - left) / width, y2f: (y2 - top) / height,
+          origW: width, origH: height
+        };
+      }
+      const id = opts.id || ('ov_' + state.nextOverlayId++);
+      const wrap = document.createElement('div');
+      wrap.className = 'overlay-item drawshape-obj cursor-move';
+      wrap.dataset.overlayId = id;
+      wrap.dataset.kind = 'drawshape';
+      if (opts.annPageId) wrap.dataset.annPageId = opts.annPageId;
+      if (opts.locked) { wrap.dataset.locked = 'true'; wrap.classList.add('overlay-locked'); }
+      wrap.style.left = Math.round(left) + 'px';
+      wrap.style.top = Math.round(top) + 'px';
+      wrap.style.width = Math.round(width) + 'px';
+      wrap.style.height = Math.round(height) + 'px';
+      wrap.style.zIndex = opts.zIndex || getOverlayZIndex('drawshape');
+      wrap._dsData = data;
+      wrap.title = DRAW_SHAPE_NAMES[shape] + ' 도형 개체 (드래그 이동 · 길게 눌러 연결)';
+
+      const controls = document.createElement('div');
+      controls.className = 'overlay-card-controls';
+      controls.addEventListener('pointerdown', e => { e.stopPropagation(); soloCtrlActive = false; });
+      controls.addEventListener('mousedown', e => e.stopPropagation());
+      controls.addEventListener('click', e => e.stopPropagation());
+      DRAW_SHAPE_COLORS.forEach(hex => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'mini-swatch ds-swatch';
+        b.dataset.color = hex;
+        b.style.background = hex;
+        b.title = '선 색상 변경';
+        b.addEventListener('pointerdown', e => { e.stopPropagation(); soloCtrlActive = false; });
+        b.addEventListener('mousedown', e => { e.stopPropagation(); e.preventDefault(); });
+        b.addEventListener('click', e => {
+          e.stopPropagation(); selectOverlayElement(wrap);
+          applyDrawShapeStyle(wrap, { color: hex }, true);
+        });
+        controls.appendChild(b);
+      });
+      const colorLabel = document.createElement('label');
+      colorLabel.className = 'mini-swatch ds-swatch-custom';
+      colorLabel.title = '선 사용자 지정 색상';
+      const colorInput = document.createElement('input');
+      colorInput.type = 'color';
+      colorInput.value = /^#[0-9a-f]{6}$/i.test(data.color) ? data.color : '#ef4444';
+      colorInput.className = 'ws-color-input';
+      colorInput.addEventListener('pointerdown', e => e.stopPropagation());
+      colorInput.addEventListener('click', e => e.stopPropagation());
+      colorInput.addEventListener('input', e => {
+        e.stopPropagation(); selectOverlayElement(wrap);
+        applyDrawShapeStyle(wrap, { color: e.target.value }, false);
+      });
+      colorInput.addEventListener('change', e => {
+        e.stopPropagation(); applyDrawShapeStyle(wrap, { color: e.target.value }, true);
+      });
+      colorLabel.appendChild(colorInput);
+      controls.appendChild(colorLabel);
+      const mkBtn = (label, title, cls, fn) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.textContent = label; b.title = title;
+        b.className = 'ds-btn ' + (cls || '');
+        b.addEventListener('pointerdown', e => { e.stopPropagation(); soloCtrlActive = false; });
+        b.addEventListener('mousedown', e => { e.stopPropagation(); e.preventDefault(); });
+        b.addEventListener('click', e => { e.stopPropagation(); selectOverlayElement(wrap); fn(b); });
+        controls.appendChild(b);
+        return b;
+      };
+      const stepSize = dir => {
+        const steps = [4, 8, 14, 22, 32];
+        const cur = wrap._dsData.size || 8;
+        let idx = steps.reduce((best, v, i) =>
+          Math.abs(v - cur) < Math.abs(steps[best] - cur) ? i : best, 0);
+        idx = Math.max(0, Math.min(steps.length - 1, idx + dir));
+        if (steps[idx] !== cur) applyDrawShapeStyle(wrap, { size: steps[idx] }, true);
+      };
+      mkBtn('선−', '선 얇게', '', () => stepSize(-1));
+      mkBtn('선+', '선 굵게', '', () => stepSize(1));
+      mkBtn('✕', '도형 삭제', 'ds-btn-del', () => {
+        removeConnectorsForOverlay(id);
+        wrap.remove();
+        clearOverlaySelection();
+        updateConnectors();
+        pushHistory();
+      });
+      wrap.appendChild(controls);
+
+      const body = document.createElement('div');
+      body.className = 'drawshape-body';
+      body.style.cssText = 'position:absolute;inset:0;pointer-events:none;';
+      wrap.appendChild(body);
+      const resizeHandle = document.createElement('div');
+      resizeHandle.className = 'overlay-resize-handle';
+      resizeHandle.title = '크기 조절';
+      wrap.appendChild(resizeHandle);
+
+      makeDraggableAndResizable(wrap, {
+        minW: 24, minH: 24, resizeHandle,
+        onCommit: () => pushHistory()
+      });
+      overlayLayer.appendChild(wrap);
+      renderDrawShape(wrap);
+      updateOverlayControlPosition(wrap);
+      if (!opts.skipSync) {
+        selectOverlayElement(wrap);
+        pushHistory();
+      }
+      return wrap;
+    }
+    window.__f112CreateDrawShape = createDrawShapeOverlay;
+
     /* ---------------------------------------------------------
        H. 오버레이 직렬화 / 복원 & 히스토리
     --------------------------------------------------------- */
@@ -13693,6 +14003,13 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
             height: el.offsetHeight,
             data: el._ibData ? JSON.parse(JSON.stringify(el._ibData)) : null
           });
+        } else if (kind === 'drawshape') {
+          list.push({
+            ...base,
+            width: el.offsetWidth,
+            height: el.offsetHeight,
+            data: el._dsData ? JSON.parse(JSON.stringify(el._dsData)) : {}
+          });
         } else if (kind === 'wordshape') {
           const wsData = el._wsData ? JSON.parse(JSON.stringify(el._wsData)) : {};
           delete wsData._solidW; delete wsData._solidH;
@@ -13734,6 +14051,8 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
           created = createIbWidgetOverlay({ ...item, skipSync: true });
         } else if (item.kind === 'wordshape') {
           created = createWordShapeOverlay({ ...item, skipSync: true });
+        } else if (item.kind === 'drawshape') {
+          created = createDrawShapeOverlay({ ...item, skipSync: true });
         }
         const targetEl = created || (item.id ? overlayLayer.querySelector(`.overlay-item[data-overlay-id="${item.id}"]`) : null);
         if (targetEl && item.annPageId) targetEl.dataset.annPageId = item.annPageId;
@@ -13882,6 +14201,8 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
           el = createIbWidgetOverlay({ ...item, skipSync: true });
         } else if (item.kind === 'wordshape') {
           el = createWordShapeOverlay({ ...item, skipSync: true });
+        } else if (item.kind === 'drawshape') {
+          el = createDrawShapeOverlay({ ...item, skipSync: true });
         }
         if (!el && item.id) el = overlayLayer.querySelector(`.overlay-item[data-overlay-id="${item.id}"]`);
         if (el) el.dataset.annPageId = currentAnnPageId();
@@ -14289,6 +14610,8 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
         if (!el.isConnected || !isVisibleOverlayEl(el)) return;
         const rect = elRect(el);
         if (!rect || !segHitsRect(rect)) return;
+        /* final112: 그린 도형은 선에 닿을 때만 지운다 */
+        if (el.dataset.kind === 'drawshape' && !hitDrawShapeSegment(el, x1, y1, x2, y2, r)) return;
         if (el.dataset.locked === 'true') { lockedHit = true; return; }
         const delId = el.dataset.overlayId;
         const isPersistent = isPersistentOverlayKind(el.dataset.kind);
@@ -14472,6 +14795,10 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
       }
       if (sel && sel.dataset.kind === 'wordshape') {
         applyWordShapeStyle(sel, { color: hex }, recordHistory);
+        return;
+      }
+      if (sel && sel.dataset.kind === 'drawshape') {
+        applyDrawShapeStyle(sel, { color: hex }, recordHistory);
         return;
       }
       state.color = hex;
@@ -14735,11 +15062,24 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
       }
 
       if (state.currentStroke) {
-        state.strokes.push(state.currentStroke);
+        const finished = state.currentStroke;
         state.currentStroke = null;
         state.shapeStart = null;
-        redrawStrokes();
-        pushHistory();
+        /* final112: 도형 도구로 그린 도형은 획이 아니라 개체로 만든다.
+           아주 작은 클릭(6px 미만)은 기존처럼 획으로 남긴다. */
+        if (['line', 'arrow', 'rect', 'ellipse'].includes(finished.tool) &&
+            Math.hypot(finished.x2 - finished.x1, finished.y2 - finished.y1) >= 6) {
+          redrawStrokes();
+          createDrawShapeOverlay({
+            shape: finished.tool, color: finished.color, size: finished.size,
+            x1: finished.x1, y1: finished.y1, x2: finished.x2, y2: finished.y2,
+            annPageId: currentAnnPageId() || undefined
+          });
+        } else {
+          state.strokes.push(finished);
+          redrawStrokes();
+          pushHistory();
+        }
       }
       markFxDirty();
     }
@@ -15332,7 +15672,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
           (a, b) => (parseInt(a.style.zIndex, 10) || 0) - (parseInt(b.style.zIndex, 10) || 0)
         );
         const bgOverlays = allOverlays.filter(el => el.dataset.kind === 'image' && el.dataset.isQr !== 'true');
-        const fgOverlays = allOverlays.filter(el => el.dataset.kind === 'curtain' || (el.dataset.kind === 'image' && el.dataset.isQr === 'true') || el.dataset.kind === 'text' || el.dataset.kind === 'pin' || el.dataset.kind === 'octopus' || el.dataset.kind === 'fishbone' || el.dataset.kind === 'timeline' || el.dataset.kind === 'qrboard' || el.dataset.kind === 'ib-widget' || el.dataset.kind === 'wordshape' || VC_KINDS.includes(el.dataset.kind));
+        const fgOverlays = allOverlays.filter(el => el.dataset.kind === 'curtain' || (el.dataset.kind === 'image' && el.dataset.isQr === 'true') || el.dataset.kind === 'text' || el.dataset.kind === 'pin' || el.dataset.kind === 'octopus' || el.dataset.kind === 'fishbone' || el.dataset.kind === 'timeline' || el.dataset.kind === 'qrboard' || el.dataset.kind === 'ib-widget' || el.dataset.kind === 'wordshape' || el.dataset.kind === 'drawshape' || VC_KINDS.includes(el.dataset.kind));
 
         const drawOverlayItem = el => {
           const kind = el.dataset.kind;
@@ -15393,6 +15733,8 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
             drawIbWidgetToCanvas(el, targetCtx, sx, sy);
           } else if (kind === 'wordshape') {
             drawWordShapeToCanvas(el, targetCtx, sx, sy);
+          } else if (kind === 'drawshape') {
+            drawDrawShapeToCanvas(el, targetCtx, sx, sy);
           } else if (VC_KINDS.includes(kind)) {
             drawVisualChartToCanvas(el, targetCtx, sx, sy);
           } else if (kind === 'pin') {
@@ -18813,6 +19155,9 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
           if (el) { selectOverlayElement(el); pushHistory(); }
         } else if (item.kind === 'wordshape') {
           el = createWordShapeOverlay(Object.assign({}, opts, { skipSync: true }));
+          if (el) { selectOverlayElement(el); pushHistory(); }
+        } else if (item.kind === 'drawshape') {
+          el = createDrawShapeOverlay(Object.assign({}, opts, { skipSync: true }));
           if (el) { selectOverlayElement(el); pushHistory(); }
         } else if (item.kind === 'ai' && typeof window.__f77CreateAiOverlay === 'function') {
           el = window.__f77CreateAiOverlay(
@@ -22751,6 +23096,7 @@ body.menus-hidden .secret-star-badge { opacity:0; pointer-events:none; }
     }
     if (kind === 'qrboard' && el._qrData) return 'QR 구역: ' + cleanText(el._qrData.name, 80);
     if (kind === 'wordshape' && el._wsData) return '도형 개체: ' + ((WORD_SHAPE_BY_ID[el._wsData.shapeId] || {}).name || '도형');
+    if (kind === 'drawshape' && el._dsData) return '도형 개체: ' + (DRAW_SHAPE_NAMES[el._dsData.shape] || '도형');
     if (kind === 'image') return el.dataset.mediaType === 'video' ? '영상 개체' : '이미지 개체';
     /* final78: 차트·IB 개체는 노드 글자만 뽑는다. 선택 바 버튼 글자 등 UI 문구 제외 */
     var chartData = el._octoData || el._fishData || el._tlData || el._vcData || el._ibData;
@@ -29843,6 +30189,332 @@ body.menus-hidden .secret-star-badge { opacity:0; pointer-events:none; }
   });
   if (attBtn && attBtn.parentNode) attBtn.parentNode.insertBefore(finderBtn, attBtn.nextSibling);
   fillTips(document);
+})();
+</script>
+<!-- final113: 카메라 창 사람(얼굴) 인식 + n x m 영역별 인원수
+     브라우저 내장 FaceDetector만 쓴다. 외부 CDN·모델 파일을 불러오지 않으므로
+     오프라인·미리보기 첫 화면이 깨지지 않는다. 지원하지 않는 브라우저에서는
+     가짜 숫자를 만들지 않고 안내만 띄운다. -->
+<style>
+  .iframe-card .f113-people-btn.on { background:#047857 !important; color:#fff !important; }
+  .iframe-card .f113-layer { position:absolute; inset:0; z-index:7; pointer-events:none; }
+  .iframe-card .f113-counter {
+    position:absolute; left:50%; top:42px; transform:translateX(-50%); z-index:8;
+    pointer-events:none; white-space:nowrap;
+    background:rgba(6,40,32,.88); color:#ecfdf5; border:1.5px solid #2dd4bf;
+    font-size:15px; font-weight:900; padding:5px 16px; border-radius:999px;
+    box-shadow:0 6px 18px rgba(0,0,0,.45);
+    font-family:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;
+  }
+  .iframe-card .f113-controls {
+    position:absolute; left:10px; top:42px; z-index:8;
+    display:flex; align-items:center; gap:4px;
+    background:rgba(24,24,27,.88); border:1px solid rgba(255,255,255,.22);
+    border-radius:999px; padding:3px 8px; color:#f4f4f5;
+    font-size:12px; font-weight:800;
+    font-family:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;
+  }
+  .iframe-card .f113-controls button {
+    width:20px; height:20px; padding:0; border-radius:50%; border:none; cursor:pointer;
+    background:#3f3f46; color:#fff; font-size:13px; font-weight:900; line-height:1;
+  }
+  .iframe-card .f113-controls button:hover { background:#52525b; }
+  .iframe-card .f113-controls .f113-num { min-width:14px; text-align:center; color:#5eead4; }
+  .iframe-card .f113-hint {
+    position:absolute; left:50%; bottom:8px; transform:translateX(-50%); z-index:8;
+    pointer-events:none; white-space:nowrap; max-width:calc(100% - 20px);
+    overflow:hidden; text-overflow:ellipsis;
+    background:rgba(24,24,27,.72); color:#e4e4e7; font-size:11.5px; font-weight:700;
+    padding:4px 12px; border-radius:999px;
+    font-family:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;
+  }
+  .iframe-card .f113-unsupported {
+    position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); z-index:8;
+    pointer-events:none; text-align:center; max-width:calc(100% - 48px);
+    background:rgba(24,24,27,.92); color:#fde68a; border:1px solid rgba(251,191,36,.55);
+    font-size:14px; font-weight:800; line-height:1.55;
+    padding:14px 20px; border-radius:14px; box-shadow:0 12px 30px rgba(0,0,0,.5);
+    font-family:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;
+  }
+</style>
+<script>
+(function () {
+  'use strict';
+  if (window.__f113PeopleCount) return;
+  window.__f113PeopleCount = true;
+
+  var DETECT_MS = 300;
+
+  function headerActions(card) {
+    var header = card.querySelector(':scope > div');
+    if (!header) return null;
+    return header.querySelector(':scope > div:last-child') || header;
+  }
+
+  /* 영상 실제 표시 영역(object-fit:contain 레터박스 보정), 카드 기준 좌표 */
+  function contentRect(card, video) {
+    var vw = video.videoWidth || 0, vh = video.videoHeight || 0;
+    var box = { x: video.offsetLeft, y: video.offsetTop, w: video.offsetWidth, h: video.offsetHeight };
+    if (!vw || !vh || !box.w || !box.h) return box;
+    var scale = Math.min(box.w / vw, box.h / vh);
+    var w = vw * scale, h = vh * scale;
+    return { x: box.x + (box.w - w) / 2, y: box.y + (box.h - h) / 2, w: w, h: h, vw: vw, vh: vh };
+  }
+
+  function zoneName(idx) { return String.fromCharCode(65 + idx) + '구역'; }
+
+  function draw(st) {
+    var card = st.card, video = st.video, canvas = st.canvas;
+    if (!canvas) return;
+    var cw = card.clientWidth, ch = card.clientHeight;
+    if (!cw || !ch) return;
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (canvas.width !== Math.round(cw * dpr) || canvas.height !== Math.round(ch * dpr)) {
+      canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr);
+    }
+    var ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, cw, ch);
+    var r = contentRect(card, video);
+    if (!r.w || !r.h) return;
+    var n = st.n, m = st.m;
+    var cellW = r.w / n, cellH = r.h / m;
+
+    /* 영역별 인원수: 얼굴 중심이 속한 칸 */
+    var counts = new Array(n * m).fill(0);
+    var faces = st.faces.map(function (f) {
+      var b = f.boundingBox || f;
+      var sx = r.vw ? r.w / r.vw : 1, sy = r.vh ? r.h / r.vh : 1;
+      var x = r.x + b.x * sx, y = r.y + b.y * sy, w = b.width * sx, h = b.height * sy;
+      var cx = x + w / 2, cy = y + h / 2;
+      var col = Math.max(0, Math.min(n - 1, Math.floor((cx - r.x) / cellW)));
+      var row = Math.max(0, Math.min(m - 1, Math.floor((cy - r.y) / cellH)));
+      counts[row * n + col]++;
+      return { x: x, y: y, w: w, h: h };
+    });
+
+    /* 격자 */
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,255,255,.85)';
+    ctx.lineWidth = 1.6;
+    ctx.setLineDash([7, 6]);
+    for (var i = 1; i < n; i++) {
+      ctx.beginPath(); ctx.moveTo(r.x + cellW * i, r.y); ctx.lineTo(r.x + cellW * i, r.y + r.h); ctx.stroke();
+    }
+    for (var j = 1; j < m; j++) {
+      ctx.beginPath(); ctx.moveTo(r.x, r.y + cellH * j); ctx.lineTo(r.x + r.w, r.y + cellH * j); ctx.stroke();
+    }
+    ctx.restore();
+
+    /* 영역 라벨 */
+    ctx.save();
+    ctx.font = '800 13px "Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif';
+    for (var row2 = 0; row2 < m; row2++) {
+      for (var col2 = 0; col2 < n; col2++) {
+        var idx = row2 * n + col2;
+        var label = zoneName(idx) + ' · ' + counts[idx] + '명';
+        var tw = ctx.measureText(label).width;
+        var lx = r.x + cellW * col2 + 8, ly = r.y + cellH * row2 + 8 + (row2 === 0 ? 36 : 0); /* 첫 줄은 카운터·설정 바 아래로 */
+        ctx.fillStyle = 'rgba(6,40,32,.82)';
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(lx, ly, tw + 18, 24, 12); else ctx.rect(lx, ly, tw + 18, 24);
+        ctx.fill();
+        ctx.fillStyle = '#ecfdf5';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, lx + 9, ly + 13);
+      }
+    }
+    ctx.restore();
+
+    /* 얼굴 네모 + 번호 */
+    ctx.save();
+    ctx.font = '900 13px "Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif';
+    faces.forEach(function (f, k) {
+      ctx.strokeStyle = '#22c55e';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(f.x, f.y, f.w, f.h, 6); else ctx.rect(f.x, f.y, f.w, f.h);
+      ctx.stroke();
+      var num = String(k + 1);
+      var bw = Math.max(22, ctx.measureText(num).width + 12);
+      var bx = f.x, by = Math.max(r.y + 2, f.y - 24);
+      ctx.fillStyle = '#059669';
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(bx, by, bw, 22, 6); else ctx.rect(bx, by, bw, 22);
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(num, bx + bw / 2, by + 12);
+      ctx.textAlign = 'left';
+    });
+    ctx.restore();
+
+    st.counts = counts;
+    if (st.counter && !st.unsupported) st.counter.textContent = '인식된 사람 ' + faces.length + '명';
+  }
+
+  function stop(st) {
+    st.on = false;
+    if (st.timer) { clearInterval(st.timer); st.timer = null; }
+    st.faces = [];
+    [st.canvas, st.counter, st.controls, st.hint, st.unsupported].forEach(function (el) {
+      if (el) el.remove();
+    });
+    st.canvas = st.counter = st.controls = st.hint = st.unsupported = null;
+    if (st.btn) {
+      st.btn.classList.remove('on');
+      st.btn.setAttribute('aria-pressed', 'false');
+      st.btn.title = '사람 인식 켜기 (얼굴 네모·인원수·영역별 수)';
+    }
+    st.card.dataset.peopleCount = '';
+  }
+
+  function mkStepBtn(label, title, fn) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.textContent = label; b.title = title;
+    b.onpointerdown = function (e) { e.stopPropagation(); };
+    b.onclick = function (e) { e.stopPropagation(); fn(); };
+    return b;
+  }
+
+  function start(st) {
+    var card = st.card;
+    st.on = true;
+    card.dataset.peopleCount = '1';
+    if (st.btn) {
+      st.btn.classList.add('on');
+      st.btn.setAttribute('aria-pressed', 'true');
+      st.btn.title = '사람 인식 끄기';
+    }
+    var canvas = document.createElement('canvas');
+    canvas.className = 'f113-layer';
+    card.appendChild(canvas); st.canvas = canvas;
+
+    var counter = document.createElement('div');
+    counter.className = 'f113-counter';
+    counter.textContent = '인식된 사람 0명';
+    card.appendChild(counter); st.counter = counter;
+
+    var controls = document.createElement('div');
+    controls.className = 'f113-controls';
+    controls.title = '영역 나누기: 가로 n × 세로 m';
+    var nNum = document.createElement('span'); nNum.className = 'f113-num f113-n-num';
+    var mNum = document.createElement('span'); mNum.className = 'f113-num f113-m-num';
+    function syncNums() { nNum.textContent = st.n; mNum.textContent = st.m; }
+    var lab1 = document.createElement('span'); lab1.textContent = '가로';
+    var lab2 = document.createElement('span'); lab2.textContent = '세로';
+    controls.appendChild(lab1);
+    controls.appendChild(mkStepBtn('−', '가로 영역 줄이기', function () { st.n = Math.max(1, st.n - 1); syncNums(); draw(st); }));
+    controls.appendChild(nNum);
+    controls.appendChild(mkStepBtn('+', '가로 영역 늘리기', function () { st.n = Math.min(6, st.n + 1); syncNums(); draw(st); }));
+    controls.appendChild(lab2);
+    controls.appendChild(mkStepBtn('−', '세로 영역 줄이기', function () { st.m = Math.max(1, st.m - 1); syncNums(); draw(st); }));
+    controls.appendChild(mNum);
+    controls.appendChild(mkStepBtn('+', '세로 영역 늘리기', function () { st.m = Math.min(4, st.m + 1); syncNums(); draw(st); }));
+    controls.onpointerdown = function (e) { e.stopPropagation(); };
+    syncNums();
+    card.appendChild(controls); st.controls = controls;
+
+    var hint = document.createElement('div');
+    hint.className = 'f113-hint';
+    hint.textContent = '얼굴이 보이는 사람만 세요. 뒤쪽·옆얼굴은 놓칠 수 있어요.';
+    card.appendChild(hint); st.hint = hint;
+
+    if (typeof window.FaceDetector === 'undefined') {
+      var un = document.createElement('div');
+      un.className = 'f113-unsupported';
+      un.textContent = '이 브라우저는 얼굴 인식을 지원하지 않아요. Chrome 최신 버전에서 열어 보세요.';
+      card.appendChild(un); st.unsupported = un;
+      counter.textContent = '사람 인식 지원 안 됨';
+      draw(st);
+      return;
+    }
+
+    var detector;
+    try {
+      detector = new window.FaceDetector({ fastMode: true, maxDetectedFaces: 50 });
+    } catch (e) {
+      detector = null;
+    }
+    if (!detector) {
+      var un2 = document.createElement('div');
+      un2.className = 'f113-unsupported';
+      un2.textContent = '이 브라우저는 얼굴 인식을 지원하지 않아요. Chrome 최신 버전에서 열어 보세요.';
+      card.appendChild(un2); st.unsupported = un2;
+      counter.textContent = '사람 인식 지원 안 됨';
+      draw(st);
+      return;
+    }
+
+    var busy = false;
+    function tick() {
+      if (!st.on) return;
+      if (!card.isConnected) { stop(st); return; }
+      if (busy) { draw(st); return; }
+      var video = st.video;
+      if (!video || video.readyState < 2 || !video.videoWidth) { draw(st); return; }
+      busy = true;
+      detector.detect(video).then(function (found) {
+        busy = false;
+        if (!st.on) return;
+        var list = (found || []).slice();
+        /* 번호가 흔들리지 않게 위→아래, 왼→오른쪽 순으로 정렬 */
+        list.sort(function (a, b) {
+          var ba = a.boundingBox || a, bb = b.boundingBox || b;
+          var rowA = Math.round(ba.y / 60), rowB = Math.round(bb.y / 60);
+          if (rowA !== rowB) return rowA - rowB;
+          return ba.x - bb.x;
+        });
+        st.faces = list;
+        draw(st);
+      }).catch(function () {
+        busy = false;
+        if (st.on) draw(st);
+      });
+    }
+    tick();
+    st.timer = setInterval(tick, DETECT_MS);
+  }
+
+  function decorateCard(card) {
+    if (card.dataset.windowKind !== 'camera') return;
+    if (card.querySelector('.f113-people-btn')) return;
+    var actions = headerActions(card);
+    var video = card.querySelector('video.screen-share-video');
+    if (!actions || !video) return;
+    var st = { card: card, video: video, on: false, n: 3, m: 2, faces: [], counts: [], timer: null };
+    card._f113 = st;
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'iframe-head-btn f113-people-btn';
+    btn.textContent = '👥';
+    btn.title = '사람 인식 켜기 (얼굴 네모·인원수·영역별 수)';
+    btn.setAttribute('aria-pressed', 'false');
+    btn.onpointerdown = function (e) { e.stopPropagation(); };
+    btn.onclick = function (e) {
+      e.stopPropagation();
+      if (st.on) stop(st); else start(st);
+    };
+    st.btn = btn;
+    /* 정지 버튼 앞에 둔다. 빨간 ✕는 오른쪽 끝 그대로다. */
+    var freezeBtn = actions.querySelector('.f102-freeze-btn');
+    var connectBtn = actions.querySelector('.f102-connect-btn');
+    if (freezeBtn) actions.insertBefore(btn, freezeBtn);
+    else if (connectBtn) actions.insertBefore(btn, connectBtn);
+    else actions.appendChild(btn);
+  }
+
+  var decorating = false;
+  function decorateSafe() {
+    if (decorating) return;
+    decorating = true;
+    try {
+      document.querySelectorAll('.iframe-card').forEach(decorateCard);
+    } finally { decorating = false; }
+  }
+  var il = document.getElementById('iframe-layer');
+  if (il) new MutationObserver(decorateSafe).observe(il, { childList: true, subtree: true });
+  decorateSafe();
 })();
 </script>
 </body></html>
