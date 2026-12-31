@@ -2430,11 +2430,13 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
     #bottom-dock .dock-pill > * { position:relative; z-index:1; }
   </style>
   <style>
-    /* final123: 판서 바 검정 캡슐 제거 — 왼쪽 독(pill)과 같은 높이로 */
+    /* final123: 판서 바 검정 캡슐 제거 — 왼쪽 독(pill)과 같은 높이로
+       final124: 하단 기준선도 독과 맞춤(bottom:20px). 독과 가로로 겹치는
+       좁은 화면에서는 아래 스크립트가 독 위로 올려 버튼을 가리지 않는다. */
     #ann-page-bar {
       background:transparent; border:none; box-shadow:none;
       backdrop-filter:none; -webkit-backdrop-filter:none;
-      padding:0; height:48px; align-items:center;
+      padding:0; height:48px; align-items:center; bottom:20px;
     }
     #ann-page-bar .ann-page-label, #ann-page-bar #ann-page-text {
       text-shadow:0 1px 3px rgba(0,0,0,.85), 0 0 8px rgba(0,0,0,.55);
@@ -33776,6 +33778,35 @@ window.__f116Pico = pico;
   window.addEventListener('resize', function () { syncFloatBtn(); queueConnectorRedraw(); });
   setInterval(function () { syncFloatBtn(); syncState(); }, 700);
   decorateSafe();
+})();
+</script>
+<script>
+/* final124: 판서 바 하단 기준선을 하단 독과 맞춤.
+   독 옆에 나란히 들어가는 너비에서는 독과 같은 하단선(bottom)에 놓고,
+   가로로 겹치는 좁은 화면·라벨 모드에서는 독 위로 올려 서로 가리지 않게 한다. */
+(function () {
+  var bar = document.getElementById('ann-page-bar');
+  var dock = document.getElementById('bottom-dock');
+  if (!bar || !dock) return;
+  function syncAnnBarBaseline() {
+    var dockRect = dock.getBoundingClientRect();
+    var barRect = bar.getBoundingClientRect();
+    var dockBottomGap = Math.max(0, window.innerHeight - dockRect.bottom);
+    if (barRect.left >= dockRect.right + 4) {
+      bar.style.bottom = dockBottomGap + 'px';
+    } else {
+      bar.style.bottom = (dockBottomGap + dockRect.height + 8) + 'px';
+    }
+  }
+  window.addEventListener('resize', syncAnnBarBaseline);
+  window.addEventListener('orientationchange', syncAnnBarBaseline);
+  if (typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(syncAnnBarBaseline).observe(dock);
+  }
+  new MutationObserver(syncAnnBarBaseline).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  syncAnnBarBaseline();
+  setTimeout(syncAnnBarBaseline, 300);
+  setTimeout(syncAnnBarBaseline, 1200);
 })();
 </script>
 </body></html>
