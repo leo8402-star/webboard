@@ -16469,8 +16469,91 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
 
       const resEl = card.querySelector('#picker-result-text');
       const histEl = card.querySelector('#picker-history');
+      /* final126: 뽑힌 번호를 칠판으로 드래그해 복사 붙여넣기 (원본은 추첨기에 그대로 남음) */
+      const attachNumberDrag = (el, getValue) => {
+        el.style.touchAction = 'none';
+        el.addEventListener('pointerdown', e => {
+          if (e.button !== undefined && e.button !== 0) return;
+          const val = getValue();
+          if (val == null || pw.rolling) return;
+          e.preventDefault();
+          e.stopPropagation();
+          soloCtrlActive = false;
+          const startX = e.clientX, startY = e.clientY;
+          let ghost = null;
+          const move = ev => {
+            if (!ghost) {
+              if (Math.hypot(ev.clientX - startX, ev.clientY - startY) < 6) return;
+              ghost = document.createElement('div');
+              ghost.textContent = String(val);
+              ghost.style.cssText = 'position:fixed;z-index:99999;pointer-events:none;transform:translate(-50%,-50%);' +
+                'font-family:ui-monospace,monospace;font-weight:800;font-size:64px;line-height:1;color:#34d399;' +
+                'background:rgba(9,9,11,.82);border:1px solid rgba(255,255,255,.22);border-radius:14px;padding:10px 22px;opacity:.92;';
+              document.body.appendChild(ghost);
+              document.body.style.cursor = 'grabbing';
+            }
+            ghost.style.left = ev.clientX + 'px';
+            ghost.style.top = ev.clientY + 'px';
+          };
+          const finish = ev => {
+            window.removeEventListener('pointermove', move);
+            window.removeEventListener('pointerup', finish);
+            window.removeEventListener('pointercancel', finish);
+            document.body.style.cursor = '';
+            if (!ghost) return; /* 그냥 클릭이면 아무것도 안 함 */
+            ghost.remove();
+            if (ev.type === 'pointercancel') return;
+            const cardRect = card.getBoundingClientRect();
+            const onCard = ev.clientX >= cardRect.left && ev.clientX <= cardRect.right &&
+              ev.clientY >= cardRect.top && ev.clientY <= cardRect.bottom;
+            if (onCard) return; /* 추첨기 위에 놓으면 취소 */
+            const pt = getStagePoint(ev);
+            const sw = stageContainer.clientWidth || window.innerWidth;
+            const sh = stageContainer.clientHeight || window.innerHeight;
+            const x = Math.max(8, Math.min(sw - 120, pt.x - 55));
+            const y = Math.max(8, Math.min(sh - 110, pt.y - 45));
+            const obj = createTextOverlay(x, y, {
+              text: String(val), fontSize: 64, color: '#34d399', skipFocus: true,
+              annPageId: currentAnnPageId()
+            });
+            if (obj) {
+              selectOverlayElement(obj);
+              pushHistory();
+              showToast(val + '번을 칠판에 붙였어요. 끌어다 옮길 수 있어요.', 1600);
+            }
+          };
+          window.addEventListener('pointermove', move);
+          window.addEventListener('pointerup', finish);
+          window.addEventListener('pointercancel', finish);
+        });
+      };
+      const pickerValue = () => {
+        const v = parseInt(resEl.textContent, 10);
+        return (!pw.rolling && isFinite(v) && String(v) === resEl.textContent.trim()) ? v : null;
+      };
+      const refreshPickerDrag = () => {
+        const ok = pickerValue() != null;
+        resEl.style.cursor = ok ? 'grab' : '';
+        resEl.title = ok ? '칠판으로 드래그하면 번호가 복사돼요' : '';
+        resEl.setAttribute('aria-label', ok ? '뽑힌 번호 ' + resEl.textContent.trim() + ' — 칠판으로 드래그하면 복사돼요' : '추첨 결과');
+      };
+      attachNumberDrag(resEl, pickerValue);
       const updateHist = () => {
-        histEl.textContent = pw.drawn.length ? `뽑힌 번호: ${pw.drawn.join(', ')}` : '';
+        histEl.innerHTML = '';
+        if (!pw.drawn.length) return;
+        const label = document.createElement('span');
+        label.textContent = '뽑힌 번호: ';
+        histEl.appendChild(label);
+        pw.drawn.forEach(n => {
+          const chip = document.createElement('span');
+          chip.textContent = String(n);
+          chip.title = '칠판으로 드래그하면 ' + n + '번이 복사돼요';
+          chip.style.cssText = 'display:inline-block;margin:1px 2px;padding:1px 8px;border-radius:999px;' +
+            'background:rgba(52,211,153,.16);border:1px solid rgba(52,211,153,.45);color:#6ee7b7;' +
+            'font-weight:800;cursor:grab;user-select:none;';
+          attachNumberDrag(chip, () => n);
+          histEl.appendChild(chip);
+        });
       };
 
       card.querySelector('#picker-close-btn').onclick = () => togglePickerWidget();
@@ -16483,6 +16566,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
         pw.drawn = [];
         resEl.textContent = '--';
         updateHist();
+        refreshPickerDrag();
       };
       card.querySelector('#picker-draw-btn').onclick = () => {
         if (pw.rolling) return;
@@ -16517,6 +16601,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
             resEl.textContent = String(winner);
             if (pw.noDup) pw.drawn.push(winner);
             updateHist();
+            refreshPickerDrag();
           }
         }, 55);
       };
@@ -16526,6 +16611,7 @@ html, body, button, input, select, textarea, .overlay-item, #ai-panel, .dock-pop
         clampToStage: true
       });
       updateHist();
+      refreshPickerDrag();
     }
 
     /* ---------------------------------------------------------
