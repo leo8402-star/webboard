@@ -33782,17 +33782,31 @@ window.__f116Pico = pico;
 </script>
 <script>
 /* final124: 판서 바 하단 기준선을 하단 독과 맞춤.
-   독 옆에 나란히 들어가는 너비에서는 독과 같은 하단선(bottom)에 놓고,
-   가로로 겹치는 좁은 화면·라벨 모드에서는 독 위로 올려 서로 가리지 않게 한다. */
+   final125: 실물 크롬에서는 글꼴 폭 차이로 1920px에서도 독과 판서 바가
+   몇 px 겹쳐 바가 위로 올라가 버렸다. 이제 겹치면 바를 올리는 대신
+   독을 왼쪽으로 밀어 같은 하단선을 유지하고, 밀 공간이 없는 좁은
+   화면에서만 독 위로 올려 서로 가리지 않게 한다. */
 (function () {
   var bar = document.getElementById('ann-page-bar');
   var dock = document.getElementById('bottom-dock');
   if (!bar || !dock) return;
   function syncAnnBarBaseline() {
+    dock.style.transform = '';
+    bar.querySelectorAll('button').forEach(function (b) { b.style.padding = ''; });
     var dockRect = dock.getBoundingClientRect();
     var barRect = bar.getBoundingClientRect();
     var dockBottomGap = Math.max(0, window.innerHeight - dockRect.bottom);
-    if (barRect.left >= dockRect.right + 4) {
+    var needShift = dockRect.right + 8 - barRect.left;
+    if (needShift > 0 && dockRect.left - needShift < 8) {
+      /* 조금 모자라면 판서 바 버튼 여백을 줄여 같은 선에 넣는다 */
+      bar.querySelectorAll('button').forEach(function (b) { b.style.padding = '0 10px'; });
+      barRect = bar.getBoundingClientRect();
+      needShift = dockRect.right + 8 - barRect.left;
+    }
+    if (needShift <= 0) {
+      bar.style.bottom = dockBottomGap + 'px';
+    } else if (dockRect.left - needShift >= 8) {
+      dock.style.transform = 'translateX(calc(-50% - ' + Math.ceil(needShift) + 'px))';
       bar.style.bottom = dockBottomGap + 'px';
     } else {
       bar.style.bottom = (dockBottomGap + dockRect.height + 8) + 'px';
